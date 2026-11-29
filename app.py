@@ -1,3 +1,5 @@
+
+from services.i18n import LocaleMiddleware
 # Bootstrap: nạp môi trường và chứng chỉ trước các module ứng dụng.
 import config as cfg
 from dotenv import load_dotenv
@@ -99,6 +101,7 @@ from api.personalization import router as _personalization_router
 # =============================================================================
 logger = logging.getLogger(__name__)
 app = FastAPI()
+app.add_middleware(LocaleMiddleware)
 templates = _default_templates
 Path(cfg.UPLOAD_DIR).mkdir(exist_ok=True)
 Path(cfg.AVATAR_DIR).mkdir(exist_ok=True, parents=True)

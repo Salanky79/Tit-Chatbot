@@ -3017,4 +3017,16 @@
             color: var(--text-secondary);
             margin: 0 auto;
         }
-    
+
+/* Interface language selector */
+.language-select {
+    min-width: 0;
+    max-width: 8.5rem;
+    padding: 5px 8px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 8px;
+    background: #171215;
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+}

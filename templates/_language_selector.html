@@ -1,0 +1,6 @@
+<select class="language-select" aria-label="{{ gettext('Interface language') }}" data-language-select>
+    {% for code, name in ui_locales.items() %}
+    <option lang="{{ code }}" value="{{ code }}"{% if code == locale_choice %} selected{% endif %}>{{ name }}</option>
+    {% endfor %}
+    <option value="auto"{% if locale_choice == "auto" %} selected{% endif %}>{{ gettext("Browser language") }}</option>
+</select>

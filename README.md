@@ -822,6 +822,19 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
+### Bản dịch giao diện
+
+Giao diện mặc định dùng tiếng Việt. Bộ chọn ngôn ngữ trên trang chat và admin lưu lựa chọn vào cookie. Tùy chọn **Theo trình duyệt** dùng thứ tự ưu tiên trong `Accept-Language`. Ngôn ngữ phản hồi AI và tóm tắt tài liệu được quyết định theo luồng xử lý nội dung.
+
+Các câu giao diện viết bằng tiếng Anh và đánh dấu bằng `gettext()` trong Python, Jinja và JS. Khi thay đổi các câu đó, cập nhật danh mục tiếng Việt bằng Babel:
+
+```bash
+pybabel extract -F babel.cfg -k translate -o locales/messages.pot .
+pybabel update -i locales/messages.pot -d locales -l vi
+```
+
+Điền các mục mới trong `locales/vi/LC_MESSAGES/messages.po` và giữ nguyên tên tham số như `%(name)s`. Giữ các dòng tham chiếu `#:` do Babel tạo để backend biết câu nào cần gửi cho JavaScript. Ứng dụng biên dịch danh mục trong bộ nhớ và lưu theo locale, nên khởi động lại server sau khi sửa file `.po`.
+
 ### 10.3. Cài đặt Tesseract OCR (Tùy chọn, dùng cho PDF scan)
 - **Windows:** Tải bộ cài từ [UB Mannheim Tesseract](https://github.com/UB-Mannheim/tesseract/wiki). Đảm bảo tích chọn gói ngôn ngữ **Vietnamese** và **English**. Thêm thư mục cài đặt vào `PATH`.
 - **Linux:**

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from services.i18n import gettext
+
 import config as cfg
 from typing import Any
 
@@ -56,19 +58,19 @@ def create_user(
     full_name = (full_name or "").strip()
 
     if not username or len(username) < cfg.MIN_USERNAME_CHARS:
-        raise ValueError(f"Tên đăng nhập phải có ít nhất {cfg.MIN_USERNAME_CHARS} ký tự.")
+        raise ValueError(gettext("The username must be at least %(count)s characters long.") % {"count": cfg.MIN_USERNAME_CHARS})
     if not all(char in cfg.ALLOWED_USERNAME_CHARS for char in username):
-        raise ValueError("Tên đăng nhập chỉ được chứa chữ cái, chữ số, dấu gạch dưới, gạch ngang và dấu chấm.")
+        raise ValueError(gettext("Usernames can contain only letters, numbers, underscores, hyphens, and periods."))
     if not email or "@" not in email or "." not in email:
-        raise ValueError("Định dạng email không hợp lệ.")
+        raise ValueError(gettext("Invalid email format."))
     if not password or len(password) < cfg.MIN_PASSWORD_CHARS:
-        raise ValueError(f"Mật khẩu phải có ít nhất {cfg.MIN_PASSWORD_CHARS} ký tự.")
+        raise ValueError(gettext("The password must be at least %(count)s characters long.") % {"count": cfg.MIN_PASSWORD_CHARS})
 
     users = get_collection("users")
     if users.find_one({"username": username}):
-        raise ValueError("Tên đăng nhập này đã được sử dụng.")
+        raise ValueError(gettext("This username is already taken."))
     if users.find_one({"email": email}):
-        raise ValueError("Địa chỉ email này đã được đăng ký.")
+        raise ValueError(gettext("This email address is already registered."))
 
     now = _now()
     hashed_pw = hash_password(password)
@@ -191,18 +193,18 @@ def set_user_active(user_id: str | ObjectId, is_active: bool) -> dict:
     """Khóa/mở khóa tài khoản và giữ lại ít nhất một Admin đang hoạt động."""
     query_id = _to_object_id(user_id)
     if query_id is None:
-        raise ValueError("ID người dùng không hợp lệ.")
+        raise ValueError(gettext("Invalid user ID."))
 
     users = get_collection("users")
     user = users.find_one({"_id": query_id})
     if not user:
-        raise ValueError("Không tìm thấy người dùng.")
+        raise ValueError(gettext("User not found."))
 
     if not is_active and user.get("role", "user") == "admin" and user.get("is_active", True):
         # Không cho thao tác làm hệ thống mất toàn bộ tài khoản quản trị.
         active_admins = users.count_documents({"role": "admin", "is_active": {"$ne": False}})
         if active_admins <= 1:
-            raise ValueError("Không thể khóa Admin cuối cùng đang hoạt động.")
+            raise ValueError(gettext("The last active admin cannot be locked."))
 
     users.update_one(
         {"_id": query_id},
@@ -221,12 +223,12 @@ def delete_user(user_id: str | ObjectId) -> dict:
     """Xóa user và dữ liệu MongoDB của họ, xóa bản ghi user sau cùng."""
     query_id = _to_object_id(user_id)
     if query_id is None:
-        raise ValueError("ID người dùng không hợp lệ.")
+        raise ValueError(gettext("Invalid user ID."))
 
     users = get_collection("users")
     user = users.find_one({"_id": query_id})
     if not user:
-        raise ValueError("Không tìm thấy người dùng.")
+        raise ValueError(gettext("User not found."))
 
     if user.get("role", "user") == "admin":
         active_admins = users.count_documents(
@@ -280,7 +282,7 @@ def list_user_thread_ids(user_id: str | ObjectId) -> list[str]:
     """Lấy danh sách thread ID thuộc về một user hợp lệ."""
     query_id = _to_object_id(user_id)
     if query_id is None:
-        raise ValueError("ID người dùng không hợp lệ.")
+        raise ValueError(gettext("Invalid user ID."))
 
     conversations = get_collection("conversations")
     cursor = conversations.find(
@@ -313,13 +315,13 @@ def update_user_profile(
 ) -> dict:
     """Cập nhật thông tin cá nhân của người dùng (tên hiển thị, avatar, email, mật khẩu)."""
     if not user_id:
-        raise ValueError("ID người dùng không hợp lệ.")
+        raise ValueError(gettext("Invalid user ID."))
 
     users = get_collection("users")
     query_id = _to_object_id(user_id) or user_id
     user = users.find_one({"_id": query_id})
     if not user:
-        raise ValueError("Không tìm thấy thông tin người dùng.")
+        raise ValueError(gettext("User information not found."))
 
     set_fields = {}
     now = _now()
@@ -335,19 +337,19 @@ def update_user_profile(
     if email is not None:
         clean_email = email.strip().lower()
         if not clean_email or "@" not in clean_email or "." not in clean_email:
-            raise ValueError("Định dạng email không hợp lệ.")
+            raise ValueError(gettext("Invalid email format."))
         existing = users.find_one({"email": clean_email})
         if existing and str(existing.get("_id")) != str(user.get("_id")):
-            raise ValueError("Địa chỉ email này đã được sử dụng bởi tài khoản khác.")
+            raise ValueError(gettext("This email address is used by another account."))
         set_fields["email"] = clean_email
 
     if new_password:
         if not current_password:
-            raise ValueError("Vui lòng nhập mật khẩu hiện tại để đổi mật khẩu mới.")
+            raise ValueError(gettext("Enter your current password to set a new one."))
         if not verify_password(current_password, user.get("hashed_password", "")):
-            raise ValueError("Mật khẩu hiện tại không chính xác.")
+            raise ValueError(gettext("Incorrect current password."))
         if len(new_password) < cfg.MIN_PASSWORD_CHARS:
-            raise ValueError(f"Mật khẩu mới phải có ít nhất {cfg.MIN_PASSWORD_CHARS} ký tự.")
+            raise ValueError(gettext("The new password must be at least %(count)s characters long.") % {"count": cfg.MIN_PASSWORD_CHARS})
         set_fields["hashed_password"] = hash_password(new_password)
 
     if set_fields:
@@ -366,13 +368,13 @@ def update_user_personalization(
 ) -> dict:
     """Cập nhật cài đặt cá nhân hóa (base_style, custom_instructions) của người dùng."""
     if not user_id:
-        raise ValueError("ID người dùng không hợp lệ.")
+        raise ValueError(gettext("Invalid user ID."))
 
     users = get_collection("users")
     query_id = _to_object_id(user_id) or user_id
     user = users.find_one({"_id": query_id})
     if not user:
-        raise ValueError("Không tìm thấy thông tin người dùng.")
+        raise ValueError(gettext("User information not found."))
 
     current = normalize_personalization(user.get("personalization"))
     if base_style is not None:

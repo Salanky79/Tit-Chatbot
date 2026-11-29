@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.i18n import gettext
+
 import config as cfg
 import json
 import logging
@@ -69,7 +71,7 @@ async def upload_document(
             return JSONResponse(
                 {
                     "success": False,
-                    "message": "Unsupported file type. Upload PDF, DOCX, TXT, MD, PY, CSV, JPG, PNG, or WEBP."
+                    "message": gettext("Unsupported file type. Upload PDF, DOCX, TXT, MD, PY, CSV, JPG, PNG, or WEBP.")
                 },
                 status_code=400
             )
@@ -82,13 +84,13 @@ async def upload_document(
         if suffix in SUPPORTED_IMAGE_TYPES:
             if len(contents) > MAX_IMAGE_BYTES:
                 return JSONResponse(
-                    {"success": False, "message": "Image is too large (maximum 14 MB)."},
+                    {"success": False, "message": gettext("Image is too large (maximum 14 MB).")},
                     status_code=413,
                 )
             detected = detect_image_format(contents)
             if detected is None:
                 return JSONResponse(
-                    {"success": False, "message": "The uploaded file is not a valid JPG, PNG, or WEBP image."},
+                    {"success": False, "message": gettext("The uploaded file is not a valid JPG, PNG, or WEBP image.")},
                     status_code=400,
                 )
             actual_suffix, _ = detected
@@ -100,21 +102,21 @@ async def upload_document(
         conv = get_conversation(thread_id)
         project_id = (project_id or "").strip()
         if conv and not _can_access_conversation(conv, user):
-            return JSONResponse({"success": False, "message": "You cannot access this conversation."}, status_code=403)
+            return JSONResponse({"success": False, "message": gettext("You cannot access this conversation.")}, status_code=403)
         if conv and conv.get("project_id"):
             existing_project = str(conv.get("project_id"))
             if project_id and project_id != existing_project:
-                return JSONResponse({"success": False, "message": "Conversation belongs to another project."}, status_code=403)
+                return JSONResponse({"success": False, "message": gettext("Conversation belongs to another project.")}, status_code=403)
             project_id = existing_project
         if project_id:
             if not user or not get_project(project_id) or not get_membership(project_id, user_id):
-                return JSONResponse({"success": False, "message": "Project not found or access denied."}, status_code=404)
+                return JSONResponse({"success": False, "message": gettext("Project not found or access denied.")}, status_code=404)
             if not can_edit_project(project_id, user_id):
-                return JSONResponse({"success": False, "message": "Project edit permission required to upload files."}, status_code=403)
+                return JSONResponse({"success": False, "message": gettext("Project edit permission required to upload files.")}, status_code=403)
             if conv and str(conv.get("project_id") or "") != project_id:
-                return JSONResponse({"success": False, "message": "Conversation is not part of this project."}, status_code=403)
+                return JSONResponse({"success": False, "message": gettext("Conversation is not part of this project.")}, status_code=403)
             if is_temp_bool:
-                return JSONResponse({"success": False, "message": "Temporary chats cannot upload project files."}, status_code=400)
+                return JSONResponse({"success": False, "message": gettext("Temporary chats cannot upload project files.")}, status_code=400)
         if not is_temp_bool and conv and conv.get("is_temporary"):
             is_temp_bool = True
         with open(file_path, "wb") as f:
@@ -140,7 +142,7 @@ async def upload_document(
             return JSONResponse({
                 "success": True,
                 "source": result["filename"],
-                "message": f"Uploaded image {result['filename']}. You can now ask questions about it.",
+                "message": gettext("Uploaded image %(filename)s. You can now ask questions about it.") % {"filename": result["filename"]},
             })
 
         # ID riêng cho lần upload giúp Admin xóa đúng chunks khi các file trùng tên.
@@ -162,7 +164,7 @@ async def upload_document(
             "success": True,
             "source": result["filename"],
             "document_id": file_id,
-            "message": f"Uploaded {result['filename']} and created {result['chunks']} chunks."
+            "message": gettext("Uploaded %(filename)s. Chunks created: %(count)s.") % {"filename": result["filename"], "count": result["chunks"]}
         })
 
     except Exception as e:

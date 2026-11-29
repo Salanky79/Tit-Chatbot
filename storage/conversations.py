@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from services.i18n import gettext
+
 import config as cfg
 import re
 from datetime import timedelta
@@ -345,33 +347,33 @@ def assign_conversation_to_project(
     """
     # Bước 1: Xác thực định dạng ID đầu vào
     if not thread_id or not user_id or not project_id:
-        raise ValueError("Thiếu thông tin cuộc trò chuyện, người dùng hoặc Project.")
+        raise ValueError(gettext("Conversation, user, or project information is missing."))
 
     user_oid = _to_object_id(user_id)
     project_oid = _to_object_id(project_id)
     if user_oid is None or project_oid is None:
-        raise ValueError("ID người dùng hoặc ID Project không hợp lệ.")
+        raise ValueError(gettext("Invalid user or project ID."))
 
     # Bước 2: Kiểm tra cuộc trò chuyện tồn tại, thuộc về user_id, không phải guest/temp/đã gắn Project khác
     conv_coll = get_collection("conversations")
     conv = conv_coll.find_one({"thread_id": thread_id})
     if not conv:
-        raise LookupError("Cuộc trò chuyện không tồn tại.")
+        raise LookupError(gettext("The conversation does not exist."))
 
     conv_owner = conv.get("user_id")
     if conv.get("is_guest") or not conv_owner or str(conv_owner) != str(user_oid):
-        raise PermissionError("Bạn không có quyền chuyển cuộc trò chuyện này.")
+        raise PermissionError(gettext("You do not have permission to move this conversation."))
     if conv.get("is_temporary"):
-        raise ValueError("Không thể thêm cuộc trò chuyện tạm thời vào Project.")
+        raise ValueError(gettext("Temporary conversations cannot be added to projects."))
     if conv.get("project_id"):
-        raise ValueError("Cuộc trò chuyện này đã thuộc một Project.")
+        raise ValueError(gettext("This conversation already belongs to a project."))
 
     # Bước 3: Xác minh Project tồn tại và người dùng có quyền owner/editor trong Project đó
     from storage.projects import can_edit_project, get_project
     if not get_project(project_id):
-        raise LookupError("Project không tồn tại.")
+        raise LookupError(gettext("This project does not exist."))
     if not can_edit_project(project_id, user_id):
-        raise PermissionError("Chỉ owner hoặc editor mới được thêm cuộc trò chuyện vào Project.")
+        raise PermissionError(gettext("Only owners and editors can add conversations to a project."))
 
     # Bước 4: Gắn project_id đồng bộ qua conversations, chat_messages, summary_jobs và projects
     now = _now()

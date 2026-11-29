@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from config import N_
+
 import config as cfg
 import hashlib
 import json
@@ -107,9 +109,9 @@ def create_project(owner_id: str, name: str, description: str = "") -> dict[str,
     owner_oid = _oid(owner_id)
     clean_name = (name or "").strip()[:cfg.PROJECT_NAME_CHARS]
     if not owner_oid:
-        raise ValueError("Valid user is required to create a project.")
+        raise ValueError(N_("Valid user is required to create a project."))
     if not clean_name:
-        raise ValueError("Project name is required.")
+        raise ValueError(N_("Project name is required."))
     now = datetime.now(timezone.utc)
     doc = {
         "owner_id": owner_oid,
@@ -198,7 +200,7 @@ def update_project(project_id: str, user_id: str, fields: dict[str, Any]) -> dic
     if "name" in fields:
         name = str(fields["name"] or "").strip()[:cfg.PROJECT_NAME_CHARS]
         if not name:
-            raise ValueError("Project name is required.")
+            raise ValueError(N_("Project name is required."))
         allowed["name"] = name
     if "description" in fields:
         allowed["description"] = str(fields["description"] or "").strip()[:cfg.PROJECT_DESCRIPTION_CHARS]
@@ -207,7 +209,7 @@ def update_project(project_id: str, user_id: str, fields: dict[str, Any]) -> dic
     if "memory_mode" in fields:
         mode = fields["memory_mode"]
         if mode not in cfg.PROJECT_MEMORY_MODES:
-            raise ValueError("Invalid project memory mode.")
+            raise ValueError(N_("Invalid project memory mode."))
         allowed["memory_mode"] = mode
     if not allowed:
         return get_project(project_id)
@@ -272,30 +274,30 @@ def invite_project_member(project_id: str, inviter_id: str, identifier: str, rol
     """Tạo lời mời tham gia Project cho tài khoản đã đăng ký."""
     project_oid, inviter_oid = _oid(project_id), _oid(inviter_id)
     if not project_oid or not inviter_oid:
-        raise ValueError("Invalid project or user ID.")
+        raise ValueError(N_("Invalid project or user ID."))
     project = get_collection("projects").find_one({"_id": project_oid, "owner_id": inviter_oid})
     if not project:
-        raise PermissionError("Only the project owner can invite members.")
+        raise PermissionError(N_("Only the project owner can invite members."))
     if not isinstance(role, str) or role not in VALID_MEMBER_ROLES:
-        raise ValueError("Role must be 'editor' or 'chat_only'.")
+        raise ValueError(N_("Role must be 'editor' or 'chat_only'."))
     if type(expiry_days) is not int or expiry_days not in INVITATION_DURATIONS:
-        raise ValueError("Invitation duration must be 1, 3, 7, 14, or 30 days.")
+        raise ValueError(N_("Invitation duration must be 1, 3, 7, 14, or 30 days."))
     if not isinstance(identifier, str):
-        raise ValueError("Email or username is required.")
+        raise ValueError(N_("Email or username is required."))
     lookup = (identifier or "").strip().lower()
     user = get_collection("users").find_one({"$or": [{"email": lookup}, {"username": lookup}]})
     if not user:
-        raise ValueError("No registered account matches that email or username.")
+        raise ValueError(N_("No registered account matches that email or username."))
     if not user.get("is_active", True):
-        raise ValueError("This account is inactive.")
+        raise ValueError(N_("This account is inactive."))
     target_oid = user["_id"]
     if target_oid == inviter_oid:
-        raise ValueError("You already own this project.")
+        raise ValueError(N_("You already own this project."))
     members = get_collection("project_members")
     existing = members.find_one({"project_id": project_oid, "user_id": target_oid})
     now = _now()
     if existing and existing.get("status") == "accepted":
-        raise ValueError("This user is already a project member.")
+        raise ValueError(N_("This user is already a project member."))
     token = secrets.token_urlsafe(cfg.SECRET_TOKEN_BYTES)
     try:
         doc = members.find_one_and_update(
@@ -308,7 +310,7 @@ def invite_project_member(project_id: str, inviter_id: str, identifier: str, rol
         )
     except DuplicateKeyError as exc:
         # An invitation may have been accepted between the read and the write.
-        raise ValueError("This user is already a project member.") from exc
+        raise ValueError(N_("This user is already a project member.")) from exc
     result = _member_public(doc)
     # This raw token is returned once to the invitation route, never persisted.
     result.update(invitation_token=token, email=user.get("email", ""), project_name=project.get("name", "Project"))
@@ -381,7 +383,7 @@ def preview_project_invitation(token: str, user_id: str) -> dict[str, Any] | Non
     if not row:
         return None
     if _invitation_expiry(row) <= _now():
-        raise ValueError("Invitation has expired. Ask the owner to send a new invitation.")
+        raise ValueError(N_("Invitation has expired. Ask the owner to send a new invitation."))
     project = get_project(str(row["project_id"]))
     if not project:
         return None
@@ -550,7 +552,7 @@ def register_project_file(project_id: str, document_id: str, thread_id: str, fil
     """Đăng ký file upload để chia sẻ trong Project."""
     project_oid, user_oid = _oid(project_id), _oid(uploaded_by)
     if not project_oid or not user_oid:
-        raise ValueError("Invalid project or user ID.")
+        raise ValueError(N_("Invalid project or user ID."))
     doc = {"project_id": project_oid, "document_id": document_id, "thread_id": thread_id, "filename": filename, "path": path, "file_type": file_type, "uploaded_by": user_oid, "created_at": datetime.now(timezone.utc)}
     get_collection("project_files").update_one({"project_id": project_oid, "document_id": document_id}, {"$set": doc}, upsert=True)
     get_collection("projects").update_one({"_id": project_oid}, {"$set": {"updated_at": doc["created_at"]}})

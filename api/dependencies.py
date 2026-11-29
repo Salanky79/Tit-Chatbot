@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from services.i18n import gettext
+
 import config as cfg
 import logging
 from pathlib import Path
@@ -197,9 +199,9 @@ def _admin_api_error(request: Request) -> JSONResponse | None:
     """Chặn API Admin ở backend; ẩn nút trên UI không thay thế được bước kiểm tra này."""
     user = get_current_user(request)
     if not user:
-        return JSONResponse({"success": False, "error": "Sign-in required."}, status_code=401)
+        return JSONResponse({"success": False, "error": gettext("Sign-in required.")}, status_code=401)
     if user.get("role", "user") != "admin":
-        return JSONResponse({"success": False, "error": "Admin access required."}, status_code=403)
+        return JSONResponse({"success": False, "error": gettext("Admin access required.")}, status_code=403)
     return None
 
 
@@ -239,7 +241,7 @@ def _begin_email_verification(user: dict, request: Request, message: str) -> JSO
         allow_immediate_resend(secret)
         response = JSONResponse({
             "success": False, "requires_verification": True,
-            "error": "Không thể gửi email xác minh lúc này. Vui lòng thử gửi lại mã.",
+            "error": gettext("Could not send the verification email. Try resending the code."),
             "email": _masked_email(user["email"]),
         }, status_code=503)
     _set_challenge_cookie(response, secret, request)

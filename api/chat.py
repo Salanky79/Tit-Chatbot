@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.i18n import gettext
+
 import config as cfg
 import contextvars
 import json
@@ -30,7 +32,6 @@ from api.dependencies import (
     handle_partial_stream,
     is_daily_token_limit,
     is_rate_limit,
-    is_vietnamese,
     normalize_model_name,
     resolve_request_language,
     save_chat_message,
@@ -50,7 +51,6 @@ set_current_user_id = app_callable('set_current_user_id', set_current_user_id)
 set_current_model_name = app_callable('set_current_model_name', set_current_model_name)
 set_current_personalization = app_callable('set_current_personalization', set_current_personalization)
 set_current_language = app_callable('set_current_language', set_current_language)
-is_vietnamese = app_callable('is_vietnamese', is_vietnamese)
 save_chat_message = app_callable('save_chat_message', save_chat_message)
 is_daily_token_limit = app_callable('is_daily_token_limit', is_daily_token_limit)
 handle_partial_stream = app_callable('handle_partial_stream', handle_partial_stream)
@@ -289,7 +289,7 @@ def _chat_event_generator(
     user_message: str,
     selected_model: str,
     config: dict[str, Any],
-    user_lang: str = "vi",
+    user_lang: str = cfg.DEFAULT_LANGUAGE,
     project_id: str | None = None,
     project_memory_mode: str = "",
     project_instructions: str = "",
@@ -401,23 +401,19 @@ def _chat_event_generator(
 
             if is_rate_limit(e):
                 logger.error(f"[RateLimit-TPM] Model '{selected_model}' hit Groq rate limit: {e}")
-                err_msg = (
-                    f"⚠️ Mô hình '{selected_model}' đang tạm thời chạm giới hạn tốc độ theo phút (TPM). Vui lòng thử lại sau 15–30 giây."
-                    if is_vietnamese(user_lang)
-                    else f"⚠️ Model '{selected_model}' has temporarily reached its per-minute rate limit (TPM). Please try again in 15–30 seconds."
-                )
+                err_msg = gettext(
+                    "⚠️ Model '%(model)s' has temporarily reached its per-minute rate limit (TPM). Please try again in 15–30 seconds."
+                ) % {"model": selected_model}
                 yield sse_data({"error": err_msg})
             elif is_model_unavailable:
                 logger.error(f"[ModelUnavailable] Model '{selected_model}' requires terms or is inaccessible: {e}")
-                err_msg = (
-                    f"⚠️ Mô hình '{selected_model}' yêu cầu chấp thuận điều khoản sử dụng tại console.groq.com."
-                    if is_vietnamese(user_lang)
-                    else f"⚠️ Model '{selected_model}' requires accepting terms of use at console.groq.com."
-                )
+                err_msg = gettext(
+                    "⚠️ Model '%(model)s' requires accepting terms of use at console.groq.com."
+                ) % {"model": selected_model}
                 yield sse_data({"error": err_msg})
             else:
                 logger.error(f"[ChatError] Error during chat streaming: {e}")
-                yield sse_data({"error": str(e)})
+                yield sse_data({"error": gettext("The chat response could not be completed.")})
 
     # Kết thúc stream ngay lập tức khi chatbot trả lời xong (0ms delay cho người dùng)
     yield sse_data({"done": True})
@@ -435,7 +431,7 @@ async def chat_stream(request: Request):
         data = await request.json()
     except Exception:
         return JSONResponse(
-            {"error": "Invalid JSON body."},
+            {"error": gettext("Invalid JSON body.")},
             status_code=400
         )
 
@@ -443,13 +439,13 @@ async def chat_stream(request: Request):
     attachment_source = data.get("attachment_source") or ""
     attachment_document_id = data.get("attachment_document_id") or ""
     if not isinstance(attachment_source, str) or not isinstance(attachment_document_id, str):
-        return JSONResponse({"error": "Invalid attachment source."}, status_code=400)
+        return JSONResponse({"error": gettext("Invalid attachment source.")}, status_code=400)
     thread_id = data.get("thread_id", cfg.DEFAULT_THREAD_ID)
     selected_model = normalize_model_name(data.get("model", cfg.CHAT_MODEL))
 
     if not user_message.strip():
         return JSONResponse(
-            {"error": "Message is required."},
+            {"error": gettext("Message is required.")},
             status_code=400
         )
 
@@ -462,14 +458,14 @@ async def chat_stream(request: Request):
     conv = get_conversation(thread_id)
     if not _can_access_conversation(conv, user):
         return JSONResponse(
-            {"error": "Bạn không có quyền gửi tin nhắn trong cuộc trò chuyện này."},
+            {"error": gettext("You do not have permission to send messages in this conversation.")},
             status_code=403
         )
 
     if conv and conv.get("project_id"):
         existing_project_id = str(conv.get("project_id"))
         if project_id and project_id != existing_project_id:
-            return JSONResponse({"error": "Conversation is linked to another project."}, status_code=403)
+            return JSONResponse({"error": gettext("Conversation is linked to another project.")}, status_code=403)
         project_id = existing_project_id
 
     project_memory_mode = ""
@@ -477,20 +473,20 @@ async def chat_stream(request: Request):
     project_context = ""
     if project_id:
         if not user:
-            return JSONResponse({"error": "Sign in to use project chats."}, status_code=401)
+            return JSONResponse({"error": gettext("Sign in to use project chats.")}, status_code=401)
         membership = get_membership(project_id, user_id)
         project = get_project(project_id)
         if not membership or not project:
-            return JSONResponse({"error": "Project not found or access denied."}, status_code=404)
+            return JSONResponse({"error": gettext("Project not found or access denied.")}, status_code=404)
         if conv and not conv.get("project_id"):
-            return JSONResponse({"error": "This conversation is not part of that project."}, status_code=403)
+            return JSONResponse({"error": gettext("This conversation is not part of that project.")}, status_code=403)
         project_memory_mode = project.get("memory_mode", cfg.DEFAULT_MEMORY_MODE)
         project_instructions = project.get("instructions", "")
         project_context = build_project_context(project_id, thread_id, user_message, project_memory_mode)
 
     is_temporary = bool(data.get("is_temporary", False)) #temporary chat
     if project_id and is_temporary:
-        return JSONResponse({"error": "Temporary chat is unavailable inside a project."}, status_code=400)
+        return JSONResponse({"error": gettext("Temporary chat is unavailable inside a project.")}, status_code=400)
     if not is_temporary and conv and conv.get("is_temporary"):
         is_temporary = True
 

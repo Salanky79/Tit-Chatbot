@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="{{ locale }}">
 <head>
     <meta charset="UTF-8">
     <title>Tit Chatbot</title>
@@ -27,17 +27,17 @@
 
 <aside class="sidebar">
     <div class="brand">
-        <div class="brand-logo" id="brandLogo" role="button" tabindex="0" aria-label="Logo Tit"></div>
+        <div class="brand-logo" id="brandLogo" role="button" tabindex="0" aria-label="{{ gettext('Tit logo') }}"></div>
         <span class="brand-name">Tit</span>
         <span class="brand-badge">3.3</span>
         <div class="brand-actions">
-            <button class="sidebar-search-btn" id="sidebarSearchBtn" onclick="openSearchModal()" aria-label="Tìm kiếm đoạn chat" title="Tìm kiếm đoạn chat (Ctrl+K)">
+            <button class="sidebar-search-btn" id="sidebarSearchBtn" onclick="openSearchModal()" aria-label="{{ gettext('Search chats') }}" title="{{ gettext('Search chats (Ctrl+K)') }}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="11" cy="11" r="8"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
             </button>
-            <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" onclick="toggleSidebar()" aria-label="Thu gọn thanh bên" title="Thu gọn thanh bên (Ctrl+B)">
+            <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" onclick="toggleSidebar()" aria-label="{{ gettext('Collapse sidebar') }}" title="{{ gettext('Collapse sidebar (Ctrl+B)') }}">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                     <line x1="9" y1="3" x2="9" y2="21"></line>
@@ -51,23 +51,23 @@
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
-        <span>New chat</span>
+        <span>{{ gettext("New chat") }}</span>
     </button>
 
     <div class="sidebar-scroll">
         <div class="project-section" id="projectSection" style="display:none">
-            <div class="project-section-head"><span>Projects</span><span><button class="project-add-btn" onclick="createProjectUI()" title="Tạo Project">+</button></span></div>
+            <div class="project-section-head"><span>{{ gettext("Projects") }}</span><span><button class="project-add-btn" onclick="createProjectUI()" title="{{ gettext('Create project') }}">+</button></span></div>
             <div id="projectList"></div>
             <div id="projectInvitations"></div>
         </div>
 
         <div id="projectChatSection">
-            <div class="history-section-header" id="projectChatSectionTitle"><span>Chat trong Project</span></div>
+            <div class="history-section-header" id="projectChatSectionTitle"><span>{{ gettext("Project chats") }}</span></div>
             <div id="projectConversationList"></div>
         </div>
 
         <div id="personalChatSection">
-            <div class="history-section-header" id="personalChatSectionTitle" style="display:none"><span>Chat cá nhân</span></div>
+            <div class="history-section-header" id="personalChatSectionTitle" style="display:none"><span>{{ gettext("Personal chats") }}</span></div>
             <div id="conversationList"></div>
         </div>
     </div>
@@ -82,23 +82,24 @@
 
     <div class="topbar">
         <div class="topbar-left">
-            <button class="mobile-sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()" aria-label="Đóng/Mở thanh bên" title="Đóng/Mở thanh bên (Ctrl+B)">
+            <button class="mobile-sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()" aria-label="{{ gettext('Toggle sidebar') }}" title="{{ gettext('Toggle sidebar (Ctrl+B)') }}">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="3" y1="12" x2="21" y2="12"></line>
                     <line x1="3" y1="6" x2="21" y2="6"></line>
                     <line x1="3" y1="18" x2="21" y2="18"></line>
                 </svg>
             </button>
-            <button class="mobile-sidebar-toggle topbar-search-btn" id="topbarSearchBtn" onclick="openSearchModal()" aria-label="Tìm kiếm đoạn chat" title="Tìm kiếm đoạn chat (Ctrl+K)">
+            <button class="mobile-sidebar-toggle topbar-search-btn" id="topbarSearchBtn" onclick="openSearchModal()" aria-label="{{ gettext('Search chats') }}" title="{{ gettext('Search chats (Ctrl+K)') }}">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="11" cy="11" r="8"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
             </button>
-            <div class="topbar-title" onclick="newChat()" style="cursor: pointer;" title="Về trang chủ / Cuộc trò chuyện mới">Tit Chatbot</div>
+            <div class="topbar-title" onclick="newChat()" style="cursor: pointer;" title="{{ gettext('Home / New chat') }}">Tit Chatbot</div>
         </div>
         <div class="topbar-right">
-            <div class="status" id="status">Ready</div>
+            <div class="status" id="status">{{ gettext("Ready") }}</div>
+            {% include "_language_selector.html" %}
             <div id="topbarUserArea"></div>
         </div>
     </div>
@@ -109,23 +110,23 @@
             <div class="auth-modal-desc" id="projectMemoryModeLabel" aria-live="polite"></div>
         </div>
         <div class="project-workspace-actions">
-            <button class="project-tool-btn" onclick="toggleProjectFiles()">Files</button>
-            <button type="button" class="project-tool-btn" id="projectSettingsButton" onclick="editProjectSettings()" hidden>Settings</button>
-            <button class="project-tool-btn" onclick="manageProjectMembers()">Share</button>
-            <button class="project-tool-btn" onclick="newChat()" title="Tạo cuộc trò chuyện mới trong Project">New project chat</button>
-            <button class="project-tool-btn" id="projectDeleteBtn" onclick="deleteActiveProject()" title="Xóa Project">Delete</button>
-            <button class="project-tool-btn project-exit-btn" id="projectExitBtn" onclick="exitProject()" title="Thoát khỏi Project để quay lại chat cá nhân">Thoát Project</button>
+            <button class="project-tool-btn" onclick="toggleProjectFiles()">{{ gettext("Files") }}</button>
+            <button type="button" class="project-tool-btn" id="projectSettingsButton" onclick="editProjectSettings()" hidden>{{ gettext("Settings") }}</button>
+            <button class="project-tool-btn" onclick="manageProjectMembers()">{{ gettext("Share") }}</button>
+            <button class="project-tool-btn" onclick="newChat()" title="{{ gettext('Start a new conversation in this project') }}">{{ gettext("New project chat") }}</button>
+            <button class="project-tool-btn" id="projectDeleteBtn" onclick="deleteActiveProject()" title="{{ gettext('Delete project') }}">{{ gettext("Delete") }}</button>
+            <button class="project-tool-btn project-exit-btn" id="projectExitBtn" onclick="exitProject()" title="{{ gettext('Leave the project workspace and return to personal chat') }}">{{ gettext("Exit project") }}</button>
         </div>
     </div>
     <div id="projectFilesPanel"></div>
 
     <div class="temp-chat-row">
-        <button class="temp-chat-toggle" id="tempChatToggle" onclick="toggleTemporaryChat()" aria-label="Trò chuyện tạm thời" title="Bật/Tắt trò chuyện tạm thời (Temporary chat)">
+        <button class="temp-chat-toggle" id="tempChatToggle" onclick="toggleTemporaryChat()" aria-label="{{ gettext('Temporary chat') }}" title="{{ gettext('Toggle temporary chat') }}">
             <svg class="temp-spy-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M12 2.5c-3.1 0-5.1 1.2-6.1 3.8l-3.3 1.2c-.4.1-.6.5-.6.9 0 .6.4 1 1 1h18c.6 0 1-.4 1-1 0-.4-.2-.8-.6-.9l-3.3-1.2c-1-2.6-3-3.8-6.1-3.8zm-4.2 4c.6-1.6 1.9-2.3 4.2-2.3s3.6.7 4.2 2.3H7.8z"/>
                 <path d="M5.5 12.5a3.5 3.5 0 0 0-3.5 3.5c0 1.9 1.6 3.5 3.5 3.5 1.6 0 3-1.1 3.4-2.6.4-.1.7-.1 1.1-.1.4 0 .7 0 1.1.1.4 1.5 1.8 2.6 3.4 2.6 1.9 0 3.5-1.6 3.5-3.5a3.5 3.5 0 0 0-3.5-3.5c-1.5 0-2.8.9-3.3 2.2-.4 0-.8-.1-1.2-.1s-.8.1-1.2.1c-.5-1.3-1.8-2.2-3.3-2.2z"/>
             </svg>
-            <span class="temp-label">Temporary chat</span>
+            <span class="temp-label">{{ gettext("Temporary chat") }}</span>
         </button>
     </div>
 
@@ -148,7 +149,7 @@
 
             <!-- Main input controls row -->
             <div class="input-controls-row">
-                <button class="attach-btn" onclick="openFilePicker()" title="Upload document or image">
+                <button class="attach-btn" onclick="openFilePicker()" title="{{ gettext('Upload document or image') }}">
                     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
                     </svg>
@@ -156,20 +157,20 @@
 
                 <textarea
                     id="messageInput"
-                    placeholder="Ask anything, or attach a file and ask about it..."
+                    placeholder="{{ gettext('Ask anything, or attach a file and ask about it...') }}"
                     rows="1"
                     oninput="autoResize(this)"
                     onkeydown="handleKeyDown(event)"
                 ></textarea>
 
                 <div class="input-actions">
-                    <select id="modelSelect" class="model-select" title="Select model">
+                    <select id="modelSelect" class="model-select" title="{{ gettext('Select model') }}">
                         <option value="openai/gpt-oss-20b">GPT-OSS 20B (Default)</option>
                         <option value="qwen/qwen3.8-27b">Qwen 3.8 27B</option>
                         <option value="openai/gpt-oss-120b">GPT-OSS 120B</option>
                     </select>
 
-                    <button class="mic-btn" id="micBtn" onclick="toggleDictation()" title="Dictate voice">
+                    <button class="mic-btn" id="micBtn" onclick="toggleDictation()" title="{{ gettext('Dictate voice') }}">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
                             <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
@@ -178,7 +179,7 @@
                         </svg>
                     </button>
 
-                    <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="Send message">
+                    <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="{{ gettext('Send message') }}">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="12" y1="19" x2="12" y2="5"></line>
                             <polyline points="5 12 12 5 19 12"></polyline>
@@ -189,26 +190,27 @@
         </div>
 
         <div class="notice" id="noticeText">
-            Tit can make mistakes. Check important info.
+            {{ gettext("Tit can make mistakes. Check important info.") }}
         </div>
     </div>
 </main>
 
+{% include "_i18n.html" %}
 <script src="/static/js/chat.js"></script>
 
 <!-- Auth Modal -->
 <div class="auth-modal-overlay" id="authModal" style="display: none;">
     <div class="auth-modal-backdrop" onclick="closeAuthModal()"></div>
     <div class="auth-modal-container" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
-        <button class="auth-modal-close" onclick="closeAuthModal()" aria-label="Đóng">&times;</button>
+        <button class="auth-modal-close" onclick="closeAuthModal()" aria-label="{{ gettext('Close') }}">&times;</button>
         <div class="auth-modal-header">
-            <h2 class="auth-modal-title" id="authModalTitle">Đăng nhập</h2>
-            <p class="auth-modal-desc" id="authModalDesc">Đăng nhập để đồng bộ và lưu trữ lịch sử trò chuyện</p>
+            <h2 class="auth-modal-title" id="authModalTitle">{{ gettext("Sign in") }}</h2>
+            <p class="auth-modal-desc" id="authModalDesc">{{ gettext("Sign in to sync and save your chat history") }}</p>
         </div>
 
         <div class="auth-tabs" id="authTabs">
-            <button type="button" class="auth-tab-btn active" id="tabSignInBtn" onclick="switchAuthTab('signin')">Đăng nhập</button>
-            <button type="button" class="auth-tab-btn" id="tabSignUpBtn" onclick="switchAuthTab('signup')">Đăng ký</button>
+            <button type="button" class="auth-tab-btn active" id="tabSignInBtn" onclick="switchAuthTab('signin')">{{ gettext("Sign in") }}</button>
+            <button type="button" class="auth-tab-btn" id="tabSignUpBtn" onclick="switchAuthTab('signup')">{{ gettext("Sign up") }}</button>
         </div>
 
         <div class="auth-error-banner" id="authErrorBanner" style="display: none;"></div>
@@ -216,54 +218,54 @@
         <!-- Sign In Form -->
         <form id="signInForm" onsubmit="handleSignInSubmit(event)">
             <div class="auth-field">
-                <label for="signInUsername">Tên đăng nhập hoặc Email</label>
-                <input type="text" id="signInUsername" placeholder="Nhập username hoặc email" required autocomplete="username">
+                <label for="signInUsername">{{ gettext("Username or email") }}</label>
+                <input type="text" id="signInUsername" placeholder="{{ gettext('Enter username or email') }}" required autocomplete="username">
             </div>
             <div class="auth-field">
-                <label for="signInPassword">Mật khẩu</label>
-                <input type="password" id="signInPassword" placeholder="Nhập mật khẩu" required autocomplete="current-password">
+                <label for="signInPassword">{{ gettext("Password") }}</label>
+                <input type="password" id="signInPassword" placeholder="{{ gettext('Enter password') }}" required autocomplete="current-password">
             </div>
             <button type="submit" class="auth-submit-btn" id="signInSubmitBtn">
-                <span>Đăng nhập</span>
+                <span>{{ gettext("Sign in") }}</span>
             </button>
         </form>
 
         <!-- Sign Up Form -->
         <form id="signUpForm" onsubmit="handleSignUpSubmit(event)" style="display: none;">
             <div class="auth-field">
-                <label for="signUpUsername">Tên đăng nhập</label>
-                <input type="text" id="signUpUsername" placeholder="3-30 ký tự (chữ cái, số, gạch dưới)" required autocomplete="username">
+                <label for="signUpUsername">{{ gettext("Username") }}</label>
+                <input type="text" id="signUpUsername" placeholder="{{ gettext('3–30 characters (letters, numbers, underscores)') }}" required autocomplete="username">
             </div>
             <div class="auth-field">
                 <label for="signUpEmail">Email</label>
                 <input type="email" id="signUpEmail" placeholder="name@example.com" required autocomplete="email">
             </div>
             <div class="auth-field">
-                <label for="signUpFullName">Họ và tên (tuỳ chọn)</label>
-                <input type="text" id="signUpFullName" placeholder="Nguyễn Văn A" autocomplete="name">
+                <label for="signUpFullName">{{ gettext("Full name (optional)") }}</label>
+                <input type="text" id="signUpFullName" placeholder="{{ gettext('Jane Doe') }}" autocomplete="name">
             </div>
             <div class="auth-field">
-                <label for="signUpPassword">Mật khẩu</label>
-                <input type="password" id="signUpPassword" placeholder="Tối thiểu 6 ký tự" required autocomplete="new-password">
+                <label for="signUpPassword">{{ gettext("Password") }}</label>
+                <input type="password" id="signUpPassword" placeholder="{{ gettext('At least 6 characters') }}" required autocomplete="new-password">
             </div>
             <button type="submit" class="auth-submit-btn" id="signUpSubmitBtn">
-                <span>Tạo tài khoản</span>
+                <span>{{ gettext("Create account") }}</span>
             </button>
         </form>
         <form id="otpForm" onsubmit="handleOtpSubmit(event)" style="display: none;">
-            <div class="otp-digits" role="group" aria-label="6 digit verification code">
-                <input class="otp-digit" id="otpDigit0" data-index="0" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Digit 1" autocomplete="one-time-code">
-                <input class="otp-digit" id="otpDigit1" data-index="1" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Digit 2">
-                <input class="otp-digit" id="otpDigit2" data-index="2" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Digit 3">
-                <input class="otp-digit" id="otpDigit3" data-index="3" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Digit 4">
-                <input class="otp-digit" id="otpDigit4" data-index="4" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Digit 5">
-                <input class="otp-digit" id="otpDigit5" data-index="5" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Digit 6">
+            <div class="otp-digits" role="group" aria-label="{{ gettext('6 digit verification code') }}">
+                <input class="otp-digit" id="otpDigit0" data-index="0" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="{{ gettext('Digit 1') }}" autocomplete="one-time-code">
+                <input class="otp-digit" id="otpDigit1" data-index="1" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="{{ gettext('Digit 2') }}">
+                <input class="otp-digit" id="otpDigit2" data-index="2" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="{{ gettext('Digit 3') }}">
+                <input class="otp-digit" id="otpDigit3" data-index="3" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="{{ gettext('Digit 4') }}">
+                <input class="otp-digit" id="otpDigit4" data-index="4" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="{{ gettext('Digit 5') }}">
+                <input class="otp-digit" id="otpDigit5" data-index="5" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="{{ gettext('Digit 6') }}">
             </div>
-            <button type="submit" class="auth-submit-btn" id="verifyOtpBtn"><span>Xác minh mã</span></button>
+            <button type="submit" class="auth-submit-btn" id="verifyOtpBtn"><span>{{ gettext("Verify code") }}</span></button>
             <div class="auth-secondary-actions">
-                <button type="button" class="auth-link-btn" id="resendCodeBtn" onclick="resendAuthCode()" disabled>Resend Code</button>
+                <button type="button" class="auth-link-btn" id="resendCodeBtn" onclick="resendAuthCode()" disabled>{{ gettext("Resend Code") }}</button>
                 <span class="auth-link-btn" id="resendCountdown" aria-live="polite"></span>
-                <button type="button" class="auth-link-btn" onclick="backToAuthLogin()">Back to Login</button>
+                <button type="button" class="auth-link-btn" onclick="backToAuthLogin()">{{ gettext("Back to Login") }}</button>
             </div>
         </form>
     </div>
@@ -273,15 +275,15 @@
 <div class="auth-modal-overlay" id="profileModal" style="display: none;">
     <div class="auth-modal-backdrop" onclick="closeProfileModal()"></div>
     <div class="auth-modal-container" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
-        <button class="auth-modal-close" onclick="closeProfileModal()" aria-label="Đóng">&times;</button>
+        <button class="auth-modal-close" onclick="closeProfileModal()" aria-label="{{ gettext('Close') }}">&times;</button>
         <div class="auth-modal-header">
-            <h2 class="auth-modal-title" id="profileModalTitle">Hồ sơ cá nhân</h2>
-            <p class="auth-modal-desc">Thay đổi ảnh đại diện và cập nhật thông tin tài khoản của bạn</p>
+            <h2 class="auth-modal-title" id="profileModalTitle">{{ gettext("Profile") }}</h2>
+            <p class="auth-modal-desc">{{ gettext("Change your avatar and update your account information") }}</p>
         </div>
 
         <div class="profile-avatar-section">
-            <div class="profile-avatar-preview" onclick="document.getElementById('avatarFileInput').click()" title="Bấm để thay đổi ảnh đại diện">
-                <img id="profileAvatarImg" src="" alt="Avatar" class="profile-avatar-img" style="display: none;">
+            <div class="profile-avatar-preview" onclick="document.getElementById('avatarFileInput').click()" title="{{ gettext('Click to change your avatar') }}">
+                <img id="profileAvatarImg" src="" alt="{{ gettext('Avatar') }}" class="profile-avatar-img" style="display: none;">
                 <div id="profileAvatarInitial" class="profile-avatar-initial">U</div>
                 <div class="profile-avatar-overlay">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -298,9 +300,9 @@
                         <polyline points="17 8 12 3 7 8"></polyline>
                         <line x1="12" y1="3" x2="12" y2="15"></line>
                     </svg>
-                    <span>Tải ảnh mới</span>
+                    <span>{{ gettext("Upload a new image") }}</span>
                 </button>
-                <div class="avatar-hint">PNG, JPG, WEBP (tối đa 5MB)</div>
+                <div class="avatar-hint">{{ gettext("PNG, JPG, WEBP (up to 5 MB)") }}</div>
             </div>
         </div>
 
@@ -309,12 +311,12 @@
 
         <form id="profileForm" onsubmit="handleProfileSubmit(event)">
             <div class="auth-field">
-                <label for="profileUsername">Tên đăng nhập</label>
+                <label for="profileUsername">{{ gettext("Username") }}</label>
                 <input type="text" id="profileUsername" disabled readonly class="auth-input-disabled">
             </div>
             <div class="auth-field">
-                <label for="profileFullName">Họ và tên hiển thị</label>
-                <input type="text" id="profileFullName" placeholder="Nhập họ tên hiển thị" required autocomplete="name">
+                <label for="profileFullName">{{ gettext("Display name") }}</label>
+                <input type="text" id="profileFullName" placeholder="{{ gettext('Enter display name') }}" required autocomplete="name">
             </div>
             <div class="auth-field">
                 <label for="profileEmail">Email</label>
@@ -322,20 +324,20 @@
             </div>
 
             <div class="profile-password-divider">
-                <span>Đổi mật khẩu (bỏ trống nếu không đổi)</span>
+                <span>{{ gettext("Change password (leave blank to keep your current password)") }}</span>
             </div>
 
             <div class="auth-field">
-                <label for="profileCurrentPassword">Mật khẩu hiện tại</label>
-                <input type="password" id="profileCurrentPassword" placeholder="Nhập mật khẩu hiện tại" autocomplete="current-password">
+                <label for="profileCurrentPassword">{{ gettext("Current password") }}</label>
+                <input type="password" id="profileCurrentPassword" placeholder="{{ gettext('Enter current password') }}" autocomplete="current-password">
             </div>
             <div class="auth-field">
-                <label for="profileNewPassword">Mật khẩu mới</label>
-                <input type="password" id="profileNewPassword" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password">
+                <label for="profileNewPassword">{{ gettext("New password") }}</label>
+                <input type="password" id="profileNewPassword" placeholder="{{ gettext('At least 6 characters') }}" autocomplete="new-password">
             </div>
 
             <button type="submit" class="auth-submit-btn" id="profileSubmitBtn">
-                <span>Lưu thay đổi</span>
+                <span>{{ gettext("Save changes") }}</span>
             </button>
         </form>
     </div>
@@ -344,35 +346,35 @@
 <!-- Recipient Invitation Modal -->
 <dialog class="auth-modal-container project-settings-dialog" id="projectSettingsDialog" aria-labelledby="projectSettingsTitle">
     <div class="auth-modal-header">
-        <h2 class="auth-modal-title" id="projectSettingsTitle">Cài đặt Project</h2>
+        <h2 class="auth-modal-title" id="projectSettingsTitle">{{ gettext("Project settings") }}</h2>
     </div>
     <form id="projectSettingsForm" onsubmit="saveProjectSettings(event)">
         <fieldset class="project-settings-fields">
             <div class="auth-field">
-                <label for="projectSettingsMemoryMode">Chế độ ngữ cảnh</label>
+                <label for="projectSettingsMemoryMode">{{ gettext("Context mode") }}</label>
                 <select id="projectSettingsMemoryMode" name="memory_mode" aria-describedby="projectSettingsModeHint" onchange="updateProjectModeHint()" autofocus>
                     {% for mode, (label, description) in project_memory_options.items() %}
-                    <option value="{{ mode }}" data-description="{{ description }}"{% if mode == default_memory_mode %} selected{% endif %}>{{ label }}</option>
+                    <option value="{{ mode }}" data-description="{{ gettext(description) }}"{% if mode == default_memory_mode %} selected{% endif %}>{{ gettext(label) }}</option>
                     {% endfor %}
                 </select>
                 <p class="auth-modal-desc" id="projectSettingsModeHint"></p>
             </div>
             <div class="auth-field">
-                <label for="projectSettingsName">Tên Project</label>
+                <label for="projectSettingsName">{{ gettext("Project name") }}</label>
                 <input id="projectSettingsName" name="name" maxlength="{{ project_name_chars }}" required>
             </div>
             <div class="auth-field">
-                <label for="projectSettingsDescription">Mô tả</label>
+                <label for="projectSettingsDescription">{{ gettext("Description") }}</label>
                 <textarea id="projectSettingsDescription" name="description" rows="2" maxlength="{{ project_description_chars }}"></textarea>
             </div>
             <div class="auth-field">
-                <label for="projectSettingsInstructions">Hướng dẫn cho các chat trong Project</label>
+                <label for="projectSettingsInstructions">{{ gettext("Instructions for chats in this project") }}</label>
                 <textarea id="projectSettingsInstructions" name="instructions" rows="4" maxlength="{{ project_instruction_chars }}"></textarea>
             </div>
             <p class="auth-modal-desc" id="projectSettingsError" role="alert" hidden></p>
             <div class="project-settings-actions">
-                <button type="button" class="project-tool-btn" onclick="this.closest('dialog').close()">Hủy</button>
-                <button type="submit" class="auth-submit-btn">Lưu cài đặt</button>
+                <button type="button" class="project-tool-btn" onclick="this.closest('dialog').close()">{{ gettext("Cancel") }}</button>
+                <button type="submit" class="auth-submit-btn">{{ gettext("Save settings") }}</button>
             </div>
         </fieldset>
     </form>
@@ -381,14 +383,14 @@
 <div class="auth-modal-overlay" id="projectInvitationModal" style="display:none;">
     <div class="auth-modal-backdrop" onclick="closeProjectInvitationModal()"></div>
     <div class="auth-modal-container" role="dialog" aria-modal="true" aria-labelledby="projectInvitationTitle" aria-describedby="projectInvitationDescription">
-        <button type="button" class="auth-modal-close" id="projectInvitationCloseBtn" onclick="closeProjectInvitationModal()" aria-label="Đóng lời mời">&times;</button>
-        <div class="auth-modal-header"><h2 class="auth-modal-title" id="projectInvitationTitle">Lời mời tham gia Project</h2></div>
+        <button type="button" class="auth-modal-close" id="projectInvitationCloseBtn" onclick="closeProjectInvitationModal()" aria-label="{{ gettext('Close invitation') }}">&times;</button>
+        <div class="auth-modal-header"><h2 class="auth-modal-title" id="projectInvitationTitle">{{ gettext("Project invitation") }}</h2></div>
         <p class="auth-modal-desc" id="projectInvitationDescription" role="status"></p>
         <div class="project-members-notice" id="projectInvitationError" data-kind="error" role="alert" hidden></div>
-        <button type="button" class="auth-submit-btn" id="projectInvitationSignInBtn" onclick="closeProjectInvitationModal(false); openAuthModal('signin');" hidden>Đăng nhập để xem lời mời</button>
+        <button type="button" class="auth-submit-btn" id="projectInvitationSignInBtn" onclick="closeProjectInvitationModal(false); openAuthModal('signin');" hidden>{{ gettext("Sign in to see the invitation") }}</button>
         <div class="project-invitation-actions" id="projectInvitationActions" hidden>
-            <button type="button" class="project-tool-btn" onclick="respondProjectInvitationLink(false)">Từ chối</button>
-            <button type="button" class="auth-submit-btn" onclick="respondProjectInvitationLink(true)">Chấp nhận</button>
+            <button type="button" class="project-tool-btn" onclick="respondProjectInvitationLink(false)">{{ gettext("Decline") }}</button>
+            <button type="button" class="auth-submit-btn" onclick="respondProjectInvitationLink(true)">{{ gettext("Accept") }}</button>
         </div>
     </div>
 </div>
@@ -397,66 +399,66 @@
 <div class="auth-modal-overlay" id="projectMembersModal" style="display: none;">
     <div class="auth-modal-backdrop" onclick="closeProjectMembersModal()"></div>
     <div class="auth-modal-container project-members-dialog" role="dialog" aria-modal="true" aria-labelledby="projectMembersTitle" aria-describedby="projectMembersDescription">
-        <button type="button" class="auth-modal-close" id="projectMembersCloseBtn" onclick="closeProjectMembersModal()" aria-label="Đóng quản lý thành viên">&times;</button>
+        <button type="button" class="auth-modal-close" id="projectMembersCloseBtn" onclick="closeProjectMembersModal()" aria-label="{{ gettext('Close member management') }}">&times;</button>
         <div class="auth-modal-header">
-            <h2 class="auth-modal-title" id="projectMembersTitle">Chia sẻ Project</h2>
+            <h2 class="auth-modal-title" id="projectMembersTitle">{{ gettext("Share project") }}</h2>
             <p class="auth-modal-desc" id="projectMembersProjectName"></p>
         </div>
-        <p class="project-members-note" id="projectMembersDescription">Thành viên đã tham gia có thể đọc các cuộc trò chuyện và tải tài liệu trong Project.</p>
+        <p class="project-members-note" id="projectMembersDescription">{{ gettext("Members can read conversations and download documents in this project.") }}</p>
         <div class="project-members-notice" id="projectMembersFeedback" role="status" aria-live="polite" hidden></div>
-        <p class="project-members-note" id="projectMembersReadOnly" hidden>Chỉ chủ sở hữu Project có thể mời, đổi quyền hoặc xóa thành viên.</p>
+        <p class="project-members-note" id="projectMembersReadOnly" hidden>{{ gettext("Only the project owner can invite members, change roles, or remove members.") }}</p>
         <form class="project-invite-form" id="projectInviteForm" onsubmit="submitProjectInvitation(event)">
             <fieldset id="projectInviteFields" disabled>
-                <h3>Mời thành viên</h3>
+                <h3>{{ gettext("Invite a member") }}</h3>
                 <div class="auth-field">
-                    <label for="projectInviteIdentifier">Email hoặc tên đăng nhập</label>
-                    <input type="text" id="projectInviteIdentifier" placeholder="Nhập email hoặc tên đăng nhập" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="projectInviteHint">
+                    <label for="projectInviteIdentifier">{{ gettext("Email or username") }}</label>
+                    <input type="text" id="projectInviteIdentifier" placeholder="{{ gettext('Enter email or username') }}" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="projectInviteHint">
                 </div>
                 <fieldset>
-                    <legend>Quyền truy cập</legend>
+                    <legend>{{ gettext("Access level") }}</legend>
                     <div class="project-role-options">
                         <label class="project-role-option">
                             <input type="radio" name="projectInviteRole" id="projectInviteChatOnly" value="chat_only" checked>
-                            <span><strong>Chỉ trò chuyện</strong><small>Trò chuyện, đọc lịch sử và tải tài liệu.</small></span>
+                            <span><strong>{{ gettext("Chat only") }}</strong><small>{{ gettext("Chat, read history, and download documents.") }}</small></span>
                         </label>
                         <label class="project-role-option">
                             <input type="radio" name="projectInviteRole" id="projectInviteEditor" value="editor">
-                            <span><strong>Có thể chỉnh sửa</strong><small>Thêm quyền sửa cài đặt, hướng dẫn, quản lý tài liệu và bộ nhớ chung.</small></span>
+                            <span><strong>{{ gettext("Can edit") }}</strong><small>{{ gettext("Also edit settings and instructions, and manage shared documents and memory.") }}</small></span>
                         </label>
                     </div>
                 </fieldset>
                 <div class="auth-field" style="margin-top:14px;">
-                    <label for="projectInviteDuration">Thời hạn lời mời</label>
+                    <label for="projectInviteDuration">{{ gettext("Invitation duration") }}</label>
                     <select id="projectInviteDuration">
-                        <option value="1">1 ngày</option>
-                        <option value="3">3 ngày</option>
-                        <option value="7" selected>7 ngày</option>
-                        <option value="14">14 ngày</option>
-                        <option value="30">30 ngày</option>
+                        <option value="1">{{ gettext("1 day") }}</option>
+                        <option value="3">{{ gettext("3 days") }}</option>
+                        <option value="7" selected>{{ gettext("7 days") }}</option>
+                        <option value="14">{{ gettext("14 days") }}</option>
+                        <option value="30">{{ gettext("30 days") }}</option>
                     </select>
                 </div>
                 <div class="project-invite-footer">
-                    <p id="projectInviteHint">Người nhận cần có tài khoản và chấp nhận lời mời trong ứng dụng để tham gia.</p>
-                    <button type="submit" class="auth-submit-btn" id="projectInviteSubmitBtn">Gửi lời mời</button>
+                    <p id="projectInviteHint">{{ gettext("The recipient needs an account and must accept the invitation in the app to join.") }}</p>
+                    <button type="submit" class="auth-submit-btn" id="projectInviteSubmitBtn">{{ gettext("Send invitation") }}</button>
                 </div>
             </fieldset>
         </form>
         <div class="project-invitation-link" id="projectInvitationLinkBox" hidden>
-            <label for="projectInvitationLinkValue">Link dành riêng cho tài khoản được mời</label>
+            <label for="projectInvitationLinkValue">{{ gettext("Link reserved for the invited account") }}</label>
             <div class="project-invitation-link-row">
                 <input type="text" id="projectInvitationLinkValue" readonly>
-                <button type="button" class="project-tool-btn" id="projectInvitationCopyBtn" onclick="copyProjectInvitationLink()">Sao chép</button>
+                <button type="button" class="project-tool-btn" id="projectInvitationCopyBtn" onclick="copyProjectInvitationLink()">{{ gettext("Copy") }}</button>
             </div>
             <div class="project-invitation-expiry" id="projectInvitationLinkExpiry"></div>
         </div>
         <div class="project-members-heading">
-            <h3 id="projectMembersListTitle">Thành viên &amp; lời mời</h3>
+            <h3 id="projectMembersListTitle">{{ gettext("Members") }} &amp; {{ gettext("invitations") }}</h3>
             <span class="project-members-count" id="projectMembersCount"></span>
         </div>
-        <button type="button" class="project-tool-btn" id="projectMembersRefreshBtn" onclick="loadProjectMembers(projectMembersState)" hidden>Có thay đổi mới · Tải lại</button>
+        <button type="button" class="project-tool-btn" id="projectMembersRefreshBtn" onclick="loadProjectMembers(projectMembersState)" hidden>{{ gettext("Changes available · Reload") }}</button>
         <ul class="project-members-list" id="projectMembersList" aria-labelledby="projectMembersListTitle" aria-busy="false"></ul>
         <div class="project-members-footer">
-            <button type="button" class="project-tool-btn" onclick="closeProjectMembersModal()">Xong</button>
+            <button type="button" class="project-tool-btn" onclick="closeProjectMembersModal()">{{ gettext("Done") }}</button>
         </div>
     </div>
 </div>
@@ -465,22 +467,22 @@
 <div class="auth-modal-overlay" id="addToProjectModal" style="display: none;">
     <div class="auth-modal-backdrop" onclick="closeAddToProjectModal()"></div>
     <div class="auth-modal-container" role="dialog" aria-modal="true" aria-labelledby="addToProjectModalTitle">
-        <button class="auth-modal-close" onclick="closeAddToProjectModal()" aria-label="Đóng">&times;</button>
+        <button class="auth-modal-close" onclick="closeAddToProjectModal()" aria-label="{{ gettext('Close') }}">&times;</button>
         <div class="auth-modal-header">
-            <h2 class="auth-modal-title" id="addToProjectModalTitle">Thêm vào Project</h2>
+            <h2 class="auth-modal-title" id="addToProjectModalTitle">{{ gettext("Add to project") }}</h2>
             <p class="auth-modal-desc" id="addToProjectConvDesc"></p>
         </div>
         <div class="auth-error-banner" id="addToProjectError" style="display: none;"></div>
         <form id="addToProjectForm" onsubmit="submitAddToProject(event)">
             <div class="auth-field">
-                <label for="targetProjectSelect">Chọn Project đích (chỉ Project bạn là owner hoặc editor)</label>
+                <label for="targetProjectSelect">{{ gettext("Choose a project you own or can edit") }}</label>
                 <select id="targetProjectSelect" required></select>
             </div>
             <p class="project-add-modal-note">
-                Các tin nhắn và tài liệu đính kèm trong cuộc trò chuyện này sẽ được chia sẻ với thành viên của Project.
+                {{ gettext("Messages and attachments in this conversation will be shared with project members.") }}
             </p>
             <button type="submit" class="auth-submit-btn" id="addToProjectSubmitBtn">
-                <span>Thêm vào Project</span>
+                <span>{{ gettext("Add to project") }}</span>
             </button>
         </form>
     </div>
@@ -492,25 +494,25 @@
     <div class="pers-modal-container" role="dialog" aria-modal="true" aria-labelledby="personalizationModalTitle">
         <div class="pers-modal-header">
             <div>
-                <h2 class="pers-modal-title" id="personalizationModalTitle">Personalization</h2>
-                <div class="pers-modal-subtitle">Tùy biến phong cách trả lời, hướng dẫn riêng và bộ nhớ dài hạn của bạn</div>
+                <h2 class="pers-modal-title" id="personalizationModalTitle">{{ gettext("Personalization") }}</h2>
+                <div class="pers-modal-subtitle">{{ gettext("Customize your response style, instructions, and long-term memory") }}</div>
             </div>
-            <button class="auth-modal-close" style="position:static;" onclick="closePersonalizationModal()" aria-label="Đóng">&times;</button>
+            <button class="auth-modal-close" style="position:static;" onclick="closePersonalizationModal()" aria-label="{{ gettext('Close') }}">&times;</button>
         </div>
         <div class="pers-modal-body">
-            <nav class="pers-nav" aria-label="Danh mục cài đặt">
+            <nav class="pers-nav" aria-label="{{ gettext('Settings categories') }}">
                 <button type="button" class="pers-nav-btn active" id="persNavStyle" onclick="switchPersonalizationTab('style')">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 2l2.4 7.4L22 12l-7.6 2.6L12 22l-2.4-7.4L2 12l7.6-2.6z"></path>
                     </svg>
-                    <span>Phong cách &amp; Hướng dẫn</span>
+                    <span>{{ gettext("Style") }} &amp; {{ gettext("Instructions") }}</span>
                 </button>
                 <button type="button" class="pers-nav-btn" id="persNavMemory" onclick="switchPersonalizationTab('memory')">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M9.5 2A2.5 2.5 0 0 0 7 4.5v0A2.5 2.5 0 0 0 4.5 7v0A2.5 2.5 0 0 0 3 9.5v5A2.5 2.5 0 0 0 5.5 17v0A2.5 2.5 0 0 0 8 19.5v0A2.5 2.5 0 0 0 12 21V3a2.5 2.5 0 0 0-2.5-1z"></path>
                         <path d="M14.5 2A2.5 2.5 0 0 1 17 4.5v0A2.5 2.5 0 0 1 19.5 7v0A2.5 2.5 0 0 1 21 9.5v5a2.5 2.5 0 0 1-2.5 2.5v0a2.5 2.5 0 0 1-2.5 2.5v0A2.5 2.5 0 0 1 12 21"></path>
                     </svg>
-                    <span>Bộ nhớ (Memory)</span>
+                    <span>{{ gettext("Memory") }}</span>
                 </button>
             </nav>
 
@@ -521,69 +523,69 @@
                 <!-- TAB 1: Style & Custom Instructions -->
                 <div id="persTabStyle">
                     <div>
-                        <h3 class="pers-section-title">Base style and tone</h3>
-                        <p class="pers-section-desc">Chọn phong cách trả lời mặc định cho các cuộc trò chuyện cá nhân.</p>
+                        <h3 class="pers-section-title">{{ gettext("Base style and tone") }}</h3>
+                        <p class="pers-section-desc">{{ gettext("Choose the default response style for personal chats.") }}</p>
                         <div class="pers-tone-grid" id="persToneGrid">
                             <button type="button" class="pers-tone-card" data-style="default" onclick="selectBaseStyle('default')">
                                 <div class="pers-tone-card-head">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M9 12h6"></path></svg>
-                                    <span>Default</span>
+                                    <span>{{ gettext("Default") }}</span>
                                 </div>
-                                <div class="pers-tone-card-desc">Trung tính, rõ ràng.</div>
+                                <div class="pers-tone-card-desc">{{ gettext("Neutral and clear.") }}</div>
                             </button>
                             <button type="button" class="pers-tone-card" data-style="professional" onclick="selectBaseStyle('professional')">
                                 <div class="pers-tone-card-head">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"></rect><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path></svg>
-                                    <span>Professional</span>
+                                    <span>{{ gettext("Professional") }}</span>
                                 </div>
-                                <div class="pers-tone-card-desc">Chuyên nghiệp, trang trọng.</div>
+                                <div class="pers-tone-card-desc">{{ gettext("Professional and formal.") }}</div>
                             </button>
                             <button type="button" class="pers-tone-card" data-style="friendly" onclick="selectBaseStyle('friendly')">
                                 <div class="pers-tone-card-head">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
-                                    <span>Friendly</span>
+                                    <span>{{ gettext("Friendly") }}</span>
                                 </div>
-                                <div class="pers-tone-card-desc">Thân thiện, trò chuyện tự nhiên.</div>
+                                <div class="pers-tone-card-desc">{{ gettext("Friendly and conversational.") }}</div>
                             </button>
                             <button type="button" class="pers-tone-card" data-style="efficient" onclick="selectBaseStyle('efficient')">
                                 <div class="pers-tone-card-head">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                                    <span>Efficient</span>
+                                    <span>{{ gettext("Efficient") }}</span>
                                 </div>
-                                <div class="pers-tone-card-desc">Ngắn gọn, đi thẳng vào đáp án.</div>
+                                <div class="pers-tone-card-desc">{{ gettext("Brief and direct.") }}</div>
                             </button>
                             <button type="button" class="pers-tone-card" data-style="creative" onclick="selectBaseStyle('creative')">
                                 <div class="pers-tone-card-head">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 7.4L22 12l-7.6 2.6L12 22l-2.4-7.4L2 12l7.6-2.6z"></path></svg>
-                                    <span>Creative</span>
+                                    <span>{{ gettext("Creative") }}</span>
                                 </div>
-                                <div class="pers-tone-card-desc">Vui vẻ, sáng tạo, thơ ca.</div>
+                                <div class="pers-tone-card-desc">{{ gettext("Playful, creative, and poetic.") }}</div>
                             </button>
                         </div>
                     </div>
 
                     <div style="margin-top: 20px;">
-                        <h3 class="pers-section-title">Custom Instructions — Hướng dẫn riêng</h3>
-                        <p class="pers-section-desc">Đặt quy tắc để trợ lý áp dụng xuyên suốt các cuộc trò chuyện cá nhân của bạn.</p>
+                        <h3 class="pers-section-title">{{ gettext("Custom instructions") }}</h3>
+                        <p class="pers-section-desc">{{ gettext("Set rules for your assistant to follow in personal chats.") }}</p>
                         <div class="pers-scope-pill">
-                            <span>Chỉ áp dụng cho chat cá nhân — không ảnh hưởng tới các Project</span>
+                            <span>{{ gettext("Applies to personal chats only") }}</span>
                         </div>
                         <div class="pers-presets">
-                            <button type="button" class="pers-preset-chip" onclick="appendCustomInstructionPreset('Trình bày ngắn gọn bằng gạch đầu dòng rõ ràng.')">+ Gạch đầu dòng</button>
-                            <button type="button" class="pers-preset-chip" onclick="appendCustomInstructionPreset('Khi viết code luôn giải thích ý nghĩa từng phần quan trọng.')">+ Code kèm giải thích</button>
-                            <button type="button" class="pers-preset-chip" onclick="appendCustomInstructionPreset('Luôn trả lời bằng tiếng Việt tự nhiên.')">+ Ưu tiên tiếng Việt</button>
-                            <button type="button" class="pers-preset-chip" onclick="appendCustomInstructionPreset('Giải thích đơn giản dễ hiểu cho người mới bắt đầu.')">+ Giải thích cho người mới</button>
+                            <button type="button" class="pers-preset-chip" onclick="appendCustomInstructionPreset('Trình bày ngắn gọn bằng gạch đầu dòng rõ ràng.')">{{ gettext("+ Bullet points") }}</button>
+                            <button type="button" class="pers-preset-chip" onclick="appendCustomInstructionPreset('Khi viết code luôn giải thích ý nghĩa từng phần quan trọng.')">{{ gettext("+ Explain code") }}</button>
+                            <button type="button" class="pers-preset-chip" onclick="appendCustomInstructionPreset('Luôn trả lời bằng tiếng Việt tự nhiên.')">{{ gettext("+ Prefer Vietnamese") }}</button>
+                            <button type="button" class="pers-preset-chip" onclick="appendCustomInstructionPreset('Giải thích đơn giản dễ hiểu cho người mới bắt đầu.')">{{ gettext("+ Explain for beginners") }}</button>
                         </div>
-                        <textarea class="pers-textarea" id="persCustomInstructions" maxlength="1500" placeholder="Ví dụ: Hãy luôn đưa ví dụ Python thực tế trước khi giải thích lý thuyết..." oninput="updatePersCharCount()"></textarea>
+                        <textarea class="pers-textarea" id="persCustomInstructions" maxlength="1500" placeholder="{{ gettext('Example: Give a practical Python example before explaining the theory...') }}" oninput="updatePersCharCount()"></textarea>
                         <div class="pers-char-row">
-                            <span>Tiêm tự động vào chat cá nhân</span>
+                            <span>{{ gettext("Automatically added to personal chats") }}</span>
                             <span id="persCharCount">0 / 1500</span>
                         </div>
                     </div>
 
                     <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
                         <button type="button" class="auth-submit-btn" style="width: auto; padding: 10px 22px;" id="persSaveBtn" onclick="savePersonalizationSettings()">
-                            <span>Lưu cài đặt</span>
+                            <span>{{ gettext("Save settings") }}</span>
                         </button>
                     </div>
                 </div>
@@ -591,35 +593,35 @@
                 <!-- TAB 2: Memory Summary & AI Update -->
                 <div id="persTabMemory" style="display: none;">
                     <p class="pers-section-desc" style="margin-bottom: 14px;">
-                        Giúp LLM sử dụng thông tin hữu ích từ những cuộc trò chuyện trước, chẳng hạn trình độ lập trình, sở thích học tập hoặc dự án đang làm.
+                        {{ gettext("Lets the AI use relevant details from earlier conversations, such as your programming level, interests, or projects.") }}
                     </p>
 
                     <div class="pers-summary-card">
                         <div class="pers-summary-head">
                             <div>
-                                <div class="pers-section-title" style="margin:0;">Memory Summary</div>
-                                <div style="font-size: 11.5px; color: var(--text-muted);" id="persMemoryCountLabel">Đang tải hồ sơ bộ nhớ...</div>
+                                <div class="pers-section-title" style="margin:0;">{{ gettext("Memory summary") }}</div>
+                                <div style="font-size: 11.5px; color: var(--text-muted);" id="persMemoryCountLabel">{{ gettext("Loading memories...") }}</div>
                             </div>
                             <button type="button" class="pers-btn-secondary" id="persSummarizeBtn" onclick="refreshMemorySummary()">
-                                Tóm tắt lại
+                                {{ gettext("Summarize again") }}
                             </button>
                         </div>
-                        <div class="pers-summary-body" id="persMemorySummaryBody">Đang tổng hợp bộ nhớ của bạn...</div>
+                        <div class="pers-summary-body" id="persMemorySummaryBody">{{ gettext("Summarizing your memories...") }}</div>
                     </div>
 
                     <div style="margin-top: 16px;">
-                        <h3 class="pers-section-title">Cập nhật bộ nhớ bằng AI</h3>
-                        <p class="pers-section-desc">Nhắn yêu cầu thay đổi (thêm mới, chỉnh sửa hoặc quên bớt) để LLM cập nhật trực tiếp vào bộ nhớ của bạn.</p>
+                        <h3 class="pers-section-title">{{ gettext("Update memory with AI") }}</h3>
+                        <p class="pers-section-desc">{{ gettext("Ask the AI to add, edit, or forget a memory for you.") }}</p>
                         <div class="pers-ai-update-box">
-                            <input type="text" id="persMemoryAiInput" placeholder="VD: Tôi đang làm dự án FastAPI, hãy quên thông tin cũ về PHP..." onkeydown="if(event.key==='Enter'){event.preventDefault();runAiMemoryUpdate();}">
-                            <button type="button" class="pers-btn-secondary" id="persAiUpdateBtn" onclick="runAiMemoryUpdate()">Cập nhật bằng AI</button>
+                            <input type="text" id="persMemoryAiInput" placeholder="{{ gettext('Example: I am working on FastAPI. Forget the old information about PHP...') }}" onkeydown="if(event.key==='Enter'){event.preventDefault();runAiMemoryUpdate();}">
+                            <button type="button" class="pers-btn-secondary" id="persAiUpdateBtn" onclick="runAiMemoryUpdate()">{{ gettext("Update with AI") }}</button>
                         </div>
                     </div>
 
                     <div style="margin-top: 16px;">
                         <div class="pers-summary-head">
-                            <div class="pers-section-title" style="margin:0;">Danh sách ghi nhớ gốc</div>
-                            <button type="button" class="pers-btn-secondary" onclick="clearAllPersonalMemories()">Xóa tất cả</button>
+                            <div class="pers-section-title" style="margin:0;">{{ gettext("Saved memories") }}</div>
+                            <button type="button" class="pers-btn-secondary" onclick="clearAllPersonalMemories()">{{ gettext("Delete all") }}</button>
                         </div>
                         <div class="pers-facts-list" id="persFactsList"></div>
                     </div>
@@ -632,15 +634,15 @@
 <!-- ChatGPT-style Search Chats Modal -->
 <div class="auth-modal-overlay" id="searchChatsModal" style="display: none;">
     <div class="auth-modal-backdrop" onclick="closeSearchModal()"></div>
-    <div class="search-modal-container" role="dialog" aria-modal="true" aria-label="Tìm kiếm đoạn chat">
+    <div class="search-modal-container" role="dialog" aria-modal="true" aria-label="{{ gettext('Search chats') }}">
         <div class="search-modal-input-row">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="searchChatsInput" placeholder="Tìm kiếm đoạn chat..." autocomplete="off" oninput="onSearchChatsInput()" onkeydown="handleSearchModalKeydown(event)">
-            <button type="button" class="search-clear-btn" id="searchChatsClearBtn" onclick="clearSearchChatsInput()" aria-label="Xóa từ khóa">&times;</button>
-            <button type="button" class="search-kbd-hint" onclick="closeSearchModal()" title="Đóng (Esc)">Esc</button>
+            <input type="text" id="searchChatsInput" placeholder="{{ gettext('Search chats...') }}" autocomplete="off" oninput="onSearchChatsInput()" onkeydown="handleSearchModalKeydown(event)">
+            <button type="button" class="search-clear-btn" id="searchChatsClearBtn" onclick="clearSearchChatsInput()" aria-label="{{ gettext('Clear search') }}">&times;</button>
+            <button type="button" class="search-kbd-hint" onclick="closeSearchModal()" title="{{ gettext('Close (Esc)') }}">Esc</button>
         </div>
         <div class="search-results-body" id="searchChatsResults"></div>
     </div>

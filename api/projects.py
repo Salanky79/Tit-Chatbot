@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from services.i18n import gettext
+
 import config as cfg
 import logging
 import os
@@ -57,21 +59,24 @@ def _invitation_url(request: Request, token: str) -> str:
     return f"{base}/#project-invite={token}"
 
 
-def _error(message: str, status: int) -> JSONResponse:
+def _error(message: str, status: int, *, code: str | None = None) -> JSONResponse:
     """Tạo response lỗi chuẩn cho API Projects."""
-    return JSONResponse({"success": False, "error": message}, status_code=status)
+    body = {"success": False, "error": message}
+    if code:
+        body["code"] = code
+    return JSONResponse(body, status_code=status)
 
 
 def _user(request: Request) -> dict | JSONResponse:
     """Lấy user hiện tại hoặc trả lỗi nếu chưa đăng nhập."""
     user = get_current_user(request)
-    return user if user else _error("Sign-in required.", 401)
+    return user if user else _error(gettext("Sign-in required."), 401)
 
 
 def _membership(project_id: str, user: dict) -> dict | JSONResponse:
     """Xác nhận user có membership được chấp nhận trong Project."""
     membership = get_membership(project_id, str(user["id"]))
-    return membership if membership else _error("Project not found or access denied.", 404)
+    return membership if membership else _error(gettext("Project not found or access denied."), 404)
 
 
 
@@ -99,7 +104,7 @@ async def create_project_route(request: Request):
         project = create_project(str(user["id"]), body.get("name", ""), body.get("description", ""))
         return JSONResponse({"success": True, "project": project}, status_code=201)
     except ValueError as exc:
-        return _error(str(exc), 400)
+        return _error(gettext(str(exc)), 400)
 
 
 
@@ -136,15 +141,15 @@ async def preview_invitation(request: Request):
     try:
         body = await request.json()
     except ValueError:
-        return _error("Invalid JSON body.", 400)
+        return _error(gettext("Invalid JSON body."), 400)
     if not isinstance(body, dict):
-        return _error("Invalid JSON body.", 400)
+        return _error(gettext("Invalid JSON body."), 400)
     try:
         invitation = await run_in_threadpool(preview_project_invitation, body.get("token", ""), str(user["id"]))
     except ValueError as exc:
-        return _error(str(exc), 410)
+        return _error(gettext(str(exc)), 410, code="INVITATION_EXPIRED")
     if not invitation:
-        return _error("Invitation not found, revoked, already handled, or belongs to another account.", 404)
+        return _error(gettext("Invitation not found, revoked, already handled, or belongs to another account."), 404)
     return {"success": True, "invitation": invitation}
 
 
@@ -156,15 +161,15 @@ async def respond_invitation_link(request: Request):
     try:
         body = await request.json()
     except ValueError:
-        return _error("Invalid JSON body.", 400)
+        return _error(gettext("Invalid JSON body."), 400)
     if not isinstance(body, dict) or type(body.get("accept")) is not bool:
-        return _error("A boolean accept value is required.", 400)
+        return _error(gettext("A boolean accept value is required."), 400)
     try:
         project_id = await run_in_threadpool(respond_to_invitation_token, body.get("token", ""), str(user["id"]), body["accept"])
     except ValueError as exc:
-        return _error(str(exc), 410)
+        return _error(gettext(str(exc)), 410, code="INVITATION_EXPIRED")
     if not project_id:
-        return _error("Invitation not found, revoked, already handled, or belongs to another account.", 404)
+        return _error(gettext("Invitation not found, revoked, already handled, or belongs to another account."), 404)
     return {"success": True, "project_id": project_id}
 
 
@@ -175,7 +180,7 @@ async def accept_invitation(invitation_id: str, request: Request):
     if isinstance(user, JSONResponse):
         return user
     if not respond_to_invitation(invitation_id, str(user["id"]), True):
-        return _error("Invitation not found, expired, or already handled.", 404)
+        return _error(gettext("Invitation not found, expired, or already handled."), 404)
     return {"success": True}
 
 
@@ -186,7 +191,7 @@ async def decline_invitation(invitation_id: str, request: Request):
     if isinstance(user, JSONResponse):
         return user
     if not respond_to_invitation(invitation_id, str(user["id"]), False):
-        return _error("Invitation not found, expired, or already handled.", 404)
+        return _error(gettext("Invitation not found, expired, or already handled."), 404)
     return {"success": True}
 
 
@@ -214,13 +219,13 @@ async def patch_project(project_id: str, request: Request):
     if isinstance(user, JSONResponse):
         return user
     if not can_edit_project(project_id, str(user["id"])):
-        return _error("Project edit permission required.", 403)
+        return _error(gettext("Project edit permission required."), 403)
     try:
         body = await request.json()
         project = update_project(project_id, str(user["id"]), body)
         return {"success": True, "project": project}
     except ValueError as exc:
-        return _error(str(exc), 400)
+        return _error(gettext(str(exc)), 400)
 
 
 @router.delete("/projects/{project_id}")
@@ -231,10 +236,10 @@ async def remove_project(project_id: str, request: Request):
         return user
     project = get_project(project_id)
     if not project or str(project.get("owner_id")) != str(user["id"]):
-        return _error("Only the owner can delete this project.", 403)
+        return _error(gettext("Only the owner can delete this project."), 403)
     result = delete_project(project_id, str(user["id"]))
     if result is None:
-        return _error("Project not found.", 404)
+        return _error(gettext("Project not found."), 404)
     return {"success": True, "cleanup": result}
 
 
@@ -276,7 +281,7 @@ async def invite_member(project_id: str, request: Request):
     try:
         body = await request.json()
         if not isinstance(body, dict):
-            return _error("Invalid JSON body.", 400)
+            return _error(gettext("Invalid JSON body."), 400)
         # Validate URL configuration before persisting or rotating an invitation.
         _invitation_url(request, "")
         member = await run_in_threadpool(
@@ -295,11 +300,11 @@ async def invite_member(project_id: str, request: Request):
         except Exception:
             logger.warning("Could not deliver project invitation email", exc_info=True)
         return JSONResponse({"success": True, "invitation": member, "invitation_url": invitation_url,
-                             "email_sent": email_sent, "email_error": None if email_sent else "Email delivery failed. The in-app invitation and link are still available."}, status_code=201)
+                             "email_sent": email_sent, "email_error": None if email_sent else gettext("Email delivery failed. The in-app invitation and link are still available.")}, status_code=201)
     except PermissionError as exc:
-        return _error(str(exc), 403)
+        return _error(gettext(str(exc)), 403)
     except ValueError as exc:
-        return _error(str(exc), 400)
+        return _error(gettext(str(exc)), 400)
 
 
 @router.patch("/projects/{project_id}/members/{member_id}")
@@ -313,7 +318,7 @@ async def patch_member(project_id: str, member_id: str, request: Request):
         success = update_member_role(project_id, str(user["id"]), member_id, body.get("role", ""))
     except Exception:
         success = False
-    return {"success": success} if success else _error("Member or project not found, or only the owner may change roles.", 403)
+    return {"success": success} if success else _error(gettext("Member or project not found, or only the owner may change roles."), 403)
 
 
 @router.delete("/projects/{project_id}/members/{member_id}")
@@ -323,7 +328,7 @@ async def delete_member(project_id: str, member_id: str, request: Request):
     if isinstance(user, JSONResponse):
         return user
     if not remove_project_member(project_id, str(user["id"]), member_id):
-        return _error("Member not found, or only the owner may remove members.", 403)
+        return _error(gettext("Member not found, or only the owner may remove members."), 403)
     return {"success": True}
 
 
@@ -360,11 +365,11 @@ async def download_project_file(project_id: str, document_id: str, request: Requ
         return membership
     file_doc = get_project_file(project_id, document_id)
     if not file_doc:
-        return _error("File not found.", 404)
+        return _error(gettext("File not found."), 404)
     upload_root = Path(cfg.UPLOAD_DIR).resolve()
     candidate = Path(file_doc.get("path", "")).resolve()
     if not candidate.is_relative_to(upload_root) or not candidate.is_file():
-        return _error("File not found.", 404)
+        return _error(gettext("File not found."), 404)
     return FileResponse(candidate, filename=file_doc.get("filename", candidate.name))
 
 
@@ -375,10 +380,10 @@ async def delete_project_file(project_id: str, document_id: str, request: Reques
     if isinstance(user, JSONResponse):
         return user
     if not can_edit_project(project_id, str(user["id"])):
-        return _error("Project edit permission required.", 403)
+        return _error(gettext("Project edit permission required."), 403)
     file_doc = get_project_file(project_id, document_id)
     if not file_doc:
-        return _error("File not found.", 404)
+        return _error(gettext("File not found."), 404)
     from services.rag import delete_project_document
     try:
         delete_project_document(project_id, document_id)

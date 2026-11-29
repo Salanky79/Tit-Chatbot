@@ -12,6 +12,11 @@ from string import ascii_letters, digits
 
 from dotenv import load_dotenv
 
+
+def N_(message: str) -> str:
+    """Đánh dấu văn bản cấu hình để dịch khi render."""
+    return message
+
 PROJECT_DIR = Path(__file__).resolve().parent
 load_dotenv(PROJECT_DIR / ".env", override=False)
 
@@ -63,6 +68,14 @@ CHAT_TEMPERATURE = 0.3
 DEFAULT_HISTORY_TURNS = 10
 DEFAULT_THREAD_ID = "default"
 DEFAULT_LANGUAGE = "vi"
+
+# Ngôn ngữ giao diện. Nội dung AI có quy tắc ngôn ngữ riêng.
+DEFAULT_UI_LOCALE = "vi"
+SOURCE_UI_LOCALE = "en"
+UI_LOCALES = {"vi": "Tiếng Việt", "en": "English"}
+UI_LOCALE_COOKIE = "tit_locale"
+UI_LOCALE_COOKIE_SECONDS = 365 * 24 * 60 * 60
+LOCALES_DIR = PROJECT_DIR / "locales"
 DEFAULT_REASONING_FORMAT = "parsed"
 CHAT_RATE_LIMIT_MAX_RETRIES = _env_int("CHAT_RATE_LIMIT_MAX_RETRIES", 3, 0, clamp=True)
 CONTEXT_TOKENS = 128_000
@@ -203,16 +216,16 @@ DEFAULT_INVITATION_DAYS = 7
 DEFAULT_MEMORY_MODE = "project_only"
 PROJECT_MEMORY_OPTIONS = {
     DEFAULT_MEMORY_MODE: (
-        "Chỉ Project",
-        "Dùng chat gần đây, tài liệu và bộ nhớ của Project.",
+        N_("Project only"),
+        N_("Use recent chats, documents, and memory from this project."),
     ),
     "project_and_personal": (
-        "Project và cá nhân",
-        "Dùng ngữ cảnh Project và bộ nhớ cá nhân của người đang chat.",
+        N_("Project and personal"),
+        N_("Use project context and the current user's personal memory."),
     ),
     "current_chat_only": (
-        "Chỉ chat hiện tại",
-        "Chỉ dùng cuộc trò chuyện và tài liệu trong chat hiện tại.",
+        N_("Current chat only"),
+        N_("Use the conversation and documents in this chat only."),
     ),
 }
 PROJECT_MEMORY_MODES = tuple(PROJECT_MEMORY_OPTIONS)

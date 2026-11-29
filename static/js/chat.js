@@ -151,18 +151,18 @@
             if (pre.querySelector(".copy-btn")) return; // already added
             const btn = document.createElement("button");
             btn.className = "copy-btn";
-            btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> <span>Copy</span>`;
+            btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> <span>${escapeHtml(gettext("Copy"))}</span>`;
             btn.onclick = () => {
                 const code = pre.querySelector("code");
                 navigator.clipboard.writeText(code ? code.innerText : pre.innerText)
                     .then(() => {
-                        btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> <span style="color:#10b981">Copied!</span>`;
+                        btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> <span style="color:#10b981">${escapeHtml(gettext("Copied!"))}</span>`;
                         setTimeout(() => {
-                            btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> <span>Copy</span>`;
+                            btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> <span>${escapeHtml(gettext("Copy"))}</span>`;
                         }, 2000);
                     })
                     .catch(() => {
-                        btn.textContent = "Error";
+                        btn.textContent = gettext("Error");
                     });
             };
             pre.appendChild(btn);
@@ -243,9 +243,10 @@
         if (tempBtn) tempBtn.style.display = activeProjectId ? "none" : "inline-flex";
         if (projectChatSection) projectChatSection.classList.toggle("active", isInProject);
         if (projectChatTitle) {
-            projectChatTitle.innerHTML = isInProject
-                ? `<span>Chat trong ${escapeHtml(activeProject.name || "Project")}</span>`
-                : `<span>Chat trong Project</span>`;
+            const title = isInProject
+                ? gettext("Chats in %(project)s", {project: activeProject.name || "Project"})
+                : gettext("Project chats");
+            projectChatTitle.innerHTML = `<span>${escapeHtml(title)}</span>`;
         }
         if (personalTitle) personalTitle.style.display = currentUser ? "flex" : "none";
 
@@ -292,7 +293,7 @@
             localStorage.setItem("selected_model", modelSelect.value);
 
             if (noticeText) {
-                noticeText.textContent = `Selected model: ${modelSelect.value}`;
+                noticeText.textContent = gettext("Selected model: %(model)s", {model: modelSelect.value});
             }
         });
     }
@@ -311,7 +312,7 @@
 
         const speechRecognition = new SpeechRecognition();
 
-        speechRecognition.lang = "en-US";
+        speechRecognition.lang = uiLocale === "vi" ? "vi-VN" : "en-US";
         speechRecognition.continuous = true;
         speechRecognition.interimResults = true;
 
@@ -323,7 +324,7 @@
                 micBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>`;
             }
 
-            statusText.textContent = "Listening...";
+            statusText.textContent = gettext("Listening...");
         };
 
         speechRecognition.onresult = (event) => {
@@ -351,7 +352,7 @@
             }
 
             if (interimTranscript && noticeText) {
-                noticeText.textContent = "Listening: " + interimTranscript;
+                noticeText.textContent = gettext("Listening: ") + interimTranscript;
             }
         };
 
@@ -359,7 +360,7 @@
             console.error("Speech recognition error:", event.error);
 
             if (event.error === "not-allowed") {
-                alert("Microphone permission denied. Please allow microphone access.");
+                alert(gettext("Microphone permission denied. Please allow microphone access."));
             }
 
             stopDictation();
@@ -384,7 +385,7 @@
         }
 
         if (!recognition) {
-            alert("Speech recognition is not supported in this browser. Please use Chrome or Edge.");
+            alert(gettext("Speech recognition is not supported in this browser. Please use Chrome or Edge."));
             return;
         }
 
@@ -419,10 +420,10 @@
             micBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>`;
         }
 
-        statusText.textContent = "Ready";
+        statusText.textContent = gettext("Ready");
 
         if (noticeText) {
-            noticeText.textContent = "Tit can make mistakes. Check important info.";
+            noticeText.textContent = gettext("Tit can make mistakes. Check important info.");
         }
 
         messageInput.focus();
@@ -495,14 +496,14 @@
 
         const name = document.createElement("span");
         name.className = "attachment-name";
-        name.textContent = `Attached: ${file.name}`;
+        name.textContent = gettext("Attached: %(file)s", {file: file.name});
         name.title = file.name;
 
         const remove = document.createElement("button");
         remove.className = "remove-attachment";
         remove.type = "button";
         remove.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
-        remove.title = "Remove attachment";
+        remove.title = gettext("Remove attachment");
         remove.onclick = clearPendingAttachment;
 
         preview.append(icon, name, remove);
@@ -589,7 +590,7 @@
 
         const label = document.createElement("span");
         label.className = "followup-suggestions-label";
-        label.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg> Suggested prompts`;
+        label.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg> ${escapeHtml(gettext("Suggested prompts"))}`;
         container.appendChild(label);
 
         for (const question of cleanQuestions) {
@@ -597,7 +598,7 @@
             button.className = "followup-suggestion";
             button.type = "button";
             button.innerHTML = `<span>${escapeHtml(question)}</span> <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>`;
-            button.title = "Use this prompt";
+            button.title = gettext("Use this prompt");
             button.onclick = () => {
                 messageInput.value = question;
                 autoResize(messageInput);
@@ -660,7 +661,7 @@
         icon.className = "tool-spinner";
 
         const text = document.createElement("span");
-        text.textContent = `Using ${toolName}...`;
+        text.textContent = gettext("Using %(tool)s...", {tool: toolName});
 
         box.appendChild(icon);
         box.appendChild(text);
@@ -681,7 +682,7 @@
 
         toolProgress.icon.className = "tool-check";
         toolProgress.icon.textContent = "✓";
-        toolProgress.text.textContent = `${toolName} completed`;
+        toolProgress.text.textContent = gettext("%(tool)s completed", {tool: toolName});
     }
 
     // === KHỐI 09: Danh sách Project, quyền và lời mời ===
@@ -719,7 +720,7 @@
                 await newChat();
                 return;
             }
-            if (!projectResponse.ok || !inviteResponse.ok) throw new Error(projectData.error || inviteData.error || "Không tải được Project.");
+            if (!projectResponse.ok || !inviteResponse.ok) throw new Error(projectData.error || inviteData.error || gettext("Could not load projects."));
             const projects = projectData.projects || [];
             // Lưu danh sách Project kèm membership role để dùng lại cho modal Add to Project.
             cachedProjects = projects;
@@ -732,14 +733,14 @@
                 list.appendChild(button);
             });
             if (projects.length === 0) {
-                list.innerHTML = `<div style="padding:6px 8px;color:var(--text-muted);font-size:12px">Chưa có Project</div>`;
+                list.innerHTML = `<div style="padding:6px 8px;color:var(--text-muted);font-size:12px">${escapeHtml(gettext("No projects yet"))}</div>`;
             }
             if (invitationBox) {
                 invitationBox.innerHTML = "";
                 (inviteData.invitations || []).forEach(invite => {
                     const row = document.createElement("div");
                     row.className = "project-invite-row";
-                    row.innerHTML = `<div>${escapeHtml(invite.project?.name || "Lời mời Project")} · ${invite.role === "editor" ? "Có thể chỉnh sửa" : "Chỉ trò chuyện"}</div><div class="project-invitation-expiry">${invite.expires_at ? `Hết hạn: ${escapeHtml(new Date(invite.expires_at).toLocaleString("vi-VN"))}` : ""}</div><div style="margin-top:6px"><button class="project-tool-btn">Chấp nhận</button> <button class="project-tool-btn">Từ chối</button></div>`;
+                    row.innerHTML = `<div>${escapeHtml(invite.project?.name || gettext("Project invitation"))} · ${invite.role === "editor" ? gettext("Can edit") : gettext("Chat only")}</div><div class="project-invitation-expiry">${invite.expires_at ? escapeHtml(gettext("Expires: %(deadline)s", {deadline: new Date(invite.expires_at).toLocaleString(uiLocale)})) : ""}</div><div style="margin-top:6px"><button class="project-tool-btn">${escapeHtml(gettext("Accept"))}</button> <button class="project-tool-btn">${escapeHtml(gettext("Decline"))}</button></div>`;
                     const [accept, decline] = row.querySelectorAll("button");
                     accept.onclick = () => respondProjectInvite(invite._id, true, row);
                     decline.onclick = () => respondProjectInvite(invite._id, false, row);
@@ -889,7 +890,7 @@
 
     async function createProjectUI() {
         if (!currentUser) { openAuthModal("signin"); return; }
-        const name = prompt("Tên Project:");
+        const name = prompt(gettext("Project name:"));
         if (!name || !name.trim()) return;
         try {
             const response = await fetch("/api/projects", {
@@ -897,7 +898,7 @@
                 body: JSON.stringify({name: name.trim()})
             });
             const data = await response.json();
-            if (!response.ok) throw new Error(data.error || "Không thể tạo Project.");
+            if (!response.ok) throw new Error(data.error || gettext("Could not create the project."));
             await loadProjects();
             await selectProject(data.project._id);
         } catch (error) { alert(error.message); }
@@ -942,7 +943,7 @@
         settings.name = settings.name.trim();
         errorMessage.hidden = true;
         if (!settings.name) {
-            errorMessage.textContent = "Nhập tên Project.";
+            errorMessage.textContent = gettext("Project name is required.");
             errorMessage.hidden = false;
             form.elements.namedItem("name").focus();
             return;
@@ -958,7 +959,7 @@
                 body: JSON.stringify(settings)
             });
             const data = await response.json();
-            if (!response.ok || !data.project) throw new Error(data.error || "Không thể lưu cài đặt.");
+            if (!response.ok || !data.project) throw new Error(data.error || gettext("Could not save settings."));
             if (activeProjectId === projectId && activeProject) {
                 activeProject = {...activeProject, ...data.project, membership: activeProject.membership};
                 updateProjectWorkspace();
@@ -984,7 +985,7 @@
             returnFocus: document.activeElement
         };
         projectMembersState = state;
-        document.getElementById("projectMembersProjectName").textContent = activeProject.name || "Project";
+        document.getElementById("projectMembersProjectName").textContent = activeProject.name || gettext("Projects");
         document.getElementById("projectInviteForm").reset();
         document.getElementById("projectInvitationLinkBox").hidden = true;
         document.getElementById("projectMembersRefreshBtn").hidden = true;
@@ -1030,29 +1031,12 @@
         notice.hidden = !message;
     }
 
-    function projectMemberError(message) {
-        return ({
-            "Sign-in required.": "Vui lòng đăng nhập để quản lý thành viên.",
-            "Only the project owner can invite members.": "Chỉ chủ sở hữu mới có thể mời thành viên.",
-            "No registered account matches that email or username.": "Không tìm thấy tài khoản với email hoặc tên đăng nhập này.",
-            "You already own this project.": "Bạn đã là chủ sở hữu của Project này.",
-            "This user is already a project member.": "Người này đã là thành viên của Project.",
-            "This account is inactive.": "Tài khoản này hiện đã bị vô hiệu hóa.",
-            "Invitation has expired. Ask the owner to send a new invitation.": "Lời mời đã hết hạn. Hãy nhờ chủ sở hữu gửi lời mời mới.",
-            "Invitation not found, revoked, already handled, or belongs to another account.": "Link không còn hiệu lực hoặc không thuộc tài khoản này. Hãy đăng nhập đúng tài khoản được mời hoặc nhờ chủ sở hữu gửi lại.",
-            "Invitation not found, expired, or already handled.": "Lời mời đã hết hạn, bị thu hồi hoặc đã được xử lý.",
-            "Project not found or access denied.": "Project không tồn tại hoặc bạn không còn quyền truy cập.",
-            "Member or project not found, or only the owner may change roles.": "Không thể đổi quyền. Hãy kiểm tra quyền chủ sở hữu và trạng thái thành viên.",
-            "Member not found, or only the owner may remove members.": "Không thể xóa thành viên. Hãy kiểm tra quyền chủ sở hữu và tải lại danh sách."
-        })[message] || message || "Không thể thực hiện thao tác. Vui lòng thử lại.";
-    }
-
     function updateProjectMembersBusy(state) {
         if (projectMembersState !== state) return;
         document.getElementById("projectInviteFields").disabled = !state.loaded || state.busy;
         document.querySelectorAll("#projectMembersList fieldset, #projectMembersList .project-members-retry")
             .forEach(el => { el.disabled = state.busy; });
-        document.getElementById("projectInviteSubmitBtn").textContent = state.busy ? "Đang xử lý…" : "Gửi lời mời";
+        document.getElementById("projectInviteSubmitBtn").textContent = state.busy ? gettext("Processing…") : gettext("Send invitation");
     }
 
     async function loadProjectMembers(state) {
@@ -1061,12 +1045,12 @@
         state.loaded = false;
         document.getElementById("projectMembersRefreshBtn").hidden = true;
         list.setAttribute("aria-busy", "true");
-        list.innerHTML = '<li class="project-members-empty">Đang tải thành viên…</li>';
+        list.innerHTML = `<li class="project-members-empty">${escapeHtml(gettext("Loading members…"))}</li>`;
         updateProjectMembersBusy(state);
         try {
             const response = await fetch(`/api/projects/${encodeURIComponent(state.projectId)}/members`);
             const data = await response.json();
-            if (!response.ok || !data.success) throw new Error(projectMemberError(data.error));
+            if (!response.ok || !data.success) throw new Error(data.error || gettext("Could not complete the action. Please try again."));
             if (projectMembersState !== state) return;
             state.members = data.members || [];
             state.loaded = true;
@@ -1074,8 +1058,8 @@
         } catch (error) {
             if (projectMembersState !== state) return;
             document.getElementById("projectMembersCount").textContent = "";
-            list.innerHTML = '<li class="project-members-empty"><span></span><button type="button" class="project-tool-btn project-members-retry">Thử lại</button></li>';
-            list.querySelector("span").textContent = `Không tải được danh sách thành viên. ${error.message}`;
+            list.innerHTML = `<li class="project-members-empty"><span></span><button type="button" class="project-tool-btn project-members-retry">${escapeHtml(gettext("Try again"))}</button></li>`;
+            list.querySelector("span").textContent = gettext("Could not load members. %(error)s", {error: error.message});
             list.querySelector("button").onclick = () => loadProjectMembers(state);
         } finally {
             if (projectMembersState === state) {
@@ -1088,38 +1072,41 @@
     function renderProjectMembers(state) {
         const list = document.getElementById("projectMembersList");
         list.replaceChildren();
-        const roleNames = {owner: "Chủ sở hữu", editor: "Có thể chỉnh sửa", chat_only: "Chỉ trò chuyện"};
-        const statuses = {accepted: "Đã tham gia", invited: "Đang chờ chấp nhận", declined: "Đã từ chối", expired: "Đã hết hạn"};
+        const roleNames = {owner: gettext("Owner"), editor: gettext("Can edit"), chat_only: gettext("Chat only")};
+        const statuses = {accepted: gettext("Joined"), invited: gettext("Awaiting acceptance"), declined: gettext("Declined"), expired: gettext("Expired")};
         const accepted = state.members.filter(m => m.status === "accepted").length;
         const pending = state.members.filter(m => m.status === "invited").length;
-        document.getElementById("projectMembersCount").textContent = `${accepted} đã tham gia${pending ? ` · ${pending} đang chờ` : ""}`;
+        document.getElementById("projectMembersCount").textContent = [
+            gettext("Joined: %(count)s", {count: accepted}),
+            pending ? gettext("Pending: %(count)s", {count: pending}) : ""
+        ].filter(Boolean).join(" · ");
         state.members.forEach(member => {
-            const name = member.full_name || member.username || member.email || "Thành viên";
+            const name = member.full_name || member.username || member.email || gettext("Members");
             const row = document.createElement("li");
             row.className = "project-member-row";
             row.innerHTML = `<div class="project-member-avatar" aria-hidden="true">${escapeHtml(Array.from(name)[0]?.toUpperCase() || "?")}</div>
                 <div class="project-member-info">
-                    <div class="project-member-name">${escapeHtml(name)}${String(member.user_id) === String(currentUser?.id) ? " (Bạn)" : ""}</div>
+                    <div class="project-member-name">${escapeHtml(name)}${String(member.user_id) === String(currentUser?.id) ? gettext(" (You)") : ""}</div>
                     <div class="project-member-detail">${escapeHtml(member.email || (member.username ? `@${member.username}` : ""))}</div>
-                    <div class="project-member-detail project-member-status" data-status="${escapeHtml(member.status)}">${escapeHtml(statuses[member.status] || member.status)}${member.status === "invited" && member.expires_at ? ` · Hết hạn ${escapeHtml(new Date(member.expires_at).toLocaleString("vi-VN"))}` : ""}</div>
+                    <div class="project-member-detail project-member-status" data-status="${escapeHtml(member.status)}">${escapeHtml(statuses[member.status] || member.status)}${member.status === "invited" && member.expires_at ? ` · ${escapeHtml(gettext("Expires: %(deadline)s", {deadline: new Date(member.expires_at).toLocaleString(uiLocale)}))}` : ""}</div>
                 </div>`;
             const actions = document.createElement("fieldset");
             actions.className = "project-member-actions";
-            actions.setAttribute("aria-label", `Quản lý ${name}`);
+            actions.setAttribute("aria-label", gettext("Manage %(name)s", {name}));
             actions.disabled = state.busy;
             if (state.isOwner && member.role !== "owner" && member.status === "accepted") {
                 const select = document.createElement("select");
-                select.setAttribute("aria-label", `Quyền của ${name}`);
-                select.innerHTML = '<option value="chat_only">Chỉ trò chuyện</option><option value="editor">Có thể chỉnh sửa</option>';
+                select.setAttribute("aria-label", gettext("Role for %(name)s", {name}));
+                select.innerHTML = `<option value="chat_only">${escapeHtml(gettext("Chat only"))}</option><option value="editor">${escapeHtml(gettext("Can edit"))}</option>`;
                 select.value = member.role;
                 const save = document.createElement("button");
                 save.type = "button";
                 save.className = "project-tool-btn";
-                save.textContent = "Lưu quyền";
+                save.textContent = gettext("Save role");
                 save.dataset.saveRole = "true";
                 save.disabled = true;
                 select.onchange = () => { save.disabled = select.value === member.role; };
-                save.onclick = () => runProjectMemberAction(state, `/${encodeURIComponent(member.user_id)}`, "PATCH", {role: select.value}, `Đã cập nhật quyền của ${name}.`);
+                save.onclick = () => runProjectMemberAction(state, `/${encodeURIComponent(member.user_id)}`, "PATCH", {role: select.value}, gettext("Updated the role for %(name)s.", {name}));
                 actions.append(select, save);
             } else {
                 const role = document.createElement("span");
@@ -1132,7 +1119,7 @@
                     const reinvite = document.createElement("button");
                     reinvite.type = "button";
                     reinvite.className = "project-tool-btn";
-                    reinvite.textContent = member.status === "invited" ? "Gửi lại" : "Mời lại";
+                    reinvite.textContent = member.status === "invited" ? gettext("Resend") : gettext("Invite again");
                     reinvite.onclick = () => {
                         document.getElementById("projectInviteIdentifier").value = member.email || member.username || "";
                         document.getElementById(member.role === "editor" ? "projectInviteEditor" : "projectInviteChatOnly").checked = true;
@@ -1143,31 +1130,31 @@
                 const remove = document.createElement("button");
                 remove.type = "button";
                 remove.className = "project-tool-btn project-member-remove";
-                remove.textContent = member.status === "invited" ? "Thu hồi lời mời" : "Xóa";
+                remove.textContent = member.status === "invited" ? gettext("Revoke invitation") : gettext("Delete");
                 remove.onclick = () => confirmProjectMemberRemoval(state, member, row, remove);
                 actions.appendChild(remove);
             }
             row.appendChild(actions);
             list.appendChild(row);
         });
-        if (!state.members.length) list.innerHTML = '<li class="project-members-empty">Chưa có thành viên.</li>';
+        if (!state.members.length) list.innerHTML = `<li class="project-members-empty">${escapeHtml(gettext("No members yet."))}</li>`;
     }
 
     function confirmProjectMemberRemoval(state, member, row, trigger) {
         if (state.busy || row.querySelector(".project-member-confirm")) return;
-        const name = member.full_name || member.username || member.email || "thành viên này";
+        const name = member.full_name || member.username || member.email || gettext("this member");
         const pending = member.status === "invited";
         const declined = ["declined", "expired"].includes(member.status);
         const confirmation = document.createElement("fieldset");
         confirmation.className = "project-member-confirm";
-        confirmation.innerHTML = '<p></p><button type="button" class="project-tool-btn">Hủy</button><button type="button" class="project-tool-btn project-member-remove"></button>';
-        confirmation.querySelector("p").textContent = pending ? `Thu hồi lời mời gửi đến ${name}?`
-            : declined ? `Xóa lời mời của ${name}?` : `Xóa ${name} khỏi Project? Người này sẽ mất quyền truy cập.`;
+        confirmation.innerHTML = `<p></p><button type="button" class="project-tool-btn">${escapeHtml(gettext("Cancel"))}</button><button type="button" class="project-tool-btn project-member-remove"></button>`;
+        confirmation.querySelector("p").textContent = pending ? gettext("Revoke the invitation to %(name)s?", {name})
+            : declined ? gettext("Remove the invitation to %(name)s?", {name}) : gettext("Remove %(name)s from the project? They will lose access.", {name});
         const [cancel, confirm] = confirmation.querySelectorAll("button");
         cancel.onclick = () => { confirmation.remove(); trigger.focus(); };
-        confirm.textContent = pending ? "Thu hồi" : declined ? "Xóa lời mời" : "Xóa thành viên";
+        confirm.textContent = pending ? gettext("Revoke") : declined ? gettext("Remove invitation") : gettext("Remove member");
         confirm.onclick = () => runProjectMemberAction(state, `/${encodeURIComponent(member.user_id)}`, "DELETE", null,
-            pending ? `Đã thu hồi lời mời gửi đến ${name}.` : declined ? `Đã xóa lời mời của ${name}.` : `Đã xóa ${name} khỏi Project.`);
+            pending ? gettext("Revoked the invitation to %(name)s.", {name}) : declined ? gettext("Removed the invitation to %(name)s.", {name}) : gettext("Removed %(name)s from the project.", {name}));
         row.appendChild(confirmation);
         cancel.focus();
     }
@@ -1179,18 +1166,18 @@
         const input = document.getElementById("projectInviteIdentifier");
         const identifier = input.value.trim();
         if (!identifier) {
-            setProjectMembersFeedback("Vui lòng nhập email hoặc tên đăng nhập của người được mời.", "error");
+            setProjectMembersFeedback(gettext("Enter the recipient's email or username."), "error");
             input.focus();
             return;
         }
         const role = document.querySelector('input[name="projectInviteRole"]:checked').value;
         const expiry_days = Number(document.getElementById("projectInviteDuration").value);
         await runProjectMemberAction(state, "", "POST", {identifier, role, expiry_days},
-            "Đã tạo lời mời.", data => {
+            gettext("Invitation created."), data => {
                 document.getElementById("projectInviteForm").reset();
                 document.getElementById("projectInvitationLinkValue").value = data.invitation_url;
-                document.getElementById("projectInvitationLinkExpiry").textContent = `Hết hạn: ${new Date(data.invitation.expires_at).toLocaleString("vi-VN")}. Gửi lại sẽ vô hiệu hóa link cũ.`;
-                document.getElementById("projectInvitationCopyBtn").textContent = "Sao chép";
+                document.getElementById("projectInvitationLinkExpiry").textContent = gettext("Expires: %(date)s. Resending will invalidate the old link.", {date: new Date(data.invitation.expires_at).toLocaleString(uiLocale)});
+                document.getElementById("projectInvitationCopyBtn").textContent = gettext("Copy");
                 document.getElementById("projectInvitationLinkBox").hidden = false;
             });
     }
@@ -1199,11 +1186,11 @@
         const input = document.getElementById("projectInvitationLinkValue");
         try {
             await navigator.clipboard.writeText(input.value);
-            document.getElementById("projectInvitationCopyBtn").textContent = "Đã sao chép";
+            document.getElementById("projectInvitationCopyBtn").textContent = gettext("Copied");
         } catch (error) {
             input.focus();
             input.select();
-            setProjectMembersFeedback("Link đã được chọn. Nhấn Ctrl+C hoặc dùng thao tác sao chép của thiết bị.", "warning");
+            setProjectMembersFeedback(gettext("Link selected. Press Ctrl+C or use your device's copy command."), "warning");
         }
     }
 
@@ -1221,17 +1208,17 @@
             }
             const response = await fetch(`/api/projects/${encodeURIComponent(state.projectId)}/members${suffix}`, options);
             const data = await response.json();
-            if (!response.ok || !data.success) throw new Error(projectMemberError(data.error));
+            if (!response.ok || !data.success) throw new Error(data.error || gettext("Could not complete the action. Please try again."));
             if (projectMembersState !== state) return;
             if (onSuccess) onSuccess(data);
             if (method === "POST") {
                 setProjectMembersFeedback(data.email_sent
-                    ? "Đã gửi lời mời qua email và trong ứng dụng. Bạn cũng có thể sao chép link bên dưới."
-                    : "Đã tạo lời mời trong ứng dụng nhưng chưa gửi được email. Bạn có thể sao chép link bên dưới để gửi cho người nhận.", data.email_sent ? "success" : "warning");
+                    ? gettext("The invitation was sent by email and in the app. You can also copy the link below.")
+                    : gettext("The in-app invitation was created, but email delivery failed. You can copy the link below and send it to the recipient."), data.email_sent ? "success" : "warning");
             } else setProjectMembersFeedback(successMessage);
             await loadProjectMembers(state);
         } catch (error) {
-            if (projectMembersState === state) setProjectMembersFeedback(error.message || "Không thể kết nối. Vui lòng thử lại.", "error");
+            if (projectMembersState === state) setProjectMembersFeedback(error.message || gettext("Could not connect. Please try again."), "error");
         } finally {
             if (projectMembersState === state) {
                 state.busy = false;
@@ -1243,10 +1230,10 @@
     // === KHỐI 13: Xóa Project và xử lý lời mời ở sidebar ===
     async function deleteActiveProject() {
         if (!activeProjectId || activeProject?.membership?.role !== "owner") return;
-        if (!confirm(`Xóa Project "${activeProject.name}" cùng toàn bộ chat, file và Project memory?`)) return;
+        if (!confirm(gettext("Delete \"%(project)s\" and all its chats, files, and memories?", {project: activeProject.name}))) return;
         const response = await fetch(`/api/projects/${activeProjectId}`, {method:"DELETE"});
         const data = await response.json();
-        if (!response.ok) { alert(data.error || "Không xóa được Project."); return; }
+        if (!response.ok) { alert(data.error || gettext("Could not delete the project.")); return; }
         activeProjectId = "";
         activeProject = null;
         localStorage.removeItem("active_project_id");
@@ -1262,13 +1249,13 @@
         try {
             const response = await fetch(`/api/projects/invitations/${encodeURIComponent(invitationId)}/${action}`, {method:"POST"});
             const data = await response.json();
-            if (!response.ok || !data.success) throw new Error(projectMemberError(data.error));
+            if (!response.ok || !data.success) throw new Error(data.error || gettext("Could not complete the action. Please try again."));
             await queueProjectRefresh(true);
         } catch (error) {
             if (row) {
                 let message = row.querySelector('[role="status"]');
                 if (!message) { message = document.createElement("div"); message.setAttribute("role", "status"); row.appendChild(message); }
-                message.textContent = error.message || "Không thể xử lý lời mời. Vui lòng thử lại.";
+                message.textContent = error.message || gettext("Could not respond to the invitation. Please try again.");
             }
         } finally { row?.querySelectorAll("button").forEach(button => { button.disabled = false; }); }
     }
@@ -1297,26 +1284,31 @@
         document.getElementById("projectInvitationCloseBtn").focus();
         document.addEventListener("keydown", handleProjectInvitationKeydown, true);
         if (!currentUser) {
-            description.textContent = "Đăng nhập đúng tài khoản nhận lời mời để xem và tham gia Project.";
+            description.textContent = gettext("Sign in with the invited account to view and join the project.");
             return;
         }
-        description.textContent = "Đang kiểm tra lời mời…";
+        description.textContent = gettext("Checking the invitation…");
         try {
             const response = await fetch("/api/projects/invitations/preview", {
                 method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token: state.token})
             });
             const data = await response.json();
             if (projectInvitationState !== state) return;
-            if (!response.ok || !data.success) throw new Error(projectMemberError(data.error));
+            if (!response.ok || !data.success) throw new Error(data.error || gettext("Could not complete the action. Please try again."));
             const invite = data.invitation;
             state.invitation = invite;
-            description.textContent = `${invite.inviter_name} mời bạn tham gia “${invite.project_name}”. Quyền: ${invite.role === "editor" ? "Có thể chỉnh sửa" : "Chỉ trò chuyện"}. Hết hạn: ${new Date(invite.expires_at).toLocaleString("vi-VN")}.`;
+            description.textContent = gettext("%(inviter)s invited you to join “%(project)s”. Access: %(role)s. Expires: %(date)s.", {
+                inviter: invite.inviter_name,
+                project: invite.project_name,
+                role: invite.role === "editor" ? gettext("Can edit") : gettext("Chat only"),
+                date: new Date(invite.expires_at).toLocaleString(uiLocale)
+            });
             document.getElementById("projectInvitationActions").hidden = false;
             document.querySelectorAll("#projectInvitationActions button").forEach(button => { button.disabled = false; });
         } catch (error) {
             if (projectInvitationState !== state) return;
-            description.textContent = "Không thể mở lời mời này.";
-            errorBox.textContent = error.message || "Không thể kết nối. Hãy thử mở lại link.";
+            description.textContent = gettext("This invitation could not be opened.");
+            errorBox.textContent = error.message || gettext("Could not connect. Try opening the link again.");
             errorBox.hidden = false;
         }
     }
@@ -1354,7 +1346,7 @@
             });
             const data = await response.json();
             if (projectInvitationState !== state) return;
-            if (!response.ok || !data.success) throw new Error(projectMemberError(data.error));
+            if (!response.ok || !data.success) throw new Error(data.error || gettext("Could not complete the action. Please try again."));
             closeProjectInvitationModal();
             await queueProjectRefresh(true);
             if (accept) await selectProject(data.project_id);
@@ -1376,27 +1368,27 @@
         if (!panel.classList.contains("open")) return;
         const response = await fetch(`/api/projects/${activeProjectId}/files`);
         const data = await response.json();
-        panel.innerHTML = `<div style="font-size:12px;color:var(--text-muted);margin-bottom:5px">File tải lên từ chat Project sẽ dùng được trong mọi chat của Project.</div>`;
+        panel.innerHTML = `<div style="font-size:12px;color:var(--text-muted);margin-bottom:5px">${escapeHtml(gettext("Files uploaded from a project chat are available in all chats in the project."))}</div>`;
         (data.files || []).forEach(file => {
             const row = document.createElement("div");
             row.className = "project-file-row";
-            row.innerHTML = `<span>${escapeHtml(file.filename)}</span><a class="project-tool-btn" href="/api/projects/${activeProjectId}/files/${encodeURIComponent(file.document_id)}/download">Tải xuống</a>`;
+            row.innerHTML = `<span>${escapeHtml(file.filename)}</span><a class="project-tool-btn" href="/api/projects/${activeProjectId}/files/${encodeURIComponent(file.document_id)}/download">${escapeHtml(gettext("Download"))}</a>`;
             if (["owner", "editor"].includes(activeProject?.membership?.role)) {
                 const del = document.createElement("button");
-                del.className = "project-tool-btn"; del.textContent = "Xóa";
+                del.className = "project-tool-btn"; del.textContent = gettext("Delete");
                 del.onclick = () => deleteProjectFile(file.document_id);
                 row.appendChild(del);
             }
             panel.appendChild(row);
         });
-        if (!(data.files || []).length) panel.insertAdjacentHTML("beforeend", `<div style="font-size:12px;color:var(--text-muted)">Chưa có file.</div>`);
+        if (!(data.files || []).length) panel.insertAdjacentHTML("beforeend", `<div style="font-size:12px;color:var(--text-muted)">${escapeHtml(gettext("No files yet."))}</div>`);
     }
 
     async function deleteProjectFile(documentId) {
-        if (!confirm("Xóa file này khỏi Project?")) return;
+        if (!confirm(gettext("Remove this file from the project?"))) return;
         const response = await fetch(`/api/projects/${activeProjectId}/files/${encodeURIComponent(documentId)}`, {method:"DELETE"});
         const data = await response.json();
-        if (!response.ok) alert(data.error || "Không xóa được file.");
+        if (!response.ok) alert(data.error || gettext("Could not remove the file."));
         const panel = document.getElementById("projectFilesPanel");
         if (panel) { panel.classList.remove("open"); await toggleProjectFiles(); }
     }
@@ -1434,18 +1426,24 @@
         const trashIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
 
         const canManage = scope === "personal" || canManageProjectConversationItem(conv);
+        const addToProjectLabel = escapeHtml(gettext("Add to project"));
+        const renameConversationLabel = escapeHtml(gettext("Rename conversation"));
+        const renameLabel = escapeHtml(gettext("Rename"));
+        const deleteConversationLabel = escapeHtml(gettext("Delete conversation"));
+        const pinTitle = escapeHtml(conv.is_pinned ? gettext("Unpin") : gettext("Pin to top"));
+        const pinLabel = escapeHtml(conv.is_pinned ? gettext("Unpin") : gettext("Pin"));
         const addProjectBtnHtml = scope === "personal"
-            ? `<button class="history-action-btn add-project-btn" title="Thêm vào Project" aria-label="Thêm vào Project">${addProjectIconSvg}</button>`
+            ? `<button class="history-action-btn add-project-btn" title="${addToProjectLabel}" aria-label="${addToProjectLabel}">${addProjectIconSvg}</button>`
             : "";
         const manageBtnsHtml = canManage
-            ? `<button class="history-action-btn pin-btn ${conv.is_pinned ? 'is-pinned' : ''}" title="${conv.is_pinned ? 'Bỏ ghim' : 'Ghim lên đầu'}" aria-label="${conv.is_pinned ? 'Bỏ ghim' : 'Ghim'}">${pinIconSvg}</button>
-               <button class="history-action-btn rename-btn" title="Đổi tên cuộc trò chuyện" aria-label="Đổi tên">${dotsIconSvg}</button>
-               <button class="history-action-btn delete-btn" title="Xóa cuộc trò chuyện" aria-label="Xóa">${trashIconSvg}</button>`
+            ? `<button class="history-action-btn pin-btn ${conv.is_pinned ? 'is-pinned' : ''}" title="${pinTitle}" aria-label="${pinLabel}">${pinIconSvg}</button>
+               <button class="history-action-btn rename-btn" title="${renameConversationLabel}" aria-label="${renameLabel}">${dotsIconSvg}</button>
+               <button class="history-action-btn delete-btn" title="${deleteConversationLabel}" aria-label="${escapeHtml(gettext("Delete"))}">${trashIconSvg}</button>`
             : "";
 
         item.innerHTML = `
             ${itemIcon}
-            <span class="history-item-title" title="${escapeHtml(conv.title || 'Đoạn chat mới')}">${escapeHtml(conv.title || "Đoạn chat mới")}</span>
+            <span class="history-item-title" title="${escapeHtml(conv.title || gettext("New Chat"))}">${escapeHtml(conv.title || gettext("New Chat"))}</span>
             <div class="history-item-actions">${addProjectBtnHtml}${manageBtnsHtml}</div>
         `;
 
@@ -1456,7 +1454,7 @@
         if (addProjBtn) {
             addProjBtn.onclick = (e) => {
                 e.stopPropagation();
-                openAddToProjectModal(conv.thread_id, conv.title || "Đoạn chat mới");
+                openAddToProjectModal(conv.thread_id, conv.title || gettext("New Chat"));
             };
         }
 
@@ -1472,7 +1470,7 @@
         if (renameBtn) {
             renameBtn.onclick = (e) => {
                 e.stopPropagation();
-                renameConversationPrompt(conv.thread_id, conv.title || "Đoạn chat mới");
+                renameConversationPrompt(conv.thread_id, conv.title || gettext("New Chat"));
             };
         }
 
@@ -1490,7 +1488,7 @@
     /**
      * Render danh sách các cuộc trò chuyện (chia nhóm Đã ghim / Gần đây) vào một container DOM.
      */
-    function renderConversationList(container, items, scope, emptyText = "Chưa có cuộc trò chuyện nào") {
+    function renderConversationList(container, items, scope, emptyText = gettext("No conversations yet")) {
         if (!container) return;
         container.innerHTML = "";
         if (!items || items.length === 0) {
@@ -1506,7 +1504,7 @@
             pinnedHeader.className = "history-section-header";
             pinnedHeader.innerHTML = `
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="17" x2="12" y2="22"></line><path d="M5 17h14v-2l-1.8-1.8a2 2 0 0 1-.6-1.4V6h1V4H6v2h1v5.8a2 2 0 0 1-.6 1.4L5 15v2z"></path></svg>
-                <span>Đã ghim</span>
+                <span>${escapeHtml(gettext("Pinned"))}</span>
             `;
             container.appendChild(pinnedHeader);
             pinned.forEach(c => container.appendChild(renderConversationItem(c, scope)));
@@ -1516,7 +1514,7 @@
             if (pinned.length > 0) {
                 const recentHeader = document.createElement("div");
                 recentHeader.className = "history-section-header";
-                recentHeader.innerHTML = `<span>Gần đây</span>`;
+                recentHeader.innerHTML = `<span>${escapeHtml(gettext("Recent"))}</span>`;
                 container.appendChild(recentHeader);
             }
             recent.forEach(c => container.appendChild(renderConversationItem(c, scope)));
@@ -1542,7 +1540,7 @@
                 conversationList,
                 personalData?.conversations || [],
                 "personal",
-                "Chưa có cuộc trò chuyện cá nhân"
+                gettext("No personal conversations yet")
             );
 
             if (activeProjectId && projectListEl) {
@@ -1550,7 +1548,7 @@
                     projectListEl,
                     projectData?.conversations || [],
                     "project",
-                    "Chưa có chat trong Project"
+                    gettext("No project chats yet")
                 );
             } else if (projectListEl) {
                 projectListEl.innerHTML = "";
@@ -1569,7 +1567,7 @@
             p => ["owner", "editor"].includes(p?.membership?.role)
         );
         if (editableProjects.length === 0) {
-            alert("Bạn cần là owner hoặc editor của ít nhất một Project để thêm cuộc trò chuyện.");
+            alert(gettext("You must own or be able to edit at least one project to add this conversation."));
             return;
         }
 
@@ -1581,7 +1579,7 @@
         if (!modal || !select) return;
 
         if (err) { err.style.display = "none"; err.textContent = ""; }
-        if (desc) desc.textContent = `Cuộc trò chuyện: "${title || "Đoạn chat mới"}"`;
+        if (desc) desc.textContent = gettext("Conversation: %(title)s", {title: title || gettext("New Chat")});
         select.innerHTML = "";
         editableProjects.forEach(proj => {
             const opt = document.createElement("option");
@@ -1628,7 +1626,7 @@
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok || !data.success) {
-                throw new Error(data.error || "Không thể thêm cuộc trò chuyện vào Project.");
+                throw new Error(data.error || gettext("Could not add the conversation to the project."));
             }
 
             const movedThreadId = pendingAddThreadId;
@@ -1647,7 +1645,7 @@
             }
         } catch (error) {
             if (err) {
-                err.textContent = error.message || "Không thể thêm cuộc trò chuyện vào Project.";
+                err.textContent = error.message || gettext("Could not add the conversation to the project.");
                 err.style.display = "block";
             } else {
                 alert(error.message);
@@ -1667,7 +1665,7 @@
             if (res.ok && data.success) {
                 await loadConversations();
             } else {
-                alert(data.error || "Không thể thay đổi trạng thái ghim.");
+                alert(data.error || gettext("Could not change the pinned status."));
             }
         } catch (err) {
             console.error("Failed to toggle pin conversation:", err);
@@ -1675,7 +1673,7 @@
     }
 
     async function deleteConversationPrompt(id) {
-        if (!confirm("Bạn có chắc chắn muốn xóa cuộc trò chuyện này?")) return;
+        if (!confirm(gettext("Delete this conversation?"))) return;
         try {
             const res = await fetch(`/api/conversations/${id}`, {
                 method: "DELETE"
@@ -1690,7 +1688,7 @@
                 await loadConversations();
             } else {
                 const data = await res.json().catch(() => ({}));
-                alert(data.error || "Không thể xóa cuộc trò chuyện.");
+                alert(data.error || gettext("Could not delete the conversation."));
             }
         } catch (err) {
             console.error("Failed to delete conversation:", err);
@@ -1698,7 +1696,7 @@
     }
 
     async function renameConversationPrompt(id, currentTitle) {
-        const newTitle = prompt("Nhập tên mới cho cuộc trò chuyện:", currentTitle);
+        const newTitle = prompt(gettext("Enter a new title for the conversation:"), currentTitle);
         if (!newTitle || !newTitle.trim() || newTitle.trim() === currentTitle) return;
         try {
             const res = await fetch(`/api/conversations/${id}/title`, {
@@ -1710,11 +1708,11 @@
             if (res.ok && data.success) {
                 await loadConversations();
             } else {
-                alert(data.error || "Không thể đổi tên cuộc trò chuyện.");
+                alert(data.error || gettext("Could not rename the conversation."));
             }
         } catch (err) {
             console.error("Failed to rename conversation:", err);
-            alert("Lỗi kết nối khi đổi tên cuộc trò chuyện.");
+            alert(gettext("Connection error while renaming the conversation."));
         }
     }
 
@@ -1772,7 +1770,7 @@
                 addMessage(
                     msg.role === "user" ? "user" : "assistant",
                     msg.content,
-                    activeProjectId && msg.role === "user" ? (msg.sender_name || "Project member") : ""
+                    activeProjectId && msg.role === "user" ? (msg.sender_name || gettext("Project member")) : ""
                 );
             });
 
@@ -1786,7 +1784,7 @@
     }
 
     // ---- Homepage (welcome hero + suggestion cards) ----
-    const WELCOME_TITLE = "Xin chào, hôm nay tôi có thể giúp gì cho bạn?";
+    const WELCOME_TITLE = gettext("Hi, what can I help you with today?");
 
     const TIT_LOGO = `<svg class="tit-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true"><g class="tit-tuft"><path d="M27.6 13 L31.2 11.4 L30.2 14.6 Z" fill="#0b0607" stroke="#0b0607" stroke-width="1.2" stroke-linejoin="round"/></g>
 <path d="M33.5 47.5 L31.5 54.5 L26.5 57.6 M31.5 54.5 L29.6 59.2 M31.5 54.5 L34.6 58.6 M38 49 L36.6 55 L32 58.6 M36.6 55 L35.2 59.6" stroke="#0b0607" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
@@ -1813,6 +1811,7 @@
 
     // === KHỐI 17: Màn hình chào và các câu hỏi mẫu ===
     function welcomeMarkup() {
+        const titLogoLabel = escapeHtml(gettext("Tit logo, click to say hello"));
         if (isTemporaryChat) {
             return `
                 <div class="welcome temporary-mode" id="welcome">
@@ -1823,9 +1822,9 @@
                             <path d="M5.5 12.5a3.5 3.5 0 0 0-3.5 3.5c0 1.9 1.6 3.5 3.5 3.5 1.6 0 3-1.1 3.4-2.6.4-.1.7-.1 1.1-.1.4 0 .7 0 1.1.1.4 1.5 1.8 2.6 3.4 2.6 1.9 0 3.5-1.6 3.5-3.5a3.5 3.5 0 0 0-3.5-3.5c-1.5 0-2.8.9-3.3 2.2-.4 0-.8-.1-1.2-.1s-.8.1-1.2.1c-.5-1.3-1.8-2.2-3.3-2.2z"/>
                         </svg>
                     </div>
-                    <h1 class="welcome-title temp-title">Temporary chat</h1>
+                    <h1 class="welcome-title temp-title">${escapeHtml(gettext("Temporary chat"))}</h1>
                     <p class="welcome-subtitle temp-subtitle">
-                        This chat can reference memory, plugins, and custom instructions, but it won't appear in your history
+                        ${escapeHtml(gettext("This chat can reference memory, plugins, and custom instructions, but it will not appear in your history."))}
                     </p>
                 </div>
             `;
@@ -1837,13 +1836,13 @@
             .join(" ");
 
         const pills = [
-            ["globe", "Web Search"],
-            ["file", "Map-Reduce RAG"],
-            ["eye", "Vision OCR"],
-            ["bolt", "Precise Tools"],
-            ["brain", "Memory"]
+            ["globe", gettext("Web Search")],
+            ["file", gettext("Map-Reduce RAG")],
+            ["eye", gettext("Vision OCR")],
+            ["bolt", gettext("Precise Tools")],
+            ["brain", gettext("Memory")]
         ].map(([icon, label], i) =>
-            `<span class="welcome-pill" style="--i:${i}"><span class="pill-icon">${ICON[icon]}</span>${label}</span>`
+            `<span class="welcome-pill" style="--i:${i}"><span class="pill-icon">${ICON[icon]}</span>${escapeHtml(label)}</span>`
         ).join("");
 
         const card = (cls, prompt, icon, tag, title, desc, hint) => `
@@ -1851,14 +1850,14 @@
                 <div class="card-glow"></div>
                 <div class="card-header">
                     <div class="card-icon">${icon}</div>
-                    <span class="card-tag">${tag}</span>
+                    <span class="card-tag">${escapeHtml(tag)}</span>
                 </div>
                 <div class="card-body">
-                    <div class="card-title">${title}</div>
-                    <div class="card-desc">${desc}</div>
+                    <div class="card-title">${escapeHtml(title)}</div>
+                    <div class="card-desc">${escapeHtml(desc)}</div>
                 </div>
                 <div class="card-footer">
-                    <span class="card-prompt-hint">${hint}</span>
+                    <span class="card-prompt-hint">${escapeHtml(hint)}</span>
                     <span class="card-arrow">${ICON.arrow}</span>
                 </div>
             </div>`;
@@ -1874,24 +1873,24 @@
                     <span class="orbit-ring r1" aria-hidden="true"></span>
                     <span class="orbit-ring r2" aria-hidden="true"></span>
                     <span class="orbit-ring r3" aria-hidden="true"></span>
-                    <div class="orbit-core" role="button" tabindex="0" aria-label="Logo Tit, bấm để chào">${ICON.logo}</div>
+                    <div class="orbit-core" role="button" tabindex="0" aria-label="${titLogoLabel}">${ICON.logo}</div>
                     <div class="tit-bubble" role="status" aria-live="polite"></div>
                 </div>
                 <div class="welcome-badge">
                     <span class="welcome-badge-dot"></span>
-                    <span>Tit 3.3 • Intelligent Conversational Agent</span>
+                    <span>${escapeHtml(gettext("Tit 3.3 • Intelligent Conversational Agent"))}</span>
                 </div>
                 <h1 class="welcome-title" aria-label="${escapeHtml(WELCOME_TITLE)}">${titleHtml}</h1>
                 <p class="welcome-subtitle">
-                    Trợ lý AI đa năng hỗ trợ tìm kiếm web thời gian thực, đọc hiểu tài liệu chuyên sâu và phân tích, miêu tả hình ảnh trực quan.
+                    ${escapeHtml(gettext("An AI assistant for real-time web search, reading documents, and analyzing images."))}
                 </p>
                 <div class="welcome-pills">${pills}</div>
             </div>
 
             <div class="cards" id="cards">
-                ${card("card-web", "Tìm kiếm tin tức công nghệ AI Agent mới nhất hôm nay", webIcon, "Realtime Web", "Tra cứu & Khám phá Web", "Truy vấn tin tức thời sự, sự kiện công nghệ và dữ liệu trực tuyến mới nhất.", "\"Tìm kiếm tin tức AI Agent mới nhất...\"")}
-                ${card("card-doc", "Tóm tắt tài liệu đính kèm và nêu các luận điểm cốt lõi", docIcon, "Document RAG", "Phân tích & Tóm tắt Tài liệu", "Đọc hiểu PDF đa trang, trích xuất luận điểm chính và hỏi đáp chuyên sâu.", "\"Tóm tắt tài liệu đính kèm...\"")}
-                ${card("card-vision", "Hãy miêu tả chi tiết bức ảnh này và cho biết có những đặc điểm gì nổi bật", visionIcon, "Vision & Image Analysis", "Phân tích & Miêu tả Ảnh", "Thị giác máy tính nhận diện vật thể, đọc chữ trong ảnh và miêu tả chi tiết ngữ cảnh.", "\"Hãy miêu tả chi tiết bức ảnh này...\"")}
+                ${card("card-web", gettext("Find today's latest news about AI agents"), webIcon, gettext("Realtime Web"), gettext("Search & explore the web"), gettext("Find recent news, technology events, and data from the web."), gettext("Find the latest AI agent news..."))}
+                ${card("card-doc", gettext("Summarize the attached document and highlight its key arguments"), docIcon, gettext("Document RAG"), gettext("Analyze & summarize documents"), gettext("Read multipage PDFs, extract key points, and ask detailed questions."), gettext("Summarize the attached document..."))}
+                ${card("card-vision", gettext("Describe this image and point out what stands out"), visionIcon, gettext("Vision & Image Analysis"), gettext("Analyze & describe images"), "Thị giác máy tính nhận diện vật thể, đọc chữ trong ảnh và miêu tả chi tiết ngữ cảnh.", "\"Hãy miêu tả chi tiết bức ảnh này...\"")}
             </div>
         `;
     }
@@ -1901,13 +1900,13 @@
         updateTemporaryChatVisibility();
         if (noticeText) {
             noticeText.textContent = isTemporaryChat
-                ? "For safety, we may keep a copy of this chat for up to 30 days."
-                : "Tit can make mistakes. Check important info.";
+                ? gettext("For safety, we may keep a copy of this chat for up to 30 days.")
+                : gettext("Tit can make mistakes. Check important info.");
         }
         if (messageInput) {
             messageInput.placeholder = isTemporaryChat
-                ? "Ask anything in temporary chat..."
-                : "Ask anything, or attach a file and ask about it...";
+                ? gettext("Ask anything in temporary chat...")
+                : gettext("Ask anything, or attach a file and ask about it...");
         }
     }
 
@@ -1977,7 +1976,7 @@
 
         if (attachment) {
             sendBtn.disabled = true;
-            statusText.textContent = "Uploading attachment...";
+            statusText.textContent = gettext("Uploading attachment...");
             const uploadProgress = addToolProgress("File Upload");
 
             try {
@@ -1994,7 +1993,7 @@
                 const uploadData = await uploadResponse.json();
 
                 if (!uploadResponse.ok || !uploadData.success) {
-                    throw new Error(uploadData.message || "Upload failed.");
+                    throw new Error(uploadData.message || gettext("Upload failed."));
                 }
 
                 uploadResult = uploadData;
@@ -2004,7 +2003,7 @@
                 completeToolProgress(uploadProgress, "File Upload");
                 addMessage("assistant", "Upload failed: " + error.message);
                 sendBtn.disabled = false;
-                statusText.textContent = "Ready";
+                statusText.textContent = gettext("Ready");
                 return;
             }
         }
@@ -2013,7 +2012,7 @@
             addMessage("user", `📎 ${attachment.name}`, activeProjectId ? (currentUser?.full_name || currentUser?.username || "") : "");
             addMessage("assistant", uploadResult.message);
             sendBtn.disabled = false;
-            statusText.textContent = "Ready";
+            statusText.textContent = gettext("Ready");
             if (!isTemporaryChat) {
                 await loadConversations();
             }
@@ -2031,7 +2030,7 @@
         messageInput.style.height = "auto";
 
         sendBtn.disabled = true;
-        statusText.textContent = `Thinking with ${selectedModel}...`;
+        statusText.textContent = gettext("Thinking with %(model)s...", {model: selectedModel});
 
         const botElement = addMessage("assistant", "");
 
@@ -2062,7 +2061,7 @@
             dot.className = "thinking-dot";
 
             thinkingLabel = document.createElement("span");
-            thinkingLabel.textContent = "Đang suy luận...";
+            thinkingLabel.textContent = gettext("Reasoning...");
 
             const chevron = document.createElement("span");
             chevron.className = "thinking-chevron";
@@ -2086,7 +2085,7 @@
             thinkingTimer = setInterval(() => {
                 if (thinkingFinalized || !thinkingLabel) return;
                 const elapsed = ((performance.now() - thinkingStartedAt) / 1000).toFixed(1);
-                thinkingLabel.textContent = `Đang suy luận... (${elapsed}s)`;
+                thinkingLabel.textContent = gettext("Reasoning... (%(seconds)ss)", {seconds: elapsed});
             }, 150);
         }
 
@@ -2104,7 +2103,7 @@
             thinkingCard.classList.add("done");
             thinkingCard.open = false;
             if (thinkingLabel) {
-                thinkingLabel.textContent = `Đã suy luận trong ${elapsed} giây`;
+                thinkingLabel.textContent = gettext("Reasoned for %(seconds)s seconds", {seconds: elapsed});
             }
         }
 
@@ -2118,7 +2117,7 @@
             if (data.reasoning !== undefined && data.reasoning !== null && data.reasoning !== "") {
                 ensureThinkingBox();
                 if (!thinkingFinalized) {
-                    statusText.textContent = `Reasoning with ${selectedModel}...`;
+                    statusText.textContent = gettext("Reasoning with %(model)s...", {model: selectedModel});
                 }
                 thinkingBody.textContent += data.reasoning;
                 thinkingBody.scrollTop = thinkingBody.scrollHeight;
@@ -2129,7 +2128,7 @@
                 if (!firstTokenReceived) {
                     firstTokenReceived = true;
                     finalizeThinkingBox();
-                    statusText.textContent = `Generating with ${selectedModel}...`;
+                    statusText.textContent = gettext("Generating with %(model)s...", {model: selectedModel});
                 }
 
                 // Accumulate raw markdown text in a data attribute
@@ -2141,15 +2140,15 @@
 
             if (data.error) {
                 finalizeThinkingBox();
-                botElement.dataset.raw = (botElement.dataset.raw || "") + "\n\n**Error:** " + data.error;
+                botElement.dataset.raw = (botElement.dataset.raw || "") + "\n\n**" + gettext("Error") + ":** " + data.error;
                 renderMarkdown(botElement, botElement.dataset.raw);
-                statusText.textContent = "Ready";
+                statusText.textContent = gettext("Ready");
                 chatContainer.scrollTop = chatContainer.scrollHeight;
             }
 
             if (data.done) {
                 finalizeThinkingBox();
-                statusText.textContent = "Ready";
+                statusText.textContent = gettext("Ready");
             }
         }
 
@@ -2186,7 +2185,7 @@
             }
 
             if (!response.body) {
-                botElement.textContent = "Streaming is not supported by this browser.";
+                botElement.textContent = gettext("Streaming is not supported by this browser.");
                 return;
             }
 
@@ -2235,7 +2234,7 @@
         } finally {
             finalizeThinkingBox();
             sendBtn.disabled = false;
-            statusText.textContent = "Ready";
+            statusText.textContent = gettext("Ready");
             messageInput.focus();
 
             if (!isTemporaryChat) {
@@ -2243,7 +2242,7 @@
             } else {
                 localStorage.removeItem("thread_id");
                 if (noticeText) {
-                    noticeText.textContent = "For safety, we may keep a copy of this chat for up to 30 days.";
+                    noticeText.textContent = gettext("For safety, we may keep a copy of this chat for up to 30 days.");
                 }
             }
 
@@ -2306,12 +2305,12 @@
 
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const TIT_LINES = [
-        "Quạ quạ! Xin chào bạn",
-        "Mình đang nghe đây",
-        "Hỏi mình bất cứ điều gì nhé",
-        "Đừng chọc mình, quạ giận đó",
-        "Thử bấm vào một thẻ gợi ý xem",
-        "Hôm nay bạn muốn làm gì?"
+        gettext("Caw caw! Hello there"),
+        gettext("I'm listening"),
+        gettext("Ask me anything"),
+        gettext("Easy there, even crows get grumpy"),
+        gettext("Try one of the suggested prompts"),
+        gettext("What do you want to do today?")
     ];
     let titLineIndex = Math.floor(Math.random() * TIT_LINES.length);
     let titClicks = [];
@@ -2421,7 +2420,7 @@
         if (frantic) {
             titClicks = [];
             titBurst(orbit, 22);
-            titSay("Chóng mặt rồi, dừng lại đi!", 3200);
+            titSay(gettext("I'm dizzy. Time to stop!"), 3200);
         } else {
             titBurst(orbit, 12);
             titLineIndex = (titLineIndex + 1) % TIT_LINES.length;
@@ -2456,7 +2455,7 @@
     // Greeting on first load, once the hero has finished animating in
     setTimeout(() => {
         const w = document.getElementById("welcome");
-        if (w && w.style.display !== "none") titSay("Quạ quạ! Bấm vào mình thử nhé", 3400);
+        if (w && w.style.display !== "none") titSay(gettext("Caw caw! Try clicking me"), 3400);
     }, 2300);
 
     // ==========================================
@@ -2482,6 +2481,10 @@
     }
 
     function renderUserUI() {
+        const adminTitle = escapeHtml(gettext("Open admin panel"));
+        const openAccountMenuLabel = escapeHtml(gettext("Open account menu"));
+        const accountOptionsLabel = escapeHtml(gettext("Account options"));
+        const accountMenuLabel = escapeHtml(gettext("Account menu"));
         const sidebarSec = document.getElementById("sidebarUserSection");
         const topbarArea = document.getElementById("topbarUserArea");
         if (!sidebarSec || !topbarArea) return;
@@ -2494,7 +2497,7 @@
                 : `<div class="sidebar-user-avatar">${escapeHtml(initial)}</div>`;
 
             sidebarSec.innerHTML = `
-                <div class="user-account-menu" id="userAccountMenu" role="menu" aria-label="Menu tài khoản">
+                <div class="user-account-menu" id="userAccountMenu" role="menu" aria-label="${accountMenuLabel}">
                     <button type="button" class="user-menu-item" role="menuitem" onclick="closeUserAccountMenu(); openPersonalizationModal('style')">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line>
@@ -2502,14 +2505,14 @@
                             <line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line>
                             <line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line>
                         </svg>
-                        <span>Personalization</span>
+                        <span>${escapeHtml(gettext("Personalization"))}</span>
                     </button>
                     <button type="button" class="user-menu-item" role="menuitem" onclick="closeUserAccountMenu(); openProfileModal()">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                             <circle cx="12" cy="7" r="4"></circle>
                         </svg>
-                        <span>Profile</span>
+                        <span>${escapeHtml(gettext("Profile"))}</span>
                     </button>
                     <button type="button" class="user-menu-item" role="menuitem" onclick="closeUserAccountMenu(); handleClaimOfferClick()">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2519,8 +2522,8 @@
                             <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path>
                             <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path>
                         </svg>
-                        <span>Claim offer</span>
-                        <span class="user-menu-item-badge">Soon</span>
+                        <span>${escapeHtml(gettext("Claim offer"))}</span>
+                        <span class="user-menu-item-badge">${escapeHtml(gettext("Soon"))}</span>
                     </button>
                     <div class="user-menu-divider"></div>
                     <button type="button" class="user-menu-item danger" role="menuitem" onclick="closeUserAccountMenu(); handleSignOut()">
@@ -2529,16 +2532,16 @@
                             <polyline points="16 17 21 12 16 7"></polyline>
                             <line x1="21" y1="12" x2="9" y2="12"></line>
                         </svg>
-                        <span>Log out</span>
+                        <span>${escapeHtml(gettext("Log out"))}</span>
                     </button>
                 </div>
-                <div class="user-profile-card clickable" onclick="toggleUserAccountMenu(event)" title="Tùy chọn tài khoản" role="button" tabindex="0" aria-haspopup="menu">
+                <div class="user-profile-card clickable" onclick="toggleUserAccountMenu(event)" title="${accountOptionsLabel}" role="button" tabindex="0" aria-haspopup="menu">
                     ${avatarHtml}
                     <div class="user-info">
                         <div class="user-name" title="${escapeHtml(displayName)}">${escapeHtml(displayName)}</div>
                         <div class="user-handle" title="@${escapeHtml(currentUser.username)}">@${escapeHtml(currentUser.username)}</div>
                     </div>
-                    <div class="edit-badge" title="Mở menu tài khoản">
+                    <div class="edit-badge" title="${openAccountMenuLabel}">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="18 15 12 9 6 15"></polyline>
                         </svg>
@@ -2550,10 +2553,11 @@
                 ? `<img src="${escapeHtml(currentUser.avatar_url)}" class="pill-avatar-img" alt="Avatar" onerror="this.outerHTML='<div class=\\'pill-avatar\\'>${escapeHtml(initial)}</div>'">`
                 : `<div class="pill-avatar">${escapeHtml(initial)}</div>`;
 
+            const personalizationTitle = escapeHtml(gettext("Personalization for %(user)s", {user: currentUser.username}));
             // Liên kết chỉ cải thiện điều hướng; quyền truy cập vẫn được kiểm tra tại backend.
             topbarArea.innerHTML = `
-                ${currentUser.role === "admin" ? `<a class="topbar-user-pill" href="/admin" title="Open admin panel">Admin</a>` : ""}
-                <div class="topbar-user-pill clickable" onclick="openPersonalizationModal('style')" title="Personalization & Cài đặt: ${escapeHtml(currentUser.username)}" role="button" tabindex="0">
+                ${currentUser.role === "admin" ? `<a class="topbar-user-pill" href="/admin" title="${adminTitle}">${escapeHtml(gettext("Admin"))}</a>` : ""}
+                <div class="topbar-user-pill clickable" onclick="openPersonalizationModal('style')" title="${personalizationTitle}" role="button" tabindex="0">
                     ${topbarAvatarHtml}
                     <span>${escapeHtml(displayName)}</span>
                 </div>
@@ -2566,7 +2570,7 @@
                         <polyline points="10 17 15 12 10 7"></polyline>
                         <line x1="15" y1="12" x2="3" y2="12"></line>
                     </svg>
-                    <span>Đăng nhập / Đăng ký</span>
+                    <span>${escapeHtml(gettext("Sign in / Sign up"))}</span>
                 </button>
             `;
 
@@ -2577,7 +2581,7 @@
                         <polyline points="10 17 15 12 10 7"></polyline>
                         <line x1="15" y1="12" x2="3" y2="12"></line>
                     </svg>
-                    <span>Đăng nhập</span>
+                    <span>${escapeHtml(gettext("Sign in"))}</span>
                 </button>
             `;
         }
@@ -2605,7 +2609,7 @@
 
     /** Thông báo tính năng Claim offer đang phát triển. */
     function handleClaimOfferClick() {
-        alert("Tính năng Claim offer sẽ sớm ra mắt trong phiên bản tiếp theo.");
+        alert(gettext("Offers will be available in a future version."));
     }
 
     document.addEventListener("click", (event) => {
@@ -2723,7 +2727,7 @@
             const res = await fetch("/api/personalization");
             const data = await res.json();
             if (!res.ok || !data.success) {
-                throw new Error(data.error || "Không thể tải cài đặt Personalization.");
+                throw new Error(data.error || gettext("Could not load personalization settings."));
             }
             const pers = data.personalization || {};
             selectBaseStyle(pers.base_style || "default");
@@ -2737,10 +2741,10 @@
             renderPersFactsList(persMemoriesCache);
             const countLabel = document.getElementById("persMemoryCountLabel");
             if (countLabel && !persHasSummarized) {
-                countLabel.textContent = `${persMemoriesCache.length} mục bộ nhớ cá nhân đang hoạt động`;
+                countLabel.textContent = gettext("Active personal memories: %(count)s", {count: persMemoriesCache.length});
             }
         } catch (err) {
-            _setPersBanner("error", err.message || "Lỗi tải dữ liệu Personalization.");
+            _setPersBanner("error", err.message || gettext("Could not load personalization data."));
         }
     }
 
@@ -2763,16 +2767,16 @@
             });
             const data = await res.json();
             if (!res.ok || !data.success) {
-                throw new Error(data.error || "Lưu cài đặt thất bại.");
+                throw new Error(data.error || gettext("Could not save personalization settings."));
             }
             if (data.user) {
                 currentUser = data.user;
             } else if (currentUser) {
                 currentUser.personalization = data.personalization;
             }
-            _setPersBanner("success", data.message || "Đã lưu cài đặt Personalization!");
+            _setPersBanner("success", data.message || gettext("Personalization settings saved!"));
         } catch (err) {
-            _setPersBanner("error", err.message || "Không thể lưu cài đặt.");
+            _setPersBanner("error", err.message || gettext("Could not save settings."));
         } finally {
             if (btn) btn.disabled = false;
         }
@@ -2784,7 +2788,7 @@
         if (!listEl) return;
         const items = Array.isArray(memories) ? memories : [];
         if (items.length === 0) {
-            listEl.innerHTML = `<div class="pers-fact-item"><span style="color: var(--text-muted);">Chưa có ghi nhớ cá nhân nào được lưu.</span></div>`;
+            listEl.innerHTML = `<div class="pers-fact-item"><span style="color: var(--text-muted);">${escapeHtml(gettext("No personal memories saved."))}</span></div>`;
             return;
         }
         listEl.innerHTML = items.map((item) => {
@@ -2793,7 +2797,7 @@
             return `
                 <div class="pers-fact-item">
                     <span>${memText}</span>
-                    <button type="button" class="pers-btn-secondary" style="padding: 4px 9px;" onclick="deletePersonalMemory('${memId}')">Xóa</button>
+                    <button type="button" class="pers-btn-secondary" style="padding: 4px 9px;" onclick="deletePersonalMemory('${memId}')">${escapeHtml(gettext("Delete"))}</button>
                 </div>
             `;
         }).join("");
@@ -2806,10 +2810,10 @@
         persMemoriesCache = memories;
 
         if (countEl) {
-            countEl.textContent = `${memories.length} mục bộ nhớ cá nhân đang hoạt động`;
+            countEl.textContent = gettext("Active personal memories: %(count)s", {count: memories.length});
         }
         if (bodyEl) {
-            const summaryText = String(data.summary || "Chưa có thông tin bộ nhớ cá nhân nào được lưu.");
+            const summaryText = String(data.summary || gettext("No personal memory information saved."));
             if (typeof renderMarkdown === "function") {
                 renderMarkdown(bodyEl, summaryText);
             } else {
@@ -2825,18 +2829,18 @@
         const bodyEl = document.getElementById("persMemorySummaryBody");
         _setPersBanner(null, "");
         if (btn) btn.disabled = true;
-        if (bodyEl) bodyEl.textContent = "Đang dùng AI tổng hợp bộ nhớ của bạn...";
+        if (bodyEl) bodyEl.textContent = gettext("Summarizing your memories with AI...");
         try {
             const res = await fetch("/api/personalization/memory-summary", { method: "POST" });
             const data = await res.json();
             if (!res.ok || !data.success) {
-                throw new Error(data.error || "Không thể tóm tắt bộ nhớ.");
+                throw new Error(data.error || gettext("Could not summarize your memories."));
             }
             persHasSummarized = true;
             _renderPersMemoryResult(data);
         } catch (err) {
-            if (bodyEl) bodyEl.textContent = "Không thể tổng hợp bộ nhớ lúc này.";
-            _setPersBanner("error", err.message || "Lỗi tóm tắt bộ nhớ.");
+            if (bodyEl) bodyEl.textContent = gettext("Could not summarize your memories right now.");
+            _setPersBanner("error", err.message || gettext("Could not summarize memory."));
         } finally {
             if (btn) btn.disabled = false;
         }
@@ -2848,7 +2852,7 @@
         const btn = document.getElementById("persAiUpdateBtn");
         const instruction = input ? input.value.trim() : "";
         if (!instruction) {
-            _setPersBanner("error", "Vui lòng nhập yêu cầu cập nhật bộ nhớ.");
+            _setPersBanner("error", gettext("Describe how you want to update memory."));
             return;
         }
         _setPersBanner(null, "");
@@ -2861,16 +2865,16 @@
             });
             const data = await res.json();
             if (!res.ok || !data.success) {
-                throw new Error(data.error || "Không thể cập nhật bộ nhớ bằng AI.");
+                throw new Error(data.error || gettext("Could not update memories with AI."));
             }
             persHasSummarized = true;
             _renderPersMemoryResult(data);
             if (input) input.value = "";
             const actions = Array.isArray(data.applied_actions) ? data.applied_actions : [];
-            const msg = data.note || (actions.length ? `Đã cập nhật ${actions.length} mục bộ nhớ.` : "Đã kiểm tra và cập nhật bộ nhớ.");
+            const msg = data.note || (actions.length ? gettext("Memories updated: %(count)s.", {count: actions.length}) : gettext("Memory checked and updated."));
             _setPersBanner("success", msg);
         } catch (err) {
-            _setPersBanner("error", err.message || "Lỗi cập nhật bộ nhớ bằng AI.");
+            _setPersBanner("error", err.message || gettext("Could not update memory with AI."));
         } finally {
             if (btn) btn.disabled = false;
         }
@@ -2886,36 +2890,36 @@
             });
             const data = await res.json();
             if (!res.ok || !data.success) {
-                throw new Error(data.error || "Không thể xóa mục bộ nhớ.");
+                throw new Error(data.error || gettext("Could not delete the memory."));
             }
             persMemoriesCache = persMemoriesCache.filter((m) => String(m.memory_id) !== String(memoryId));
             renderPersFactsList(persMemoriesCache);
             await refreshMemorySummary();
-            _setPersBanner("success", "Đã xóa mục bộ nhớ.");
+            _setPersBanner("success", gettext("Memory deleted."));
         } catch (err) {
-            _setPersBanner("error", err.message || "Lỗi xóa mục bộ nhớ.");
+            _setPersBanner("error", err.message || gettext("Could not delete this memory."));
         }
     }
 
     /** Xóa toàn bộ bộ nhớ cá nhân sau khi người dùng xác nhận. */
     async function clearAllPersonalMemories() {
-        if (!confirm("Bạn có chắc muốn xóa toàn bộ bộ nhớ cá nhân không?")) return;
+        if (!confirm(gettext("Delete all personal memories?"))) return;
         _setPersBanner(null, "");
         try {
             const res = await fetch("/api/personalization/memories", { method: "DELETE" });
             const data = await res.json();
             if (!res.ok || !data.success) {
-                throw new Error(data.error || "Không thể xóa toàn bộ bộ nhớ.");
+                throw new Error(data.error || gettext("Could not delete all memories."));
             }
             persHasSummarized = true;
             _renderPersMemoryResult({
-                summary: "Chưa có thông tin bộ nhớ cá nhân nào được lưu.",
+                summary: gettext("No personal memory information saved."),
                 memories: [],
                 count: 0,
             });
-            _setPersBanner("success", "Đã xóa toàn bộ bộ nhớ cá nhân.");
+            _setPersBanner("success", gettext("All personal memories deleted."));
         } catch (err) {
-            _setPersBanner("error", err.message || "Lỗi xóa bộ nhớ cá nhân.");
+            _setPersBanner("error", err.message || gettext("Could not delete personal memories."));
         }
     }
 
@@ -2951,14 +2955,14 @@
     }
 
     function _getSearchTimeGroup(isoString) {
-        if (!isoString) return "Trước đó";
+        if (!isoString) return gettext("Earlier");
         const ts = Date.parse(isoString);
-        if (Number.isNaN(ts)) return "Trước đó";
+        if (Number.isNaN(ts)) return gettext("Earlier");
         const now = new Date();
         const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-        if (ts >= startOfToday) return "Hôm nay";
-        if (ts >= startOfToday - 7 * 86400000) return "7 ngày qua";
-        return "Trước đó";
+        if (ts >= startOfToday) return gettext("Today");
+        if (ts >= startOfToday - 7 * 86400000) return gettext("Last 7 days");
+        return gettext("Earlier");
     }
 
     /** Mở modal tìm kiếm đoạn chat (giống ChatGPT Ctrl+K). */
@@ -3018,10 +3022,10 @@
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </span>
                     <div class="search-result-main">
-                        <div class="search-result-title">Đoạn chat mới</div>
+                        <div class="search-result-title">${escapeHtml(gettext("New Chat"))}</div>
                     </div>
                 </button>
-                <div class="search-empty-state">Đăng nhập để tìm kiếm toàn bộ lịch sử trò chuyện và Project của bạn.</div>
+                <div class="search-empty-state">${escapeHtml(gettext("Sign in to search your chat history and projects."))}</div>
             `;
             return;
         }
@@ -3034,12 +3038,12 @@
             const res = await fetch(url, { signal: searchAbortController.signal });
             const data = await res.json();
             if (!res.ok || !data.success) {
-                throw new Error(data.error || "Không thể tìm kiếm cuộc trò chuyện.");
+                throw new Error(data.error || gettext("Could not search conversations."));
             }
             renderSearchResults(data.results || [], query);
         } catch (err) {
             if (err && err.name === "AbortError") return;
-            container.innerHTML = `<div class="search-empty-state">Không thể tải kết quả tìm kiếm lúc này.</div>`;
+            container.innerHTML = `<div class="search-empty-state">${escapeHtml(gettext("Could not load search results right now."))}</div>`;
         }
     }
 
@@ -3059,7 +3063,7 @@
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
                     </span>
                     <div class="search-result-main">
-                        <div class="search-result-title">Đoạn chat mới</div>
+                        <div class="search-result-title">${escapeHtml(gettext("New Chat"))}</div>
                     </div>
                 </button>
             `;
@@ -3067,9 +3071,9 @@
 
         if (!results || results.length === 0) {
             if (query) {
-                html = `<div class="search-empty-state">Không tìm thấy đoạn chat nào khớp với "<strong>${escapeHtml(query)}</strong>".</div>`;
+                html = `<div class="search-empty-state">${escapeHtml(gettext('No chats match "%(query)s".', {query}))}</div>`;
             } else {
-                html += `<div class="search-empty-state">Chưa có lịch sử đoạn chat nào.</div>`;
+                html += `<div class="search-empty-state">${escapeHtml(gettext("No chat history yet."))}</div>`;
             }
             container.innerHTML = html;
             searchSelectedIndex = searchFlatItems.length > 0 ? 0 : -1;
@@ -3079,7 +3083,7 @@
 
         let currentGroup = "";
         results.forEach((item) => {
-            const groupLabel = query ? "Kết quả phù hợp" : _getSearchTimeGroup(item.updated_at);
+            const groupLabel = query ? gettext("Matching results") : _getSearchTimeGroup(item.updated_at);
             if (groupLabel !== currentGroup) {
                 currentGroup = groupLabel;
                 html += `<div class="search-group-label">${escapeHtml(groupLabel)}</div>`;
@@ -3091,7 +3095,7 @@
                 ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>`
                 : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`;
 
-            const titleHtml = _highlightSearchMatch(item.title || "Đoạn chat mới", query);
+            const titleHtml = _highlightSearchMatch(item.title || gettext("New Chat"), query);
             const projBadge = item.project_name
                 ? `<span class="search-project-pill">${escapeHtml(item.project_name)}</span>`
                 : "";
@@ -3232,10 +3236,10 @@
         document.getElementById("signUpForm").style.display = tab === "signup" ? "block" : "none";
         document.getElementById("tabSignInBtn").classList.toggle("active", tab === "signin");
         document.getElementById("tabSignUpBtn").classList.toggle("active", tab === "signup");
-        document.getElementById("authModalTitle").textContent = tab === "signin" ? "Đăng nhập" : "Đăng ký tài khoản";
+        document.getElementById("authModalTitle").textContent = tab === "signin" ? gettext("Sign in") : gettext("Create an account");
         document.getElementById("authModalDesc").textContent = tab === "signin"
-            ? "Đăng nhập để đồng bộ và lưu trữ lịch sử trò chuyện"
-            : "Tạo tài khoản mới để sở hữu không gian chat và tài liệu riêng";
+            ? gettext("Sign in to sync and save your chat history")
+            : gettext("Create an account for your own chats and documents");
         setTimeout(() => document.getElementById(tab === "signin" ? "signInUsername" : "signUpUsername")?.focus(), 50);
     }
 
@@ -3245,8 +3249,9 @@
         document.getElementById("signInForm").style.display = "none";
         document.getElementById("signUpForm").style.display = "none";
         document.getElementById("otpForm").style.display = "block";
-        document.getElementById("authModalTitle").textContent = "Xác minh email";
-        document.getElementById("authModalDesc").textContent = `Nhập mã 6 chữ số đã gửi đến ${email || "email của bạn"}.`;
+        document.getElementById("authModalTitle").textContent = gettext("Verify your email");
+        const recipient = email || gettext("your email address");
+        document.getElementById("authModalDesc").textContent = gettext("Enter the 6-digit code sent to %(email)s.", {email: recipient});
         document.querySelectorAll(".otp-digit").forEach((input) => { input.value = ""; });
         document.getElementById("otpDigit0")?.focus();
         const response = await fetch("/api/auth/challenge");
@@ -3261,15 +3266,15 @@
         const update = () => {
             const wait = Math.max(0, Math.ceil((new Date(challenge.resend_available_at).getTime() - Date.now()) / 1000));
             resend.disabled = wait > 0 || !challenge.can_resend;
-            label.textContent = !challenge.can_resend ? "Đã hết lượt gửi lại mã." : wait ? `Gửi lại sau ${wait}s` : "";
+            label.textContent = !challenge.can_resend ? gettext("You have reached the resend limit.") : wait ? gettext("Resend in %(seconds)s seconds", {seconds: wait}) : "";
             if (!challenge.expired && Date.now() >= new Date(challenge.expires_at).getTime()) {
                 challenge.expired = true;
-                showAuthError("Mã đã hết hạn. Bạn có thể gửi mã mới để tiếp tục.");
+                showAuthError(gettext("The code has expired. Request a new code to continue."));
             }
         };
         update();
         otpCountdownTimer = setInterval(update, 1000);
-        if (challenge.expired) showAuthError("Mã đã hết hạn. Bạn có thể gửi mã mới để tiếp tục.");
+        if (challenge.expired) showAuthError(gettext("The code has expired. Request a new code to continue."));
     }
 
     async function restoreAuthChallenge() {
@@ -3288,11 +3293,11 @@
         const data = await response.json();
         if (data.requires_verification) {
             await showOtpScreen(data.email);
-            if (!response.ok) showAuthError(data.error || "Không thể gửi mã xác minh.");
+            if (!response.ok) showAuthError(data.error || gettext("Could not send the verification code."));
             return;
         }
         if (!response.ok || !data.success) {
-            showAuthError(data.error || data.detail || "Yêu cầu thất bại.");
+            showAuthError(data.error || data.detail || gettext("The request failed."));
             return;
         }
         currentUser = data.user;
@@ -3311,7 +3316,7 @@
         const identifier = (document.getElementById("signInUsername").value || "").trim();
         const password = document.getElementById("signInPassword").value;
         const btn = document.getElementById("signInSubmitBtn");
-        if (!identifier || !password) return showAuthError("Vui lòng nhập tên đăng nhập và mật khẩu.");
+        if (!identifier || !password) return showAuthError(gettext("Enter your username and password."));
         btn.disabled = true;
         try {
             const response = await fetch("/api/auth/signin", {
@@ -3321,7 +3326,7 @@
             await completeAuthResponse(response);
         } catch (error) {
             console.error("Sign in error:", error);
-            showAuthError("Có lỗi kết nối tới máy chủ.");
+            showAuthError(gettext("Could not connect to the server."));
         } finally { btn.disabled = false; }
     }
 
@@ -3335,7 +3340,7 @@
             full_name: document.getElementById("signUpFullName").value.trim(),
             password: document.getElementById("signUpPassword").value,
         };
-        if (!body.username || !body.email || !body.password) return showAuthError("Vui lòng điền các trường bắt buộc.");
+        if (!body.username || !body.email || !body.password) return showAuthError(gettext("Fill in the required fields."));
         btn.disabled = true;
         try {
             await completeAuthResponse(await fetch("/api/auth/signup", {
@@ -3343,14 +3348,14 @@
             }));
         } catch (error) {
             console.error("Sign up error:", error);
-            showAuthError("Có lỗi kết nối tới máy chủ.");
+            showAuthError(gettext("Could not connect to the server."));
         } finally { btn.disabled = false; }
     }
 
     async function handleOtpSubmit(event) {
         event.preventDefault();
         const code = [...document.querySelectorAll(".otp-digit")].map((input) => input.value).join("");
-        if (code.length !== 6) return showAuthError("Vui lòng nhập đủ 6 chữ số.");
+        if (code.length !== 6) return showAuthError(gettext("Enter all 6 digits."));
         hideAuthError();
         try {
             await completeAuthResponse(await fetch("/api/auth/verify", {
@@ -3359,7 +3364,7 @@
             }));
         } catch (error) {
             console.error("OTP verification error:", error);
-            showAuthError("Có lỗi kết nối tới máy chủ.");
+            showAuthError(gettext("Could not connect to the server."));
         }
     }
 
@@ -3370,13 +3375,13 @@
         try {
             const response = await fetch("/api/auth/resend", { method: "POST" });
             const data = await response.json();
-            if (!response.ok) showAuthError(data.error || "Không thể gửi mã mới.");
+            if (!response.ok) showAuthError(data.error || gettext("Could not send a new code."));
             else {
                 document.querySelectorAll(".otp-digit").forEach((input) => { input.value = ""; });
                 await restoreAuthChallenge();
                 showAuthNotice(data.message);
             }
-        } catch (error) { showAuthError("Không thể kết nối để gửi mã."); }
+        } catch (error) { showAuthError(gettext("Could not connect to send the code.")); }
         finally { button.disabled = Boolean(document.getElementById("resendCountdown").textContent); }
     }
 
@@ -3388,7 +3393,7 @@
             hideAuthError();
             switchAuthTab("signin");
         } catch (error) {
-            showAuthError("Không thể hủy xác minh lúc này. Vui lòng thử lại.");
+            showAuthError(gettext("Could not cancel verification. Please try again."));
         }
     }
 
@@ -3421,7 +3426,7 @@
     });
     // === KHỐI 25: Đăng xuất và dọn trạng thái giao diện ===
     async function handleSignOut() {
-        if (!confirm("Bạn có chắc chắn muốn đăng xuất không?")) return;
+        if (!confirm(gettext("Sign out?"))) return;
         try {
             await fetch("/api/auth/signout", { method: "POST" });
         } catch (err) {
@@ -3503,7 +3508,7 @@
 
         if (file.size > 5 * 1024 * 1024) {
             if (err) {
-                err.textContent = "Kích thước ảnh vượt quá 5MB. Vui lòng chọn ảnh nhỏ hơn.";
+                err.textContent = gettext("The image exceeds 5 MB. Choose a smaller image.");
                 err.style.display = "block";
             }
             return;
@@ -3513,7 +3518,7 @@
         const oldHtml = uploadBtn ? uploadBtn.innerHTML : "";
         if (uploadBtn) {
             uploadBtn.disabled = true;
-            uploadBtn.innerHTML = `<span>Đang tải lên...</span>`;
+            uploadBtn.innerHTML = `<span>${escapeHtml(gettext("Uploading..."))}</span>`;
         }
 
         try {
@@ -3527,7 +3532,7 @@
             const data = await res.json();
 
             if (!res.ok || !data.success) {
-                throw new Error(data.error || "Tải ảnh đại diện thất bại.");
+                throw new Error(data.error || gettext("Could not upload your avatar."));
             }
 
             currentUser = data.user || currentUser;
@@ -3538,7 +3543,7 @@
             updateProfileAvatarPreview(currentUser.avatar_url, currentUser.username);
 
             if (succ) {
-                succ.textContent = "Đã cập nhật ảnh đại diện thành công!";
+                succ.textContent = gettext("Avatar updated successfully!");
                 succ.style.display = "block";
             }
         } catch (error) {
@@ -3569,7 +3574,7 @@
 
         if (newPassword && !currentPassword) {
             if (err) {
-                err.textContent = "Vui lòng nhập mật khẩu hiện tại để đổi mật khẩu mới.";
+                err.textContent = gettext("Enter your current password to set a new one.");
                 err.style.display = "block";
             }
             return;
@@ -3578,7 +3583,7 @@
         const submitBtn = document.getElementById("profileSubmitBtn");
         const oldHtml = submitBtn.innerHTML;
         submitBtn.disabled = true;
-        submitBtn.innerHTML = `<span>Đang lưu...</span>`;
+        submitBtn.innerHTML = `<span>${escapeHtml(gettext("Saving..."))}</span>`;
 
         try {
             const res = await fetch("/api/auth/profile", {
@@ -3593,7 +3598,7 @@
             });
             const data = await res.json();
             if (!res.ok || !data.success) {
-                throw new Error(data.error || "Cập nhật thông tin thất bại.");
+                throw new Error(data.error || gettext("Could not update the profile."));
             }
 
             currentUser = data.user || currentUser;
@@ -3603,7 +3608,7 @@
             document.getElementById("profileNewPassword").value = "";
 
             if (succ) {
-                succ.textContent = "Cập nhật thông tin cá nhân thành công!";
+                succ.textContent = gettext("Profile updated successfully!");
                 succ.style.display = "block";
             }
         } catch (error) {
