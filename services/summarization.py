@@ -60,7 +60,7 @@ def _invoke_groups_parallel(
                 continue
             done, _ = wait(running, timeout=delay, return_when=FIRST_COMPLETED)
             for future in done:
-                group = running.pop(future)
+                group = running.pop(future) # chỉ ghi kết quả khi hoàn thành, không ghi khi lỗi để có thể retry
                 try:
                     text = future.result()
                     results[group] = job_store.save_result(stage, group, text) if job_store else text
@@ -92,6 +92,7 @@ def _execute_map_reduce(documents: Sequence[Document], llm: Any, settings: Summa
         prompt = template.format(language=language, documents=text)
         return SummaryResult(_invoke(final_model, prompt, stage, 1, target_language=target_language))
 
+    # lưu content của từng group vào job_store, nếu có. Nếu gặp lỗi token limit thì trả về partial summary
     def run_groups(groups, template, stage):
         prompts = [template.format(language=language, documents="\n\n".join(group)) for group in groups]
         return _invoke_groups_parallel(prompts, stage, map_model, target_language,

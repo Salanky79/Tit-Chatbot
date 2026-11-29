@@ -35,29 +35,78 @@ flowchart TD
 
 ## 2. Hai collection trong MongoDB
 
-Ví dụ dưới đây minh họa **một job đang làm dở và nhóm map thứ ba của job đó**. Các ID rút gọn trong phần giải thích đều trỏ đến giá trị BSON ở ví dụ.
+### 2.1. Sơ đồ quan hệ thực thể
 
-```javascript
-// summary_jobs
-{
-  _id: ObjectId("650000000000000000000001"),
-  context: { thread_id: "thread-01", user_id: "user-01", project_id: null },
-  document_id: "uuid-cua-lan-upload",
-  target_language: "Vietnamese",
-  final_summary: null
-}
+![Sơ đồ các bảng MongoDB. conversations.thread_id nối với summary_jobs.context.thread_id. summary_jobs._id nối với summary_job_checkpoints.job_id. Cả hai quan hệ đều là một–nhiều.](images/map_reduce_schema.svg)
 
-// summary_job_checkpoints
-{
-  _id: ObjectId("650000000000000000000002"),
-  job_id: ObjectId("650000000000000000000001"),
-  stage: "map",
-  group_index: 2,
-  content: "Các ý chính của nhóm thứ ba."
-}
+Một hội thoại có thể có nhiều job, chẳng hạn khi người dùng tóm tắt cùng tài liệu sang hai ngôn ngữ. Mỗi job có thể có từ 0 đến nhiều checkpoint. Job chạy một lượt (`single`) ghi thẳng vào `final_summary`. Job chạy map–reduce lưu một checkpoint cho mỗi nhóm đã hoàn thành ở tầng `map` hoặc `reduce:N`.
+
+<details>
+<summary>Xem sơ đồ Mermaid</summary>
+
+```mermaid
+erDiagram
+    CONVERSATIONS ||--o{ SUMMARY_JOBS : "chứa job (thread_id)"
+    SUMMARY_JOBS ||--o{ SUMMARY_JOB_CHECKPOINTS : "lưu checkpoint (job_id)"
+
+    CONVERSATIONS {
+        ObjectId _id PK
+        string thread_id UK
+        date expires_at "Nếu hội thoại có hạn lưu"
+    }
+    SUMMARY_JOBS {
+        ObjectId _id PK
+        string thread_id FK "context.thread_id"
+        string user_id "context.user_id, có thể null"
+        string project_id "context.project_id, có thể null"
+        string document_id
+        string target_language
+        string final_summary "null khi chưa có bản cuối"
+        date expires_at "Nếu hội thoại có hạn lưu"
+    }
+    SUMMARY_JOB_CHECKPOINTS {
+        ObjectId _id PK
+        ObjectId job_id FK "summary_jobs._id"
+        string stage "map hoặc reduce:N"
+        int group_index "Đếm từ 0"
+        string content
+        date expires_at "Cùng hạn với job"
+    }
 ```
 
-MongoDB sinh cả hai `_id`. Khi tìm các nhóm đã làm, code lấy `_id` của job làm `job_id` trong truy vấn checkpoint. `document_id` là UUID do API cấp cho lần upload. Hai file cùng tên vẫn có thể tạo hai job riêng.
+</details>
+
+### 2.2. Ví dụ dữ liệu
+
+#### Bảng `summary_jobs`
+
+Ví dụ này là một job đang tóm tắt tài liệu sang tiếng Việt trong hội thoại `thread-01`.
+
+| Trường | Giá trị ví dụ | Ý nghĩa |
+|---|---|---|
+| `_id` | `ObjectId("650000000000000000000001")` | ID của job do MongoDB sinh. |
+| `context.thread_id` | `"thread-01"` | Hội thoại chứa yêu cầu tóm tắt. |
+| `context.user_id` | `"user-01"` | Tài khoản gửi yêu cầu. |
+| `context.project_id` | `null` | Hội thoại trong ví dụ nằm ngoài Project. |
+| `document_id` | `"uuid-cua-lan-upload"` | UUID do API cấp cho lần upload. Hai file cùng tên vẫn có thể tạo hai job riêng. |
+| `target_language` | `"Vietnamese"` | Ngôn ngữ đầu ra đã chuẩn hóa. |
+| `final_summary` | `null` | Job đang làm dở. Khi hoàn tất, trường này chứa bản tóm tắt cuối. |
+| `expires_at` | Vắng mặt trong ví dụ | Thời điểm hết hạn, lấy từ hội thoại nếu hội thoại có hạn lưu. |
+
+#### Bảng `summary_job_checkpoints`
+
+Checkpoint dưới đây ghi kết quả của **nhóm map thứ ba**. Để tìm các nhóm map đã lưu, pipeline tra theo `job_id` của job trên và `stage = "map"`.
+
+| Trường | Giá trị ví dụ | Ý nghĩa |
+|---|---|---|
+| `_id` | `ObjectId("650000000000000000000002")` | ID riêng của checkpoint do MongoDB sinh. |
+| `job_id` | `ObjectId("650000000000000000000001")` | Cùng giá trị và kiểu BSON với `_id` của job ở bảng trên. |
+| `stage` | `"map"` | Tầng tạo kết quả. Tầng reduce trung gian dùng `reduce:1`, `reduce:2`, … |
+| `group_index` | `2` | Vị trí nhóm trong tầng, đếm từ 0. |
+| `content` | `"Các ý chính của nhóm thứ ba."` | Văn bản được dùng lại khi tổng hợp hoặc tiếp tục job. |
+| `expires_at` | Vắng mặt trong ví dụ | Cùng thời điểm hết hạn với job nếu job có hạn lưu. |
+
+### 2.3. Các trường và index dùng khi chạy
 
 | Trường hoặc index | Ý nghĩa khi chạy |
 |---|---|
