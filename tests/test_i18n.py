@@ -27,7 +27,7 @@ class InterfaceLanguageTests(unittest.TestCase):
                 page = self.client.get("/", headers=preference)
                 self.assertEqual(page.headers["content-language"], expected)
                 self.assertIn(f'<html lang="{expected}">', page.text)
-                self.assertIn(f'value="{choice}" selected', page.text)
+                self.assertRegex(page.text, rf'aria-checked="true" data-language-value="{choice}"')
 
         self.assertEqual(self.client.post("/api/ui-language", data={"locale": "../en"}).status_code, 400)
         self.assertEqual(self.client.get("/").headers["content-language"], "en")

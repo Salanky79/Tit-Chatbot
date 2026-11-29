@@ -14,6 +14,121 @@
         }[m]));
     }
 
+    // Dialog dùng chung cho tạo Project, đổi tên và xác nhận thao tác.
+    function openActionDialog({
+        title, description = "", confirmLabel = gettext("Confirm"),
+        kind = "info", input = null, onSubmit = async () => true
+    }) {
+        const dialog = document.getElementById("actionDialog");
+        if (dialog.open) return Promise.resolve(false);
+
+        const form = dialog.querySelector("form");
+        const fieldset = form.querySelector("fieldset");
+        const name = form.elements.namedItem("name");
+        const details = form.elements.namedItem("description");
+        const error = document.getElementById("actionDialogError");
+        const nameError = document.getElementById("actionDialogNameError");
+        const submitLabel = document.getElementById("actionDialogSubmitLabel");
+        const previousFocus = document.activeElement;
+        let result = false;
+        let busy = false;
+
+        form.reset();
+        fieldset.disabled = false;
+        dialog.dataset.kind = kind;
+        dialog.removeAttribute("aria-busy");
+        document.getElementById("actionDialogTitle").textContent = title;
+        document.getElementById("actionDialogDescription").textContent = description;
+        document.getElementById("actionDialogDescription").hidden = !description;
+        document.getElementById("actionDialogInputs").hidden = !input;
+        document.getElementById("actionDialogProjectFields").hidden = kind !== "project";
+        name.required = Boolean(input);
+        name.disabled = !input;
+        name.value = input?.value || "";
+        name.maxLength = Number(kind === "project" ? dialog.dataset.projectNameMax : dialog.dataset.titleMax);
+        name.placeholder = input?.placeholder || "";
+        document.getElementById("actionDialogNameLabel").textContent = input?.label || "";
+        details.disabled = kind !== "project";
+        error.hidden = true;
+        nameError.hidden = true;
+        name.removeAttribute("aria-invalid");
+        submitLabel.textContent = confirmLabel;
+
+        return new Promise(resolve => {
+            dialog.onclose = () => {
+                form.onsubmit = null;
+                dialog.onclick = null;
+                if (previousFocus?.isConnected) previousFocus.focus();
+                resolve(result);
+            };
+            dialog.oncancel = event => {
+                if (busy) event.preventDefault();
+            };
+            const dismiss = () => { if (!busy) dialog.close(); };
+            dialog.querySelectorAll("[data-action-dismiss]").forEach(button => {
+                button.onclick = dismiss;
+            });
+            dialog.onclick = event => {
+                if (event.target !== dialog) return;
+                const rect = dialog.getBoundingClientRect();
+                if (event.clientX < rect.left || event.clientX > rect.right
+                    || event.clientY < rect.top || event.clientY > rect.bottom) dismiss();
+            };
+            name.oninput = () => {
+                nameError.hidden = true;
+                name.removeAttribute("aria-invalid");
+            };
+            form.onsubmit = async event => {
+                event.preventDefault();
+                if (busy) return;
+                if (input && !name.value.trim()) {
+                    nameError.textContent = gettext("Enter a name to continue.");
+                    nameError.hidden = false;
+                    name.setAttribute("aria-invalid", "true");
+                    name.focus();
+                    return;
+                }
+
+                busy = true;
+                fieldset.disabled = true;
+                error.hidden = true;
+                dialog.setAttribute("aria-busy", "true");
+                submitLabel.textContent = gettext("Processing…");
+                try {
+                    result = await onSubmit({
+                        name: name.value.trim(),
+                        description: details.value.trim()
+                    });
+                    dialog.close();
+                } catch (failure) {
+                    error.textContent = failure.message || gettext("Could not complete the action. Please try again.");
+                    error.hidden = false;
+                } finally {
+                    busy = false;
+                    fieldset.disabled = false;
+                    dialog.removeAttribute("aria-busy");
+                    submitLabel.textContent = confirmLabel;
+                }
+            };
+            dialog.showModal();
+            if (input) {
+                name.focus();
+                name.select();
+            } else {
+                dialog.querySelector("[data-action-dismiss]").focus();
+            }
+        });
+    }
+
+    function showInterfaceMessage(message) {
+        return openActionDialog({
+            title: gettext("Notice"),
+            description: message,
+            confirmLabel: gettext("Got it"),
+            kind: "notice"
+        });
+    }
+
     function toggleSidebar() {
         const sidebar = document.querySelector(".sidebar");
         if (!sidebar) return;
@@ -360,7 +475,7 @@
             console.error("Speech recognition error:", event.error);
 
             if (event.error === "not-allowed") {
-                alert(gettext("Microphone permission denied. Please allow microphone access."));
+                showInterfaceMessage(gettext("Microphone permission denied. Please allow microphone access."));
             }
 
             stopDictation();
@@ -385,7 +500,7 @@
         }
 
         if (!recognition) {
-            alert(gettext("Speech recognition is not supported in this browser. Please use Chrome or Edge."));
+            showInterfaceMessage(gettext("Speech recognition is not supported in this browser. Please use Chrome or Edge."));
             return;
         }
 
@@ -890,18 +1005,31 @@
 
     async function createProjectUI() {
         if (!currentUser) { openAuthModal("signin"); return; }
-        const name = prompt(gettext("Project name:"));
-        if (!name || !name.trim()) return;
-        try {
-            const response = await fetch("/api/projects", {
-                method: "POST", headers: {"Content-Type":"application/json"},
-                body: JSON.stringify({name: name.trim()})
-            });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error || gettext("Could not create the project."));
-            await loadProjects();
-            await selectProject(data.project._id);
-        } catch (error) { alert(error.message); }
+        const project = await openActionDialog({
+            title: gettext("Create project"),
+            description: gettext("Bring your chats, files, and ideas together in one workspace."),
+            confirmLabel: gettext("Create project"),
+            kind: "project",
+            input: {
+                label: gettext("Project name"),
+                placeholder: gettext("e.g. Product research")
+            },
+            onSubmit: async fields => {
+                const response = await fetch("/api/projects", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify(fields)
+                });
+                const data = await response.json();
+                if (!response.ok || !data.project) {
+                    throw new Error(data.error || gettext("Could not create the project."));
+                }
+                return data.project;
+            }
+        });
+        if (!project) return;
+        await loadProjects();
+        await selectProject(project._id);
     }
 
     function projectMemoryOption(mode) {
@@ -1230,10 +1358,21 @@
     // === KHỐI 13: Xóa Project và xử lý lời mời ở sidebar ===
     async function deleteActiveProject() {
         if (!activeProjectId || activeProject?.membership?.role !== "owner") return;
-        if (!confirm(gettext("Delete \"%(project)s\" and all its chats, files, and memories?", {project: activeProject.name}))) return;
-        const response = await fetch(`/api/projects/${activeProjectId}`, {method:"DELETE"});
+        const projectId = activeProjectId;
+        const projectName = activeProject.name;
+        if (!await openActionDialog({
+            title: gettext("Delete project"),
+            description: gettext('Delete "%(project)s" and all its chats, files, and memories?', {project: projectName}),
+            confirmLabel: gettext("Delete project"),
+            kind: "danger"
+        })) return;
+        const response = await fetch(`/api/projects/${projectId}`, {method:"DELETE"});
         const data = await response.json();
-        if (!response.ok) { alert(data.error || gettext("Could not delete the project.")); return; }
+        if (!response.ok) { showInterfaceMessage(data.error || gettext("Could not delete the project.")); return; }
+        if (activeProjectId !== projectId) {
+            await loadProjects();
+            return;
+        }
         activeProjectId = "";
         activeProject = null;
         localStorage.removeItem("active_project_id");
@@ -1385,10 +1524,16 @@
     }
 
     async function deleteProjectFile(documentId) {
-        if (!confirm(gettext("Remove this file from the project?"))) return;
-        const response = await fetch(`/api/projects/${activeProjectId}/files/${encodeURIComponent(documentId)}`, {method:"DELETE"});
+        const projectId = activeProjectId;
+        if (!await openActionDialog({
+            title: gettext("Delete document"),
+            description: gettext("Remove this file from the project?"),
+            confirmLabel: gettext("Delete"),
+            kind: "danger"
+        })) return;
+        const response = await fetch(`/api/projects/${projectId}/files/${encodeURIComponent(documentId)}`, {method:"DELETE"});
         const data = await response.json();
-        if (!response.ok) alert(data.error || gettext("Could not remove the file."));
+        if (!response.ok) showInterfaceMessage(data.error || gettext("Could not remove the file."));
         const panel = document.getElementById("projectFilesPanel");
         if (panel) { panel.classList.remove("open"); await toggleProjectFiles(); }
     }
@@ -1567,7 +1712,7 @@
             p => ["owner", "editor"].includes(p?.membership?.role)
         );
         if (editableProjects.length === 0) {
-            alert(gettext("You must own or be able to edit at least one project to add this conversation."));
+            showInterfaceMessage(gettext("You must own or be able to edit at least one project to add this conversation."));
             return;
         }
 
@@ -1648,7 +1793,7 @@
                 err.textContent = error.message || gettext("Could not add the conversation to the project.");
                 err.style.display = "block";
             } else {
-                alert(error.message);
+                showInterfaceMessage(error.message);
             }
         } finally {
             if (btn) btn.disabled = false;
@@ -1665,7 +1810,7 @@
             if (res.ok && data.success) {
                 await loadConversations();
             } else {
-                alert(data.error || gettext("Could not change the pinned status."));
+                showInterfaceMessage(data.error || gettext("Could not change the pinned status."));
             }
         } catch (err) {
             console.error("Failed to toggle pin conversation:", err);
@@ -1673,7 +1818,12 @@
     }
 
     async function deleteConversationPrompt(id) {
-        if (!confirm(gettext("Delete this conversation?"))) return;
+        if (!await openActionDialog({
+            title: gettext("Delete conversation"),
+            description: gettext("Delete this conversation?"),
+            confirmLabel: gettext("Delete"),
+            kind: "danger"
+        })) return;
         try {
             const res = await fetch(`/api/conversations/${id}`, {
                 method: "DELETE"
@@ -1688,7 +1838,7 @@
                 await loadConversations();
             } else {
                 const data = await res.json().catch(() => ({}));
-                alert(data.error || gettext("Could not delete the conversation."));
+                showInterfaceMessage(data.error || gettext("Could not delete the conversation."));
             }
         } catch (err) {
             console.error("Failed to delete conversation:", err);
@@ -1696,24 +1846,26 @@
     }
 
     async function renameConversationPrompt(id, currentTitle) {
-        const newTitle = prompt(gettext("Enter a new title for the conversation:"), currentTitle);
-        if (!newTitle || !newTitle.trim() || newTitle.trim() === currentTitle) return;
-        try {
-            const res = await fetch(`/api/conversations/${id}/title`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ title: newTitle.trim() })
-            });
-            const data = await res.json().catch(() => ({}));
-            if (res.ok && data.success) {
-                await loadConversations();
-            } else {
-                alert(data.error || gettext("Could not rename the conversation."));
+        const saved = await openActionDialog({
+            title: gettext("Rename conversation"),
+            confirmLabel: gettext("Save changes"),
+            kind: "rename",
+            input: {label: gettext("Conversation title"), value: currentTitle},
+            onSubmit: async ({name}) => {
+                if (name === currentTitle) return true;
+                const response = await fetch(`/api/conversations/${id}/title`, {
+                    method: "PATCH",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({title: name})
+                });
+                const data = await response.json();
+                if (!response.ok || !data.success) {
+                    throw new Error(data.error || gettext("Could not rename the conversation."));
+                }
+                return true;
             }
-        } catch (err) {
-            console.error("Failed to rename conversation:", err);
-            alert(gettext("Connection error while renaming the conversation."));
-        }
+        });
+        if (saved) await loadConversations();
     }
 
     /**
@@ -2609,7 +2761,7 @@
 
     /** Thông báo tính năng Claim offer đang phát triển. */
     function handleClaimOfferClick() {
-        alert(gettext("Offers will be available in a future version."));
+        showInterfaceMessage(gettext("Offers will be available in a future version."));
     }
 
     document.addEventListener("click", (event) => {
@@ -2903,7 +3055,12 @@
 
     /** Xóa toàn bộ bộ nhớ cá nhân sau khi người dùng xác nhận. */
     async function clearAllPersonalMemories() {
-        if (!confirm(gettext("Delete all personal memories?"))) return;
+        if (!await openActionDialog({
+            title: gettext("Delete all"),
+            description: gettext("Delete all personal memories?"),
+            confirmLabel: gettext("Delete all"),
+            kind: "danger"
+        })) return;
         _setPersBanner(null, "");
         try {
             const res = await fetch("/api/personalization/memories", { method: "DELETE" });
@@ -3426,7 +3583,11 @@
     });
     // === KHỐI 25: Đăng xuất và dọn trạng thái giao diện ===
     async function handleSignOut() {
-        if (!confirm(gettext("Sign out?"))) return;
+        if (!await openActionDialog({
+            title: gettext("Log out"),
+            description: gettext("Sign out?"),
+            confirmLabel: gettext("Log out")
+        })) return;
         try {
             await fetch("/api/auth/signout", { method: "POST" });
         } catch (err) {

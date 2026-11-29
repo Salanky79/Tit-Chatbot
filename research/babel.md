@@ -100,7 +100,7 @@ Trước đây, cả hai trang khai báo cố định:
 <html lang="{{ locale }}">
 ```
 
-Phần tử chọn ngôn ngữ dùng `locale_choice` để đánh dấu mục được chọn. Hai biến khác nhau khi dùng **Theo trình duyệt**: `locale_choice="auto"` vẫn chỉ ra lựa chọn trong dropdown, còn `locale="en"` chỉ ngôn ngữ thực tế của trang. [Trang chat](../templates/index.html) · [Trang admin](../templates/admin.html) · [Bộ chọn](../templates/_language_selector.html)
+Menu chọn ngôn ngữ dùng `locale_choice` để đánh dấu lựa chọn qua `aria-checked`. Hai biến khác nhau khi dùng **Theo trình duyệt**. `locale_choice="auto"` chỉ ra mục đang chọn, còn `locale="en"` chỉ ngôn ngữ thực tế của trang. Nút mở menu hiển thị tên ngôn ngữ, hoặc mã ngắn trên mobile. [Trang chat](../templates/index.html) · [Trang admin](../templates/admin.html) · [Bộ chọn](../templates/_language_selector.html)
 
 ### 4.2. JavaScript gửi lựa chọn về server
 
@@ -109,7 +109,7 @@ Phần tử chọn ngôn ngữ dùng `locale_choice` để đánh dấu mục đ
 ```javascript
 const response = await fetch("/api/ui-language", {
     method: "POST",
-    body: new URLSearchParams({locale: select.value})
+    body: new URLSearchParams({locale: choice.dataset.languageValue})
 });
 
 if (!response.ok) {
@@ -118,7 +118,7 @@ if (!response.ok) {
 window.location.reload();
 ```
 
-`URLSearchParams` tạo body dạng form, ví dụ `locale=en`. FastAPI nhận trường này bằng `Form(...)`. Khi request thành công, trang được tải lại để cả HTML do Jinja render lẫn JS trên trang nhận cùng một locale. Code thực tế vô hiệu hóa dropdown lúc đang gửi và khôi phục lựa chọn cũ nếu lỗi. [static/js/i18n.js](../static/js/i18n.js)
+`URLSearchParams` tạo body dạng form, ví dụ `locale=en`. FastAPI nhận trường này bằng `Form(...)`. Khi request thành công, trang được tải lại để cả HTML do Jinja render lẫn JS trên trang nhận cùng một locale. Trong lúc gửi, code vô hiệu hóa các lựa chọn trong menu. Nếu lỗi, menu hiện thông báo tại chỗ và cho người dùng thử lại. Popover hỗ trợ đóng bằng Escape, bấm ra ngoài và dùng phím mũi tên để chuyển giữa các lựa chọn. [static/js/i18n.js](../static/js/i18n.js)
 
 ### 4.3. API ghi cookie
 

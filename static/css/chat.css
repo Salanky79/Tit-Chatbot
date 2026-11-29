@@ -3018,15 +3018,51 @@
             margin: 0 auto;
         }
 
-/* Interface language selector */
-.language-select {
-    min-width: 0;
-    max-width: 8.5rem;
-    padding: 5px 8px;
-    border: 1px solid rgba(255, 255, 255, .18);
-    border-radius: 8px;
-    background: #171215;
-    color: #fff;
-    font: inherit;
-    font-size: 12px;
+/* Project workspace controls */
+.project-add-btn {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    padding: 0;
+    color: #ff97a5;
+    background: #ff2b3d12;
+    border-color: #ff2b3d2b;
+    transition: background .18s, border-color .18s, transform .18s;
+}
+.project-add-btn svg { display: block; }
+.project-add-btn:hover { background: #ff2b3d26; border-color: #ff647455; transform: translateY(-1px); }
+.project-tool-btn { transition: background .18s, border-color .18s, color .18s; }
+.auth-modal-container.project-settings-dialog {
+    max-width: 480px;
+    border-color: rgba(255, 115, 135, .22);
+    background: radial-gradient(ellipse at 0 0, #43111e75, transparent 65%), #170b0f;
+    box-shadow: 0 30px 100px #0009, 0 0 80px -35px #ed244b66;
+}
+.project-settings-dialog .auth-modal-title { font-family: var(--font-display); font-size: 23px; letter-spacing: -.03em; }
+.project-settings-dialog .auth-field { margin-bottom: 19px; }
+.project-settings-dialog .auth-field input,
+.project-settings-dialog .auth-field select,
+.project-settings-dialog .auth-field textarea { background: #0e070b99; border-color: #6a39464d; line-height: 1.6; }
+.project-settings-dialog .auth-field input:focus,
+.project-settings-dialog .auth-field select:focus,
+.project-settings-dialog .auth-field textarea:focus { border-color: #f24969a6; box-shadow: 0 0 0 3px #ff355417; }
+.project-settings-actions { padding-top: 16px; border-top: 1px solid #ff92a510; }
+.project-settings-dialog #projectSettingsError { color: #ff9ca6; margin-bottom: 12px; }
+.project-settings-dialog #projectSettingsModeHint { font-size: 12px; margin-top: 8px; }
+@media (max-width: 640px) {
+    #projectWorkspaceBar { align-items: flex-start; flex-direction: column; gap: 9px; }
+    .project-workspace-actions { gap: 6px; width: 100%; }
+    .project-workspace-name { max-width: calc(100vw - 32px); }
+    .topbar-right #status { display: none; }
+    .topbar-title { font-size: 14px; }
+}
+@media (max-width: 480px) {
+    .topbar-left { gap: 8px; }
+    .topbar-title { display: none; }
+    #topbarUserArea { gap: 6px; }
+    #topbarUserArea .topbar-user-pill { min-height: 36px; font-size: 11px; padding: 4px 9px; }
+    #topbarUserArea .topbar-user-pill > span { display: none; }
+    #topbarUserArea .topbar-user-pill:has(.pill-avatar, .pill-avatar-img) { padding: 3px; }
 }

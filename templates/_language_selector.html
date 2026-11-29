@@ -1,6 +1,25 @@
-<select class="language-select" aria-label="{{ gettext('Interface language') }}" data-language-select>
-    {% for code, name in ui_locales.items() %}
-    <option lang="{{ code }}" value="{{ code }}"{% if code == locale_choice %} selected{% endif %}>{{ name }}</option>
-    {% endfor %}
-    <option value="auto"{% if locale_choice == "auto" %} selected{% endif %}>{{ gettext("Browser language") }}</option>
-</select>
+<div class="language-picker">
+    <button type="button" class="language-trigger" popovertarget="languageMenu" aria-haspopup="menu" aria-controls="languageMenu" aria-expanded="false" aria-label="{{ gettext('Interface language') }}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a17 17 0 0 1 0 18 17 17 0 0 1 0-18Z"/></svg>
+        <span class="language-name">{{ ui_locales[locale] }}</span>
+        <span class="language-short" aria-hidden="true">{{ locale | upper }}</span>
+        <svg class="language-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <div id="languageMenu" class="language-menu" popover="auto" role="menu" aria-label="{{ gettext('Interface language') }}">
+        <p class="language-menu-title">{{ gettext("Interface language") }}</p>
+        {% for code, name in ui_locales.items() %}
+        <button type="button" class="language-option" role="menuitemradio" aria-checked="{{ 'true' if code == locale_choice else 'false' }}" data-language-value="{{ code }}">
+            <span class="language-code" aria-hidden="true">{{ code | upper }}</span>
+            <span lang="{{ code }}">{{ name }}</span>
+            <span class="language-check" aria-hidden="true">✓</span>
+        </button>
+        {% endfor %}
+        <div class="language-menu-divider"></div>
+        <button type="button" class="language-option" role="menuitemradio" aria-checked="{{ 'true' if locale_choice == 'auto' else 'false' }}" data-language-value="auto">
+            <svg class="language-auto-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+            <span>{{ gettext("Browser language") }}</span>
+            <span class="language-check" aria-hidden="true">✓</span>
+        </button>
+        <p class="language-error" role="alert" hidden></p>
+    </div>
+</div>

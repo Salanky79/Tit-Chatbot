@@ -304,16 +304,3 @@
         .chat-bubble-meta { margin-bottom: 6px; color: var(--muted); font-size: 11px; }
         .history-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 18px 0 12px; }
         @media (max-width: 640px) { .chat-bubble { max-width: 96%; } .conversation-item { align-items: flex-start; flex-direction: column; gap: 6px; } .user-actions { justify-content: flex-start; } }
-
-/* Interface language selector */
-.language-select {
-    min-width: 0;
-    max-width: 8.5rem;
-    padding: 5px 8px;
-    border: 1px solid rgba(255, 255, 255, .18);
-    border-radius: 8px;
-    background: #171215;
-    color: #fff;
-    font: inherit;
-    font-size: 12px;
-}

@@ -1,12 +1,17 @@
 """Check the HTTP wiring after moving inline UI assets into static files."""
 
 import re
+import os
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import urlsplit
 
 from fastapi.testclient import TestClient
 
 from app import app
+from api.pages import static_url
 
 
 class FrontendAssetTests(unittest.TestCase):
@@ -24,17 +29,36 @@ class FrontendAssetTests(unittest.TestCase):
         self.assertLess(response.text.index('/static/js/chat.js'), response.text.index('id="authModal"'))
 
     def test_assets_referenced_by_both_templates_are_served_with_correct_types(self):
-        for template in ("index", "admin"):
-            html = Path(f"templates/{template}.html").read_text(encoding="utf-8")
+        for page in ("/", "/admin"):
+            with patch("app.get_current_user", return_value={"id": "admin", "role": "admin"}):
+                response = self.client.get(page)
+            self.assertEqual(response.status_code, 200)
+            html = response.text
             paths = re.findall(r'(?:href|src)="(/static/[^"]+)"', html)
-            self.assertEqual(len(paths), 2, template)
+            self.assertEqual(len(paths), 4, page)
             for path in paths:
                 with self.subTest(path=path):
+                    self.assertRegex(path, r'\?v=\d+$')
                     response = self.client.get(path)
                     self.assertEqual(response.status_code, 200)
                     mime = response.headers["content-type"]
-                    self.assertIn("javascript" if path.endswith(".js") else "text/css", mime)
+                    self.assertIn("javascript" if urlsplit(path).path.endswith(".js") else "text/css", mime)
                     self.assertGreater(len(response.content), 100)
+
+    def test_updating_an_asset_changes_its_url_for_cached_browsers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            asset = root / "static/js/chat.js"
+            asset.parent.mkdir(parents=True)
+            asset.write_text("old script", encoding="utf-8")
+            with patch("api.pages.cfg.PROJECT_DIR", root):
+                previous_url = static_url("js/chat.js")
+                modified = asset.stat().st_mtime_ns + 1_000_000
+                asset.write_text("updated script", encoding="utf-8")
+                os.utime(asset, ns=(modified, modified))
+                updated_url = static_url("js/chat.js")
+                self.assertNotEqual(previous_url, updated_url)
+                self.assertEqual(updated_url, static_url("js/chat.js"))
 
     def test_admin_page_still_requires_sign_in(self):
         response = self.client.get("/admin", follow_redirects=False)

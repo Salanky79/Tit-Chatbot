@@ -9,9 +9,18 @@ from api.dependencies import get_current_user
 from services.i18n import browser_messages, get_ui_locale, gettext, ngettext
 
 router = APIRouter()
+
+
+def static_url(path: str) -> str:
+    """Đổi URL tài nguyên khi file được cập nhật để tránh dùng script cũ từ cache."""
+    asset = cfg.PROJECT_DIR / cfg.STATIC_DIR / path
+    return f"/static/{path}?v={asset.stat().st_mtime_ns}"
+
+
 _default_templates = Jinja2Templates(directory=cfg.TEMPLATES_DIR)
 _default_templates.env.add_extension("jinja2.ext.i18n")
 _default_templates.env.install_gettext_callables(gettext, ngettext, newstyle=True)
+_default_templates.env.globals["static_url"] = static_url
 templates = AppValueProxy("templates", _default_templates)
 get_current_user = app_callable("get_current_user", get_current_user)
 
@@ -46,15 +55,16 @@ async def home(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="index.html",
-        headers={"Cache-Control": "private, no-store", "Content-Language": get_ui_locale()},
+        headers={"Cache-Control": "private, no-store", "Content-Language": get_ui_locale()}, # ko cache
         context={
             **_locale_context(request),
             "project_memory_options": cfg.PROJECT_MEMORY_OPTIONS,
             "default_memory_mode": cfg.DEFAULT_MEMORY_MODE,
             "project_name_chars": cfg.PROJECT_NAME_CHARS,
+            "conversation_title_chars": cfg.MAX_TITLE_CHARS,
             "project_description_chars": cfg.PROJECT_DESCRIPTION_CHARS,
             "project_instruction_chars": cfg.PROJECT_INSTRUCTION_CHARS,
-        }
+        } # gán các biến config, hằng số để JS frontend dùng
     )
 
 

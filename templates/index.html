@@ -20,7 +20,8 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 
-    <link rel="stylesheet" href="/static/css/chat.css">
+    <link rel="stylesheet" href="{{ static_url('css/chat.css') }}">
+    <link rel="stylesheet" href="{{ static_url('css/components.css') }}">
 </head>
 
 <body>
@@ -56,7 +57,12 @@
 
     <div class="sidebar-scroll">
         <div class="project-section" id="projectSection" style="display:none">
-            <div class="project-section-head"><span>{{ gettext("Projects") }}</span><span><button class="project-add-btn" onclick="createProjectUI()" title="{{ gettext('Create project') }}">+</button></span></div>
+            <div class="project-section-head">
+                <span>{{ gettext("Projects") }}</span>
+                <button type="button" class="project-add-btn" onclick="createProjectUI()" title="{{ gettext('Create project') }}" aria-label="{{ gettext('Create project') }}">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+                </button>
+            </div>
             <div id="projectList"></div>
             <div id="projectInvitations"></div>
         </div>
@@ -196,7 +202,7 @@
 </main>
 
 {% include "_i18n.html" %}
-<script src="/static/js/chat.js"></script>
+<script src="{{ static_url('js/chat.js') }}"></script>
 
 <!-- Auth Modal -->
 <div class="auth-modal-overlay" id="authModal" style="display: none;">
@@ -343,7 +349,9 @@
     </div>
 </div>
 
-<!-- Recipient Invitation Modal -->
+{% include "_action_dialog.html" %}
+
+<!-- Project Settings -->
 <dialog class="auth-modal-container project-settings-dialog" id="projectSettingsDialog" aria-labelledby="projectSettingsTitle">
     <div class="auth-modal-header">
         <h2 class="auth-modal-title" id="projectSettingsTitle">{{ gettext("Project settings") }}</h2>
