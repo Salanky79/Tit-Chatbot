@@ -187,7 +187,7 @@ def _build_reasoning_kwargs(model_name: str) -> dict[str, Any]:
 # 05. Xây dựng đồ thị agent
 # =============================================================================
 
-def build_agent(model_name: str) -> Any:
+def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
     """
     HÀM 2: KHỞI TẠO VÀ BIÊN DỊCH AGENT CHO MỘT MODEL CỤ THỂ (LangGraph Agent Builder)
     - Tác dụng:
@@ -214,7 +214,11 @@ def build_agent(model_name: str) -> Any:
     )
 
     # Khai báo các công cụ (tools) cho mô hình để LLM có thể chủ động kích hoạt Function Calling
-    llm_with_tools = llm.bind_tools(tools)
+    active_tools = list(tools)
+    if plugin_names:
+        from agent_tools.notion import TOOLS
+        active_tools.extend(TOOLS[name] for name in plugin_names)
+    llm_with_tools = llm.bind_tools(active_tools)
 
     def chatbot_node(state: AgentState) -> dict[str, Any]:
         """
@@ -224,6 +228,11 @@ def build_agent(model_name: str) -> Any:
         existing_summary = state.get("conversation_summary", "")
 
         dynamic_system_prompt = SYSTEM_PROMPT
+        if plugin_names:
+            dynamic_system_prompt += (
+                "\nNotion tools prepare a draft for this user. Ask for the destination page link "
+                "if it is missing. Report the draft as awaiting confirmation in Plugins."
+            )
         if is_project_chat():
             # Trong Project: chỉ áp dụng Project Instructions & Context, cách ly hoàn toàn với Personalization cá nhân.
             instructions = get_current_project_instructions().strip()
@@ -251,7 +260,7 @@ def build_agent(model_name: str) -> Any:
         final_messages, updated_summary = prepare_context_for_llm(
             messages=state.get("messages", []),
             system_prompt=dynamic_system_prompt,
-            tools=tools,
+            tools=active_tools,
             existing_summary=existing_summary,
             model_name=selected_model,
         )
@@ -276,7 +285,7 @@ def build_agent(model_name: str) -> Any:
         }
 
     # Node phụ trách thực thi các tool khi mô hình yêu cầu
-    tool_node = ToolNode(tools)
+    tool_node = ToolNode(active_tools)
 
     # Khởi tạo đồ thị trạng thái quản lý AgentState
     workflow = StateGraph(AgentState)
@@ -315,7 +324,7 @@ def build_agent(model_name: str) -> Any:
 
 
 # Bộ nhớ đệm (Cache) lưu trữ các agent đã được khởi tạo để tái sử dụng, tránh tạo lại nhiều lần gây tốn tài nguyên
-_AGENT_CACHE: dict[str, Any] = {}
+_AGENT_CACHE: dict[tuple[str, tuple[str, ...]], Any] = {}
 
 
 
@@ -323,21 +332,13 @@ _AGENT_CACHE: dict[str, Any] = {}
 # 06. Cache và cung cấp agent
 # =============================================================================
 
-def get_agent(model_name: str | None = None) -> Any:
-    """
-    HÀM 3: LẤY HOẶC TẠO MỚI AGENT THEO CƠ CHẾ CACHING (Agent Factory / Singleton Pattern)
-    - Tác dụng:
-      + Kiểm tra xem Agent ứng với `selected_model` đã từng được khởi tạo trong `_AGENT_CACHE` chưa.
-      + Nếu ĐÃ CÓ: Lấy ngay từ cache ra dùng (không mất thời gian kết nối và biên dịch lại).
-      + Nếu CHƯA CÓ: Gọi hàm `build_agent(selected_model)` để tạo mới, lưu vào cache rồi trả về.
-      + Đảm bảo mỗi loại model chỉ cần compile đồ thị 1 lần duy nhất trong suốt vòng đời ứng dụng.
-    """
+def get_agent(model_name: str | None = None, plugin_names: tuple[str, ...] = ()) -> Any:
+    """Reuse a graph by model and exposed tools. Account credentials belong to the request."""
 
     selected_model = normalize_model_name(model_name)
 
-    # Nếu model này chưa từng được tạo agent thì khởi tạo và đưa vào cache
-    if selected_model not in _AGENT_CACHE:
-        _AGENT_CACHE[selected_model] = build_agent(selected_model)
+    key = (selected_model, tuple(sorted(set(plugin_names))))
+    if key not in _AGENT_CACHE:
+        _AGENT_CACHE[key] = build_agent(*key)
 
-    # Trả về instance agent từ bộ nhớ cache
-    return _AGENT_CACHE[selected_model]
+    return _AGENT_CACHE[key]

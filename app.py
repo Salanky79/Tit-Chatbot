@@ -1,5 +1,5 @@
 
-from services.i18n import LocaleMiddleware
+from services.i18n import LocaleMiddleware, gettext
 # Bootstrap: nạp môi trường và chứng chỉ trước các module ứng dụng.
 import config as cfg
 from dotenv import load_dotenv
@@ -95,6 +95,8 @@ from api.chat import (
 )
 from api.projects import router as _projects_router
 from api.personalization import router as _personalization_router
+from api.plugins import router as _plugins_router
+from plugins.notion import PluginError
 
 # =============================================================================
 # Khởi tạo ứng dụng, template và thư mục dữ liệu
@@ -139,6 +141,13 @@ app.include_router(_documents_router, prefix="/api")
 app.include_router(_chat_router, prefix="/api")
 app.include_router(_projects_router, prefix="/api")
 app.include_router(_personalization_router, prefix="/api")
+app.include_router(_plugins_router, prefix="/api")
+
+
+@app.exception_handler(PluginError)
+async def plugin_error(request: Request, error: PluginError):
+    return JSONResponse({"error": gettext(str(error))}, status_code=error.status_code)
+
 # Alias tương thích ngược cho các URL ảnh đại diện cũ chưa có tiền tố /api
 app.add_api_route("/uploads/avatars/{filename}", get_avatar_file, methods=["GET"])
 

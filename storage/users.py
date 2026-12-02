@@ -255,7 +255,8 @@ def delete_user(user_id: str | ObjectId) -> dict:
     project_members.update_many({"invited_by": query_id}, {"$unset": {"invited_by": ""}})
     delete_summary_jobs({"context.user_id": str(query_id)})
 
-    for collection_name in ("sessions", "long_term_memory"):
+    for collection_name in ("sessions", "long_term_memory", "plugin_connections", "plugin_oauth_states",
+                            "chat_plugin_settings", "plugin_actions"):
         get_collection(collection_name).delete_many(owner_filter)
     # A chat created by this user inside another owner's Project remains shared
     # project data. Remove only the user's private conversations here.

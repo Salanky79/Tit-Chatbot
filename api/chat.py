@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from config import N_
 from services.i18n import gettext
 
 import config as cfg
@@ -17,6 +18,9 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from agent_tools.context import set_current_attachment_source
+from services import plugin_actions
+from storage import plugins as plugin_store
+from plugins.notion import PluginError
 
 from api.compat import AppValueProxy, app_callable, app_value
 from storage.projects import get_membership, get_project
@@ -297,11 +301,13 @@ def _chat_event_generator(
     personalization: dict[str, Any] | None = None,
     attachment_source: str = "",
     attachment_document_id: str = "",
+    plugin_runtime: plugin_actions.Runtime | None = None,
 ) -> Iterator[str]:
     """Stream câu trả lời và giữ ContextVar xuyên suốt mọi lần yield qua threadpool."""
 
     # sao chép context hiện tại để chạy trong threadpool, tránh mất context khi yield ra StreamingResponse
     stream_ctx = contextvars.copy_context()
+    stream_ctx.run(plugin_actions.current_runtime.set, plugin_runtime)
     stream_ctx.run(
         _apply_chat_context, # gọi các hàm thiết lập ContextVar trong context của threadpool
         thread_id=thread_id,
@@ -337,6 +343,10 @@ def _chat_event_generator(
             if item is stream_sentinel:
                 break
             chunk, metadata = item
+            if plugin_runtime and isinstance(chunk, ToolMessage) and isinstance(chunk.artifact, dict):
+                if chunk.artifact.get("notion_draft"):
+                    yield sse_data({"plugin_event": {"plugin": "notion", "status": "pending",
+                                                    "action_id": chunk.artifact["notion_draft"]}})
             if not should_stream_chunk(chunk, metadata):
                 continue
 
@@ -490,11 +500,24 @@ async def chat_stream(request: Request):
     if not is_temporary and conv and conv.get("is_temporary"):
         is_temporary = True
 
-    agent = get_agent(selected_model)
+    notion_version = data.get("notion_version")
+    if notion_version is not None:
+        if not isinstance(notion_version, str) or not user_id:
+            raise PluginError(N_("Sign in and enable your Notion connection."))
+        conn = plugin_store.connection(user_id)
+        if not conn or conn["connection_version"] != notion_version or conn["status"] != "connected":
+            raise PluginError(N_("Reconnect your Notion account."))
     create_or_update_conversation(
         thread_id, user_message, user_id=user_id,
         is_temporary=is_temporary, project_id=project_id,
     )
+    runtime = None
+    if notion_version is not None:
+        if not conv:
+            new_chat = plugin_actions.check_chat(user_id, thread_id, project_id or "")
+            plugin_store.set_enabled(user_id, new_chat, conn, True)
+        runtime = await plugin_actions.load_runtime(user_id, thread_id, project_id or "", notion_version)
+    agent = get_agent(selected_model, tuple(runtime.schemas)) if runtime else get_agent(selected_model)
     save_chat_message(thread_id, "user", user_message, user_id=user_id)
 
     config = {
@@ -521,6 +544,7 @@ async def chat_stream(request: Request):
 
     return StreamingResponse(
         _chat_event_generator(
+            plugin_runtime=runtime,
             agent=agent,
             thread_id=thread_id,
             user_id=user_id,

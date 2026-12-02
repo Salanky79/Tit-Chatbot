@@ -112,6 +112,13 @@
     animation: backdrop-enter .2s ease-out;
 }
 .action-dialog [hidden] { display: none !important; }
+.notion-dialog .action-dialog-fields { padding-bottom: 24px; }
+.notion-dialog #notionStatus { margin: 12px 0; }
+.notion-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.notion-preview { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-color); }
+.notion-preview small, .notion-preview strong { display: block; margin-top: 6px; overflow-wrap: anywhere; }
+.notion-preview pre { margin: 10px 0; max-height: 15em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.notion-preview button { margin: 8px 8px 0 0; }
 .action-dialog-fields { min-width: 0; margin: 0; padding: 28px 28px 0; border: 0; }
 .action-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 22px; }
 .action-dialog-icon {

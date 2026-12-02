@@ -1,0 +1,112 @@
+"""Allowlisted Notion MCP operations and Streamable HTTP transport."""
+import asyncio
+import hashlib
+import json
+import re
+from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
+from uuid import UUID
+
+from config import N_
+
+import httpx
+from jsonschema import Draft202012Validator
+
+ORIGIN = "https://mcp.notion.com"
+SERVER = ORIGIN + "/mcp"
+CREATE = "notion-create-pages"
+APPEND = "notion-update-page"
+SUPPORTED = {CREATE, APPEND}
+
+
+class PluginError(Exception):
+    """A user-facing error containing no credentials or raw provider payload."""
+
+    status_code = 400
+
+
+class AccessDenied(PluginError):
+    status_code = 403
+
+
+def fingerprint(value):
+    canonical = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def page_id(value: str) -> str:
+    value = value.strip()
+    if "://" in value:
+        parsed = urlsplit(value)
+        host = parsed.hostname or ""
+        if parsed.scheme != "https" or not any(host == d or host.endswith("." + d) for d in ("notion.so", "notion.site", "notion.com")):
+            raise PluginError(N_("Use a Notion page link or page ID."))
+        value = parsed.path.rstrip("/").split("/")[-1]
+        suffix = re.search(r"(?:^|-)([0-9a-fA-F]{32}|[0-9a-fA-F-]{36})$", value)
+        if suffix:
+            value = suffix.group(1)
+    try:
+        return str(UUID(value))
+    except ValueError:
+        raise PluginError(N_("Use a Notion page link or page ID.")) from None
+
+
+def write_arguments(name, schema, target, content, title=""):
+    """Construct only a single child page or an end insertion. Never accept raw MCP arguments."""
+    if not content.strip() or len(content) > 12000:
+        raise PluginError(N_("Content must be between 1 and 12000 characters."))
+    if name == CREATE and 0 < len(title.strip()) <= 200:
+        args = {"parent": {"page_id": target}, "pages": [{"properties": {"title": title}, "content": content}]}
+    elif name == APPEND:
+        args = {"page_id": target, "command": "insert_content", "content": content, "position": {"type": "end"}}
+    else:
+        raise PluginError(N_("Unsupported action or invalid page title."))
+    variants = [args]
+    if name == CREATE:
+        variants.append({**args, "parent": {"type": "page_id", "page_id": target}})
+    validator = Draft202012Validator(schema)
+    for payload in variants:
+        candidate = {"data": payload} if "data" in schema.get("properties", {}) else payload
+        if validator.is_valid(candidate):
+            return candidate
+    raise PluginError(N_("Notion changed the tool format. This action is currently unavailable."))
+
+
+@asynccontextmanager 
+# async with notion.session(token) as active
+# Đầu vào token là OAuth access token của người dùng.
+async def session(token):
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+
+    local_error = None
+    try:
+        async with asyncio.timeout(35):
+            async with httpx.AsyncClient(headers={"Authorization": "Bearer " + token}, timeout=20) as client:
+                async with streamable_http_client(SERVER, http_client=client) as (reader, writer, _):
+                    async with ClientSession(reader, writer) as active:
+                        await active.initialize()
+                        # Let SDK task groups close normally to preserve our own actionable errors.
+                        try:
+                            yield active
+                        except PluginError as exc:
+                            local_error = exc
+    except PluginError:
+        raise
+    except Exception:
+        # SDK transport/task-group errors may contain request details.
+        raise PluginError(N_("Notion could not confirm the request. Check your connection and destination page.")) from None
+    if local_error:
+        raise local_error
+
+
+async def schemas(active):
+    result = {}
+    cursor = None
+    for _ in range(20):
+        page = await active.list_tools(cursor=cursor)
+        result.update({tool.name: tool.inputSchema for tool in page.tools if tool.name in SUPPORTED})
+        cursor = page.nextCursor
+        if not cursor:
+            return result
+    raise PluginError(N_("The Notion tool list is too large."))

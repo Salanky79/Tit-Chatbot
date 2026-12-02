@@ -1830,6 +1830,7 @@
             });
             if (res.ok) {
                 if (threadId === id) {
+                    notionPanel.reset();
                     threadId = crypto.randomUUID();
                     localStorage.setItem("thread_id", threadId);
                     chatContainer.innerHTML = "";
@@ -1891,6 +1892,7 @@
         }
         updateProjectWorkspace();
         threadId = selectedThreadId;
+        void notionPanel.restore();
         localStorage.setItem("thread_id", threadId);
 
         // Đóng sidebar trên mobile sau khi chọn đoạn chat
@@ -1902,6 +1904,7 @@
         try {
             const response = await fetch(`/api/history/${threadId}`);
             if (!response.ok) {
+                notionPanel.reset();
                 threadId = crypto.randomUUID();
                 localStorage.setItem("thread_id", threadId);
                 renderWelcome();
@@ -2116,6 +2119,8 @@
         let message = messageInput.value.trim();
         const attachment = pendingFile;
         const targetThreadId = threadId;
+        const targetProjectId = activeProjectId;
+        const notionVersion = notionPanel.version();
 
         if (!message && !attachment) return;
 
@@ -2149,6 +2154,7 @@
                 }
 
                 uploadResult = uploadData;
+                await notionPanel.afterUpload(notionVersion, targetThreadId);
                 completeToolProgress(uploadProgress, "File Upload");
                 clearPendingAttachment();
             } catch (error) {
@@ -2261,6 +2267,10 @@
 
         function handleStreamData(data) {
             if (!data) return;
+            if (data.plugin_event?.status === "pending" && threadId === targetThreadId &&
+                targetProjectId === activeProjectId && notionVersion === notionPanel.version()) {
+                void notionPanel.open();
+            }
 
             if (Array.isArray(data.suggestions)) {
                 addFollowupSuggestions(data.suggestions, botElement);
@@ -2318,7 +2328,8 @@
                     attachment_document_id: uploadResult?.document_id || null,
                     model: selectedModel,
                     is_temporary: isTemporaryChat,
-                    project_id: activeProjectId || null
+                    project_id: targetProjectId || null,
+                    notion_version: notionVersion
                 })
             });
 
@@ -2336,6 +2347,7 @@
                 return;
             }
 
+            notionPanel.chatSaved(notionVersion, targetThreadId);
             if (!response.body) {
                 botElement.textContent = gettext("Streaming is not supported by this browser.");
                 return;
@@ -2420,6 +2432,7 @@
     }
 
     async function newChat() {
+        notionPanel.reset();
         clearPendingAttachment();
         threadId = crypto.randomUUID();
         isTemporaryChat = false;
@@ -3588,6 +3601,7 @@
             description: gettext("Sign out?"),
             confirmLabel: gettext("Log out")
         })) return;
+        notionPanel.reset();
         try {
             await fetch("/api/auth/signout", { method: "POST" });
         } catch (err) {
@@ -3994,5 +4008,6 @@
         } else {
             await loadConversations();
         }
+        await notionPanel.callback();
         await showProjectInvitationLink();
     });

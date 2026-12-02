@@ -2417,6 +2417,214 @@ msgstr ""
 "⚠️ Mô hình '%(model)s' yêu cầu chấp thuận điều khoản sử dụng tại "
 "console.groq.com."
 
+#: templates/_plugins.html:4 templates/index.html:58
+msgid "Plugins"
+msgstr "Plugin"
+
+#: templates/_plugins.html:8
+msgid "Create a child page or append to a page. Include the destination page link in your message."
+msgstr "Tạo trang con hoặc thêm nội dung vào cuối trang. Hãy gửi liên kết trang đích trong tin nhắn."
+
+#: templates/_plugins.html:11
+msgid "Connect Notion"
+msgstr "Kết nối Notion"
+
+#: templates/_plugins.html:12
+msgid "Disconnect"
+msgstr "Ngắt kết nối"
+
+#: templates/_plugins.html:13
+msgid "Use in this chat"
+msgstr "Dùng trong cuộc chat này"
+
+#: templates/_plugins.html:15
+msgid "You use your own connection. Messages in this project are shared with its members."
+msgstr "Bạn đang dùng kết nối của mình. Các thành viên Project có thể đọc tin nhắn trong cuộc chat."
+
+#: templates/index.html:486
+msgid "Project members can read messages you shared in this chat."
+msgstr "Thành viên Project có thể đọc tin nhắn bạn đã chia sẻ trong cuộc chat này."
+
+#: static/js/plugins.js:60
+msgid "Awaiting approval"
+msgstr "Chờ xác nhận"
+
+#: static/js/plugins.js:61
+msgid "Submitted; check Notion before retrying"
+msgstr "Đã gửi yêu cầu. Hãy kiểm tra Notion trước khi thử lại."
+
+#: static/js/plugins.js:62
+msgid "Saved"
+msgstr "Đã lưu"
+
+#: static/js/plugins.js:63
+msgid "Cancelled"
+msgstr "Đã hủy"
+
+#: static/js/plugins.js:64
+msgid "Check the destination in Notion before retrying"
+msgstr "Hãy kiểm tra trang đích trong Notion trước khi thử lại"
+
+#: static/js/plugins.js:70
+msgid "Create page"
+msgstr "Tạo trang con"
+
+#: static/js/plugins.js:70
+msgid "Append to page"
+msgstr "Thêm vào cuối trang"
+
+#: static/js/plugins.js:75
+msgid "Open in Notion"
+msgstr "Mở trong Notion"
+
+#: static/js/plugins.js:82
+msgid "Confirm write"
+msgstr "Xác nhận ghi"
+
+#: static/js/plugins.js:120
+msgid "Connect your Notion workspace."
+msgstr "Kết nối workspace Notion của bạn."
+
+#: static/js/plugins.js:120
+msgid "Notion is not configured on this server."
+msgstr "Máy chủ chưa cấu hình Notion."
+
+#: static/js/plugins.js:149
+msgid "Invalid Notion address."
+msgstr "Địa chỉ Notion không hợp lệ."
+
+#: static/js/plugins.js:159
+msgid "Disconnected in Tit. Review access in Notion settings."
+msgstr "Đã ngắt kết nối trong Tit. Hãy kiểm tra quyền truy cập trong cài đặt Notion."
+
+#: static/js/plugins.js:183
+msgid "Connection cancelled or expired. Connect again."
+msgstr "Kết nối đã bị hủy hoặc hết hạn. Hãy kết nối lại."
+
+#: services/plugin_actions.py:37
+msgid "This chat or account is no longer available."
+msgstr "Cuộc chat hoặc tài khoản này không còn khả dụng."
+
+#: services/plugin_actions.py:40
+msgid "Project membership required."
+msgstr "Bạn cần là thành viên của Project này."
+
+#: services/plugin_actions.py:42
+msgid "Chat owner required."
+msgstr "Chỉ chủ cuộc chat mới có quyền thực hiện."
+
+#: services/plugin_actions.py:50 services/plugin_actions.py:67
+msgid "Enable your current Notion connection in this chat."
+msgstr "Hãy bật kết nối Notion hiện tại cho cuộc chat này."
+
+#: services/plugin_actions.py:60
+msgid "Your Notion connection offers no supported write tools."
+msgstr "Kết nối Notion của bạn chưa cung cấp công cụ ghi phù hợp."
+
+#: services/plugin_actions.py:132
+msgid "Unknown Notion draft."
+msgstr "Không tìm thấy bản nháp Notion."
+
+#: services/plugin_actions.py:136 services/plugin_actions.py:145
+msgid "Unknown or expired Notion draft."
+msgstr "Bản nháp Notion không tồn tại hoặc đã hết hạn."
+
+#: services/plugin_actions.py:156
+msgid "Tool or draft changed. Prepare a new preview."
+msgstr "Công cụ hoặc bản nháp đã thay đổi. Hãy tạo bản xem trước mới."
+
+#: services/plugin_actions.py:161
+msgid "This draft has already been handled."
+msgstr "Bản nháp này đã được xử lý."
+
+#: services/plugin_actions.py:173
+msgid "This draft is no longer available."
+msgstr "Bản nháp này không còn khả dụng."
+
+#: plugins/notion.py:96
+msgid "Notion could not confirm the request. Check your connection and destination page."
+msgstr "Notion chưa xác nhận yêu cầu. Hãy kiểm tra kết nối và trang đích."
+
+#: plugins/notion.py:43 plugins/notion.py:51
+msgid "Use a Notion page link or page ID."
+msgstr "Hãy cung cấp liên kết hoặc ID trang Notion."
+
+#: plugins/notion.py:57
+msgid "Content must be between 1 and 12000 characters."
+msgstr "Nội dung phải dài từ 1 đến 12.000 ký tự."
+
+#: plugins/notion.py:63
+msgid "Unsupported action or invalid page title."
+msgstr "Thao tác không được hỗ trợ hoặc tiêu đề trang không hợp lệ."
+
+#: plugins/notion.py:72
+msgid "Notion changed the tool format. This action is currently unavailable."
+msgstr "Định dạng công cụ Notion đã thay đổi. Thao tác này tạm thời không khả dụng."
+
+#: services/mcp_auth.py:62 services/mcp_auth.py:165 services/plugin_actions.py:149 api/chat.py:509 api/plugins.py:95
+msgid "Reconnect your Notion account."
+msgstr "Hãy kết nối lại tài khoản Notion của bạn."
+
+#: services/mcp_auth.py:161
+msgid "Notion connection changed or is refreshing. Try again."
+msgstr "Kết nối Notion đã thay đổi hoặc đang làm mới. Hãy thử lại."
+
+#: services/mcp_auth.py:66 services/mcp_auth.py:87
+msgid "Notion could not complete OAuth. Try connecting again."
+msgstr "Notion chưa hoàn tất xác thực. Hãy thử kết nối lại."
+
+#: api/chat.py:506
+msgid "Sign in and enable your Notion connection."
+msgstr "Hãy đăng nhập và bật kết nối Notion."
+
+#: api/plugins.py:26
+msgid "Invalid request origin."
+msgstr "Nguồn gửi yêu cầu không hợp lệ."
+
+#: api/plugins.py:19
+msgid "Use your signed-in session."
+msgstr "Hãy sử dụng phiên đã đăng nhập."
+
+#: services/plugin_actions.py:164
+msgid "Notion reported a tool error."
+msgstr "Notion báo lỗi khi thực thi công cụ."
+
+#: plugins/notion.py:110
+msgid "The Notion tool list is too large."
+msgstr "Danh sách công cụ của Notion quá lớn."
+
+#: services/mcp_auth.py:28
+msgid "Configure NOTION_MCP_REDIRECT_URI on the Tit server."
+msgstr "Cần cấu hình NOTION_MCP_REDIRECT_URI trên máy chủ Tit."
+
+#: services/mcp_auth.py:32
+msgid "Configure a valid PLUGIN_ENCRYPTION_KEY on the Tit server."
+msgstr "Cần cấu hình PLUGIN_ENCRYPTION_KEY hợp lệ trên máy chủ Tit."
+
+#: services/mcp_auth.py:44
+msgid "Cannot unlock this Notion connection. Check the encryption key."
+msgstr "Không thể giải mã kết nối Notion. Hãy kiểm tra khóa mã hóa."
+
+#: services/mcp_auth.py:50
+msgid "Unexpected Notion OAuth endpoint."
+msgstr "Địa chỉ OAuth do Notion cung cấp không hợp lệ."
+
+#: services/mcp_auth.py:79 services/mcp_auth.py:81
+msgid "Cannot verify Notion OAuth metadata."
+msgstr "Không xác minh được thông tin cấu hình OAuth của Notion."
+
+#: services/mcp_auth.py:118
+msgid "Notion did not return an access token."
+msgstr "Notion chưa cấp token truy cập."
+
+#: services/mcp_auth.py:133
+msgid "Connection cancelled, invalid or expired."
+msgstr "Kết nối đã bị hủy, không hợp lệ hoặc đã hết hạn."
+
+#: services/mcp_auth.py:174
+msgid "Notion connection changed. Reopen the plugin."
+msgstr "Kết nối Notion đã thay đổi. Hãy mở lại plugin."
+
 #~ msgid "Connection error while renaming the conversation."
 #~ msgstr "Lỗi kết nối khi đổi tên cuộc trò chuyện."
 

@@ -18,6 +18,7 @@ from pymongo.errors import DuplicateKeyError
 
 from services.summary_jobs import delete_summary_jobs
 from storage.mongo_client import get_collection
+from storage.plugins import clear_thread
 
 
 VALID_MEMBER_ROLES = cfg.VALID_MEMBER_ROLES
@@ -236,6 +237,7 @@ def delete_project(project_id: str, user_id: str) -> dict[str, int] | None:
     except Exception:
         pass
     for thread_id in thread_ids:
+        clear_thread(thread_id)
         get_collection("chat_messages").delete_many({"thread_id": thread_id})
         get_collection("conversations").delete_one({"thread_id": thread_id, "project_id": project_oid})
         try:

@@ -12,6 +12,7 @@ from typing import Any
 from bson import ObjectId
 from services.summary_jobs import delete_summary_jobs
 from storage.mongo_client import get_collection as _mongo_get_collection
+from storage.plugins import clear_thread
 from storage._helpers import (
     _conv_to_obj as _conv_to_obj_impl,
     _now as _now_impl,
@@ -312,6 +313,7 @@ def delete_conversation(thread_id: str, user_id: str | None = None) -> bool:
     if res.deleted_count > 0:
         # 1. Xóa toàn bộ tin nhắn trong chat_messages
         get_collection("chat_messages").delete_many({"thread_id": thread_id})
+        clear_thread(thread_id)
         # 2. Xóa các tác vụ tóm tắt tài liệu (summary_jobs) và checkpoint Map-Reduce của thread
         delete_summary_jobs({"context.thread_id": thread_id})
 

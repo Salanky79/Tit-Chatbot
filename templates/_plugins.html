@@ -1,0 +1,18 @@
+<dialog class="action-dialog notion-dialog" id="pluginsDialog" aria-labelledby="pluginsHeading">
+    <div class="action-dialog-fields">
+        <header class="action-dialog-header">
+            <h2 id="pluginsHeading">{{ gettext("Plugins") }}</h2>
+            <button type="button" class="action-dialog-close" onclick="this.closest('dialog').close()" aria-label="{{ gettext('Close') }}">×</button>
+        </header>
+        <h3>Notion</h3>
+        <p class="action-dialog-description">{{ gettext("Create a child page or append to a page. Include the destination page link in your message.") }}</p>
+        <p id="notionStatus" role="status"></p>
+        <div class="notion-controls">
+            <button type="button" id="connectNotion" class="project-tool-btn">{{ gettext("Connect Notion") }}</button>
+            <button type="button" id="disconnectNotion" class="project-tool-btn" hidden>{{ gettext("Disconnect") }}</button>
+            <label><input type="checkbox" id="useNotion" disabled> {{ gettext("Use in this chat") }}</label>
+        </div>
+        <p id="notionSharing" class="action-dialog-description" hidden>{{ gettext("You use your own connection. Messages in this project are shared with its members.") }}</p>
+        <section id="notionDrafts" aria-live="polite"></section>
+    </div>
+</dialog>

@@ -24,6 +24,8 @@ class FrontendAssetTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('/static/css/chat.css', response.text)
         self.assertIn('/static/js/chat.js', response.text)
+        self.assertIn('id="pluginsDialog"', response.text)
+        self.assertLess(response.text.index('/static/js/plugins.js'), response.text.index('/static/js/chat.js'))
         # Keep classic-script initialization between the main UI and modal markup.
         self.assertLess(response.text.index('</main>'), response.text.index('/static/js/chat.js'))
         self.assertLess(response.text.index('/static/js/chat.js'), response.text.index('id="authModal"'))
@@ -35,7 +37,7 @@ class FrontendAssetTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             html = response.text
             paths = re.findall(r'(?:href|src)="(/static/[^"]+)"', html)
-            self.assertEqual(len(paths), 4, page)
+            self.assertEqual(len(paths), 5 if page == "/" else 4, page)
             for path in paths:
                 with self.subTest(path=path):
                     self.assertRegex(path, r'\?v=\d+$')

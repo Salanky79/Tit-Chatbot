@@ -55,6 +55,7 @@
         <span>{{ gettext("New chat") }}</span>
     </button>
 
+    <button type="button" class="new-chat" onclick="notionPanel.open()">{{ gettext("Plugins") }}</button>
     <div class="sidebar-scroll">
         <div class="project-section" id="projectSection" style="display:none">
             <div class="project-section-head">
@@ -155,6 +156,7 @@
 
             <!-- Main input controls row -->
             <div class="input-controls-row">
+                <button type="button" id="notionChip" class="project-tool-btn" onclick="notionPanel.open()" hidden>Notion</button>
                 <button class="attach-btn" onclick="openFilePicker()" title="{{ gettext('Upload document or image') }}">
                     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
@@ -202,6 +204,8 @@
 </main>
 
 {% include "_i18n.html" %}
+{% include "_plugins.html" %}
+<script src="{{ static_url('js/plugins.js') }}"></script>
 <script src="{{ static_url('js/chat.js') }}"></script>
 
 <!-- Auth Modal -->
@@ -479,6 +483,7 @@
         <div class="auth-modal-header">
             <h2 class="auth-modal-title" id="addToProjectModalTitle">{{ gettext("Add to project") }}</h2>
             <p class="auth-modal-desc" id="addToProjectConvDesc"></p>
+            <p class="auth-modal-desc">{{ gettext("Project members can read messages you shared in this chat.") }}</p>
         </div>
         <div class="auth-error-banner" id="addToProjectError" style="display: none;"></div>
         <form id="addToProjectForm" onsubmit="submitAddToProject(event)">
