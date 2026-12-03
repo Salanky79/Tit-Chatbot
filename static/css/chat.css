@@ -1582,6 +1582,22 @@
         }
         .remove-attachment:hover { background: #ef4444; color: #fff; transform: rotate(90deg) scale(1.1); }
 
+        .notion-chip {
+            display: inline-flex; align-items: center; align-self: flex-start; gap: 7px;
+            height: 28px; max-width: calc(100% - 8px); margin: 0 4px 8px; padding: 0 10px 0 6px;
+            border: 1px solid #b16e803d; border-radius: 8px; background: #b3445d10; color: #dfcbd3;
+            font: 500 11px/1 var(--font-sans); cursor: pointer;
+            transition: background .15s, border-color .15s;
+        }
+        .notion-chip[hidden] { display: none !important; }
+        .notion-chip:hover { background: #b3445d22; border-color: #b16e8070; }
+        .notion-chip:focus-visible { outline: 2px solid #fa8da4; outline-offset: 3px; }
+        .notion-chip-mark {
+            display: grid; place-items: center; width: 17px; height: 17px;
+            border: 1px solid #e9dce3a6; border-radius: 4px; color: #f4eaf0;
+            font: 700 13px/1 Georgia, serif;
+        }
+        .notion-chip-dot { width: 5px; height: 5px; margin-left: 2px; border-radius: 50%; background: #8bc9a5; }
         .input-controls-row { width: 100%; display: flex; align-items: flex-end; gap: 6px; }
         .input-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-bottom: 1px; }
 

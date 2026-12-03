@@ -112,13 +112,6 @@
     animation: backdrop-enter .2s ease-out;
 }
 .action-dialog [hidden] { display: none !important; }
-.notion-dialog .action-dialog-fields { padding-bottom: 24px; }
-.notion-dialog #notionStatus { margin: 12px 0; }
-.notion-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.notion-preview { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-color); }
-.notion-preview small, .notion-preview strong { display: block; margin-top: 6px; overflow-wrap: anywhere; }
-.notion-preview pre { margin: 10px 0; max-height: 15em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
-.notion-preview button { margin: 8px 8px 0 0; }
 .action-dialog-fields { min-width: 0; margin: 0; padding: 28px 28px 0; border: 0; }
 .action-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 22px; }
 .action-dialog-icon {
@@ -239,4 +232,93 @@
     .project-settings-dialog::backdrop { animation: none; }
     .language-trigger, .language-chevron, .language-option, .action-dialog button,
     .action-dialog input, .action-dialog textarea { transition: none; }
+}
+
+/* Notion connection and approval panel. */
+.notion-dialog {
+    width: min(540px, calc(100% - 32px));
+    border-color: #79404e66;
+    background: radial-gradient(ellipse at top left, #45132338, transparent 65%), #170e12;
+}
+.notion-dialog .action-dialog-fields { padding: 24px; }
+.notion-dialog .action-dialog-header { align-items: center; margin-bottom: 20px; }
+.notion-dialog h2 { font-size: 21px; letter-spacing: -.025em; }
+.notion-connection { padding: 20px; border: 1px solid #ffffff0e; border-radius: 16px; background: #ffffff03; }
+.notion-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.notion-mark {
+    display: grid; place-items: center; flex: 0 0 42px; height: 42px;
+    border: 1px solid #ffffffbd; border-radius: 10px; background: #f5f1ee; color: #20191c;
+    font: 700 30px/1 Georgia, serif; box-shadow: 2px 2px 0 #ffffff26;
+}
+.notion-account { flex: 1; min-width: 100px; }
+.notion-account h3 { margin: 0; color: #f6eeee; font-size: 16px; font-weight: 600; line-height: 1.5; }
+.notion-dialog #notionStatus {
+    margin: 3px 0 0; color: #bca5ad; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere;
+}
+.notion-dialog[data-connection="connected"] #notionStatus::before {
+    content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 6px 1px 0;
+    border-radius: 50%; background: #8bc9a5;
+}
+.notion-dialog #notionStatus[data-tone="error"] { color: #ff9bab; }
+.notion-dialog #notionStatus[data-tone="error"]::before { display: none; }
+.notion-description { margin: 18px 0; color: #bca5ad; font-size: 12px; line-height: 1.8; }
+.notion-connection-actions { display: flex; flex-shrink: 0; gap: 8px; }
+.notion-button {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 35px;
+    padding: 8px 12px; border: 1px solid transparent; border-radius: 9px;
+    font: 500 12px/1.4 var(--font-sans); text-decoration: none; cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+}
+.notion-button-primary { background: #d83758; border-color: #f2748d40; color: #fff; box-shadow: inset 0 1px #ffffff15; }
+.notion-button-primary:hover { background: #e24465; }
+.notion-button-secondary { border-color: #ffffff12; background: #ffffff04; color: #ccb9c0; }
+.notion-button-secondary:hover { background: #ffffff0a; border-color: #ffffff26; color: #fff; }
+.notion-button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.notion-toggle-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    padding-top: 16px; border-top: 1px solid #ffffff0b;
+    color: #e7d9de; font-size: 12px; line-height: 1.6; cursor: pointer;
+}
+.notion-toggle-row:has(input:disabled) { color: #88747d; cursor: default; }
+.notion-switch {
+    appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 38px;
+    width: 38px; height: 22px; margin: 0; border: 1px solid #ffffff1c; border-radius: 20px;
+    background: #ffffff0a; cursor: pointer; transition: background .18s, border-color .18s;
+}
+.notion-switch::before {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px;
+    border-radius: 50%; background: #b09da5; transition: transform .18s, background .18s;
+}
+.notion-switch:checked { background: #d83758; border-color: #e9637e; }
+.notion-switch:checked::before { transform: translateX(16px); background: #fff; }
+.notion-switch:disabled { opacity: .4; cursor: not-allowed; }
+.notion-button:focus-visible, .notion-switch:focus-visible {
+    outline: 2px solid #fa8da4; outline-offset: 3px;
+}
+.notion-dialog #notionSharing { padding: 0 2px; font-size: 12px; }
+#notionDrafts:not(:empty) { display: grid; gap: 14px; margin-top: 20px; }
+.notion-preview { min-width: 0; padding: 18px; border: 1px solid #ffffff10; border-radius: 14px; background: #0e090c66; }
+.notion-preview-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.notion-preview h4 { margin: 0; color: #eddee4; font-size: 13px; font-weight: 600; }
+.notion-preview-status { margin: 0; color: #b7a1aa; font-size: 11px; line-height: 1.6; }
+.notion-preview[data-status="pending"] .notion-preview-status { color: #e6ba87; }
+.notion-preview[data-status="completed"] .notion-preview-status { color: #8bc9a5; }
+.notion-preview[data-status="needs_review"] .notion-preview-status { color: #ff9bab; }
+.notion-preview small { display: block; margin-top: 10px; color: #9d8690; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.notion-preview strong { display: block; margin-top: 14px; color: #f0e4e9; font-size: 13px; overflow-wrap: anywhere; }
+.notion-preview pre {
+    margin: 12px 0 0; padding: 12px; max-height: 240px; overflow: auto;
+    border: 1px solid #ffffff08; border-radius: 8px; background: #08060866; color: #cbbbc2;
+    white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.8 var(--font-sans);
+}
+.notion-preview-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+@media (max-width: 480px) {
+    .notion-dialog .action-dialog-fields { padding: 18px; }
+    .notion-connection { padding: 16px; }
+    .notion-connection-actions { width: 100%; margin-top: 2px; }
+    .notion-connection-actions .notion-button { flex: 1; }
+    .notion-preview { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .notion-button, .notion-switch, .notion-switch::before { transition: none; }
 }

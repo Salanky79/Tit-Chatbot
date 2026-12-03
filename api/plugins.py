@@ -15,7 +15,7 @@ router = APIRouter(prefix="/plugins")
 
 
 def actor(request: Request):
-    if "session_id" in request.query_params:
+    if "session_id" in request.query_params: # chặn các request có session_id trong query param để tránh bị lộ session_id qua referrer.
         raise HTTPException(400, gettext("Use your signed-in session."))
     user = get_current_user(request)
     if not user:
@@ -28,7 +28,8 @@ def actor(request: Request):
 
 
 @router.get("")
-def catalog(user_id: str = Depends(actor)):
+# chạy hàm actor để lấy user_id, sau đó check xem user_id này đã kết nối với notion chưa, nếu chưa thì trả về status disconnected, nếu đã kết nối thì trả về status connected
+def catalog(user_id: str = Depends(actor)): 
     try:
         mcp_auth.configuration()
         configured = True

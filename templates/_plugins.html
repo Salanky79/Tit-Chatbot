@@ -1,17 +1,27 @@
-<dialog class="action-dialog notion-dialog" id="pluginsDialog" aria-labelledby="pluginsHeading">
+<dialog class="action-dialog notion-dialog" id="pluginsDialog" aria-labelledby="pluginsHeading" data-connection="loading">
     <div class="action-dialog-fields">
         <header class="action-dialog-header">
             <h2 id="pluginsHeading">{{ gettext("Plugins") }}</h2>
             <button type="button" class="action-dialog-close" onclick="this.closest('dialog').close()" aria-label="{{ gettext('Close') }}">×</button>
         </header>
-        <h3>Notion</h3>
-        <p class="action-dialog-description">{{ gettext("Create a child page or append to a page. Include the destination page link in your message.") }}</p>
-        <p id="notionStatus" role="status"></p>
-        <div class="notion-controls">
-            <button type="button" id="connectNotion" class="project-tool-btn">{{ gettext("Connect Notion") }}</button>
-            <button type="button" id="disconnectNotion" class="project-tool-btn" hidden>{{ gettext("Disconnect") }}</button>
-            <label><input type="checkbox" id="useNotion" disabled> {{ gettext("Use in this chat") }}</label>
-        </div>
+        <section class="notion-connection" aria-labelledby="notionHeading">
+            <div class="notion-identity">
+                <span class="notion-mark" aria-hidden="true">N</span>
+                <div class="notion-account">
+                    <h3 id="notionHeading">Notion</h3>
+                    <p id="notionStatus" role="status"></p>
+                </div>
+                <div class="notion-connection-actions">
+                    <button type="button" id="connectNotion" class="notion-button notion-button-primary">{{ gettext("Connect Notion") }}</button>
+                    <button type="button" id="disconnectNotion" class="notion-button notion-button-secondary" hidden>{{ gettext("Disconnect") }}</button>
+                </div>
+            </div>
+            <p class="notion-description">{{ gettext("Create a child page or append to a page. Include the destination page link in your message.") }}</p>
+            <label class="notion-toggle-row" for="useNotion">
+                <span>{{ gettext("Use in this chat") }}</span>
+                <input type="checkbox" role="switch" class="notion-switch" id="useNotion" disabled>
+            </label>
+        </section>
         <p id="notionSharing" class="action-dialog-description" hidden>{{ gettext("You use your own connection. Messages in this project are shared with its members.") }}</p>
         <section id="notionDrafts" aria-live="polite"></section>
     </div>

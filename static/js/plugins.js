@@ -56,6 +56,10 @@ const notionPanel = (() => {
         node.textContent = text;
         return node;
     }
+    function setStatus(message, tone = "default") {
+        status.textContent = message;
+        status.dataset.tone = tone;
+    }
     const states = {
         pending: gettext("Awaiting approval"),
         running: gettext("Submitted; check Notion before retrying"),
@@ -66,23 +70,32 @@ const notionPanel = (() => {
     function render(action) {
         const card = document.createElement("article");
         card.className = "notion-preview";
+        card.dataset.status = action.status;
         const preview = action.preview;
-        card.append(element("h4", action.tool === "notion-create-pages" ? gettext("Create page") : gettext("Append to page")));
+        const header = document.createElement("header");
+        header.className = "notion-preview-header";
+        const state = element("p", states[action.status] || action.status);
+        state.className = "notion-preview-status";
+        header.append(element("h4", action.tool === "notion-create-pages" ? gettext("Create page") : gettext("Append to page")), state);
+        card.append(header);
         card.append(element("small", preview.workspace + " · " + preview.target));
         if (preview.title) card.append(element("strong", preview.title));
-        card.append(element("pre", preview.content), element("p", states[action.status] || action.status));
+        card.append(element("pre", preview.content));
+        const footer = document.createElement("footer");
+        footer.className = "notion-preview-footer";
         if (action.status === "completed" && action.result?.startsWith("https://www.notion.so/")) {
             const link = element("a", gettext("Open in Notion"));
+            link.className = "notion-button notion-button-secondary";
             link.href = action.result;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
-            card.append(link);
+            footer.append(link);
         }
         if (action.status === "pending") {
             for (const [approve, label] of [[true, gettext("Confirm write")], [false, gettext("Cancel")]]) {
                 const button = element("button", label);
                 button.type = "button";
-                button.className = "project-tool-btn";
+                button.className = "notion-button " + (approve ? "notion-button-primary" : "notion-button-secondary");
                 button.onclick = async () => {
                     const context = scope();
                     card.querySelectorAll("button").forEach(b => b.disabled = true);
@@ -92,20 +105,23 @@ const notionPanel = (() => {
                     } catch (error) {
                         if (context === scope()) {
                             await open();
-                            status.textContent = error.message;
+                            setStatus(error.message, "error");
                         }
                     }
                 };
-                card.append(button);
+                footer.append(button);
             }
         }
+        if (footer.childElementCount) card.append(footer);
         return card;
     }
     async function open() {
         if (!currentUser) { openAuthModal("signin"); return; }
         const context = scope(), ticket = ++generation;
         if (!dialog.open) dialog.showModal();
-        status.textContent = gettext("Loading…");
+        setStatus(gettext("Loading…"));
+        dialog.dataset.connection = "loading";
+        dialog.setAttribute("aria-busy", "true");
         drafts.replaceChildren();
         toggle.disabled = connect.disabled = disconnect.disabled = true;
         document.getElementById("notionSharing").hidden = !activeProjectId;
@@ -114,11 +130,12 @@ const notionPanel = (() => {
             if (context !== scope() || ticket !== generation) return;
             const item = catalog.plugins.find(p => p.id === "notion");
             const connected = item.status === "connected";
+            dialog.dataset.connection = item.configured ? item.status : "unconfigured";
             workspaceVersion = item.version;
             const keepNew = chat.new_chat && provisional && selection?.scope === context && selection.version === item.version;
             select(connected && (chat.enabled || keepNew) ? item.version : null, keepNew);
-            status.textContent = item.configured ? gettext("Connect your Notion workspace.") : gettext("Notion is not configured on this server.");
-            if (connected) status.textContent = item.account;
+            setStatus(item.configured ? gettext("Connect your Notion workspace.") : gettext("Notion is not configured on this server."));
+            if (connected) setStatus(item.account);
             toggle.disabled = !connected;
             connect.disabled = !item.configured;
             connect.hidden = connected;
@@ -126,7 +143,9 @@ const notionPanel = (() => {
             disconnect.disabled = false;
             drafts.replaceChildren(...chat.actions.map(render));
         } catch (error) {
-            if (ticket === generation) status.textContent = error.message;
+            if (ticket === generation && context === scope()) setStatus(error.message, "error");
+        } finally {
+            if (ticket === generation) dialog.setAttribute("aria-busy", "false");
         }
     }
     toggle.onchange = async () => {
@@ -136,7 +155,7 @@ const notionPanel = (() => {
             const data = await api(chatPath(), "PUT", {enabled, version: workspaceVersion});
             if (context === scope()) select(enabled ? workspaceVersion : null, data.new_chat);
         } catch (error) {
-            if (context === scope()) { select(null); status.textContent = error.message; }
+            if (context === scope()) { select(null); setStatus(error.message, "error"); }
         } finally {
             if (context === scope()) toggle.disabled = false;
         }
@@ -148,7 +167,7 @@ const notionPanel = (() => {
             const url = new URL(data.url);
             if (url.origin !== "https://mcp.notion.com") throw new Error(gettext("Invalid Notion address."));
             location.assign(url.href);
-        } catch (error) { status.textContent = error.message; connect.disabled = false; }
+        } catch (error) { setStatus(error.message, "error"); connect.disabled = false; }
     };
     disconnect.onclick = async () => {
         disconnect.disabled = true;
@@ -156,8 +175,8 @@ const notionPanel = (() => {
             const result = await api("/notion/connection", "DELETE");
             select(null);
             await open();
-            if (!result.revoked) status.textContent = gettext("Disconnected in Tit. Review access in Notion settings.");
-        } catch (error) { status.textContent = error.message; disconnect.disabled = false; }
+            if (!result.revoked) setStatus(gettext("Disconnected in Tit. Review access in Notion settings."));
+        } catch (error) { setStatus(error.message, "error"); disconnect.disabled = false; }
     };
     return {
         open, restore, reset,
@@ -180,7 +199,7 @@ const notionPanel = (() => {
             url.searchParams.delete("notion");
             history.replaceState(null, "", url);
             await open();
-            if (outcome === "failed") status.textContent = gettext("Connection cancelled or expired. Connect again.");
+            if (outcome === "failed") setStatus(gettext("Connection cancelled or expired. Connect again."), "error");
         }
     };
 })();
