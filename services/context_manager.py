@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import config as cfg
 
-import os
 from typing import Any, Sequence
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
 
 # Giữ lại số lượt trò chuyện gần nhất (mặc định 10 lượt, thoải mái trong context window lớn của LLM)
-DEFAULT_MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", str(cfg.DEFAULT_HISTORY_TURNS)))
+DEFAULT_MAX_HISTORY_TURNS = cfg.DEFAULT_HISTORY_TURNS
 
 
 

@@ -179,7 +179,7 @@ flowchart TD
    - Graph tải trạng thái `AgentState` từ MongoDB Checkpointer ứng với `thread_id`.
    - Node `chatbot` tiếp nhận danh sách tin nhắn.
 4. **Tiền xử lý tối ưu hóa Context (`context_manager.py`):**
-   - **Trimming:** Giữ $N$ lượt gần nhất (`MAX_HISTORY_TURNS = 2`), tóm tắt các lượt cũ đưa vào `SystemMessage`.
+   - **Trimming:** Giữ $N$ lượt gần nhất (`config.DEFAULT_HISTORY_TURNS = 10`), chọn ngữ cảnh trước khi gọi model.
    - **Pruning:** Xóa kết quả công cụ cũ (web search, RAG) từ các lượt trước; chỉ giữ lượt hỏi-đáp sạch.
    - **Tách context theo tác vụ:** Nhận diện tác vụ tài liệu độc lập; nhận diện ngoại lệ dịch tiếp nối (nếu lượt trước vừa tóm tắt và lượt này yêu cầu dịch/tóm tắt bằng tiếng Việt thì giữ nguyên lịch sử).
    - **Enforce Budget:** Tính toán tổng token (System + Tools + History + Output) và cắt ngắn nếu vượt ngưỡng an toàn theo model (ví dụ: $\le 2.800$ tokens đối với model 120B).
@@ -294,7 +294,7 @@ flowchart LR
 - **Hàm:** `group_messages_into_turns`, `summarize_old_messages`, `trim_conversation_history`, `_deduplicate_summary_lines`.
 - **Cơ chế:**
   - Nhóm tin nhắn thành các lượt hội thoại (`turns`).
-  - Giữ lại tối đa `DEFAULT_MAX_HISTORY_TURNS = 2` lượt gần nhất trong bộ nhớ tích cực.
+  - Giữ lại tối đa `config.DEFAULT_HISTORY_TURNS = 10` lượt gần nhất trong ngữ cảnh gửi model.
   - Các lượt cũ hơn được chuyển cho hàm `summarize_old_messages` để tóm tắt thành các gạch đầu dòng ngắn gọn (bảo toàn sở thích, thông tin cá nhân, tên riêng, chủ đề cốt lõi).
   - **Chống phình to & trùng lặp (Deduplication):** Sử dụng thuật toán `_deduplicate_summary_lines` chuẩn hóa gạch đầu dòng và loại bỏ trùng lặp ngữ nghĩa, ngăn chặn hiện tượng tóm tắt bị nhân bản lặp đi lặp lại qua nhiều lượt chat.
   - **Lọc sạch dữ liệu tạm (Ephemeral Media Filter):** Tuyệt đối không đưa mô tả hình ảnh tạm thời, OCR dumps hoặc văn bản tài liệu đã upload vào tóm tắt hội thoại dài hạn.
@@ -496,7 +496,7 @@ def route_after_tools(state: AgentState) -> str:
 - Node `emit_summary_node` nhận chuỗi kết quả và tạo ngay `AIMessage(content=...)`, sau đó chuyển thẳng tới `END`.
 - Trình duyệt nhận token qua SSE mượt mà như một câu trả lời hoàn chỉnh.
 - Lịch sử chat và MongoDB checkpoint vẫn lưu đầy đủ bản tóm tắt để phục vụ các câu hỏi tiếp theo.
-- Có thể bật/tắt linh hoạt qua biến môi trường `SUMMARY_DIRECT_RETURN=1`.
+- Bật/tắt bằng `SUMMARY_DIRECT_RETURN = True/False` trong [config.py](config.py).
 
 ---
 
@@ -902,8 +902,7 @@ SMTP_USE_SSL=false
 # ===========================================================================
 # Context Optimization & Token Budgeting (context_manager.py)
 # ===========================================================================
-# Số lượt chat gần nhất giữ trong active context trước khi tóm tắt (mặc định: 2 turns)
-MAX_HISTORY_TURNS=2
+# Số lượt chat được cấu hình trong config.py: DEFAULT_HISTORY_TURNS = 10
 
 # Ngân sách token tối đa cho mỗi lượt gọi LLM (hiệu chuẩn an toàn cho ngưỡng 8.000 TPM)
 MAX_CONTEXT_TOKENS=2800
@@ -920,11 +919,8 @@ MAX_TOOL_RESULT_TOKENS=1000
 # Ngân sách token đầu vào an toàn cho 1 chunk tóm tắt (hiệu chuẩn theo 8.000 TPM limit)
 SUMMARIZATION_MAX_INPUT_TOKENS=3500
 
-# Trả thẳng bản tóm tắt qua node emit_summary, bypass lượt gọi LLM re-run thứ hai (1 = bật, 0 = tắt)
-SUMMARY_DIRECT_RETURN=1
-
-# Số luồng chạy song song tối đa nếu bật chế độ parallel
-SUMMARIZATION_MAX_WORKERS=4
+# Cấu hình trong config.py: SUMMARY_DIRECT_RETURN = True,
+# SUMMARY_WORKERS = 2, SUMMARY_STAGGER_SECONDS = 0.3
 
 # ===========================================================================
 # Cấu hình OCR PDF Scan (rag.py)

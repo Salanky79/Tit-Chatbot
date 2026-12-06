@@ -17,7 +17,7 @@ from utils.token_utils import CHARS_PER_TOKEN, estimate_prompt_tokens, estimate_
 
 @dataclass(frozen=True)
 class SummarySettings:
-    """Validate environment configuration per request, rather than at import."""
+    """Validate token budgets and config.py scheduling settings per request."""
 
     input_tokens: int = DEFAULT_INPUT_TOKEN_BUDGET
     reduce_tokens: int = REDUCE_INPUT_TOKEN_BUDGET
@@ -28,7 +28,7 @@ class SummarySettings:
         if self.input_tokens < cfg.MIN_SUMMARY_BUDGET or self.reduce_tokens < cfg.MIN_SUMMARY_BUDGET:
             raise ValueError(f"Summary input and reduce budgets must be at least {cfg.MIN_SUMMARY_BUDGET} tokens.")
         if self.workers < 1:
-            raise ValueError("SUMMARIZATION_MAX_WORKERS must be positive.")
+            raise ValueError("SUMMARY_WORKERS must be positive.")
         if not math.isfinite(self.stagger_seconds) or self.stagger_seconds < 0:
             raise ValueError("Summary stagger must be finite and non-negative.")
 
@@ -38,8 +38,8 @@ class SummarySettings:
             input_tokens=int(os.getenv("SUMMARIZATION_MAX_INPUT_TOKENS", str(DEFAULT_INPUT_TOKEN_BUDGET)))
             if input_tokens is None else input_tokens,
             reduce_tokens=int(os.getenv("SUMMARIZATION_REDUCE_INPUT_TOKENS", str(REDUCE_INPUT_TOKEN_BUDGET))),
-            workers=int(os.getenv("SUMMARIZATION_MAX_WORKERS", str(cfg.SUMMARY_WORKERS))),
-            stagger_seconds=float(os.getenv("SUMMARIZATION_SUBMIT_STAGGER_S", str(cfg.SUMMARY_STAGGER_SECONDS))),
+            workers=cfg.SUMMARY_WORKERS,
+            stagger_seconds=cfg.SUMMARY_STAGGER_SECONDS,
         )
 
 

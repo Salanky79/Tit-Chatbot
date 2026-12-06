@@ -135,7 +135,7 @@ Khi người dùng tải lên tài liệu và yêu cầu tóm tắt:
 `agent.py` thiết kế cơ chế Bypass thông minh thông qua biến `SUMMARY_DIRECT_RETURN`, hàm định tuyến `route_after_tools` và node `emit_summary_node`:
 
 ```python
-SUMMARY_DIRECT_RETURN = os.getenv("SUMMARY_DIRECT_RETURN", "1").lower() not in ("0", "false", "no")
+from config import SUMMARY_DIRECT_RETURN  # True/False, cấu hình trực tiếp trong config.py
 SUMMARY_TOOL_NAME = "summarize_uploaded_document"
 
 def route_after_tools(state: AgentState) -> str:
