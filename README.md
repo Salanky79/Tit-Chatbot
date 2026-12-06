@@ -206,7 +206,7 @@ flowchart TD
     SaveImg --> ChromaImg["Lưu Document vào ChromaDB (file_type: image)"]
 
     CheckType -->|Tài liệu: PDF, DOCX, TXT, MD, PY, CSV| DocFlow["Lưu vào uploads/"]
-    DocFlow --> Dispatcher["_load_documents (rag.py)"]
+    DocFlow --> Dispatcher["_load_documents (rag_helpers.py)"]
     
     Dispatcher -->|PDF| PDFReader["_read_pdf (pypdf + PyMuPDF OCR fallback)"]
     Dispatcher -->|DOCX| DOCXReader["_read_docx (docx2txt)"]
@@ -221,7 +221,7 @@ flowchart TD
     DOCXReader --> Splitter
     TextReader --> Splitter
 
-    Splitter --> Embeddings["HuggingFaceEmbeddings (paraphrase-multilingual local CPU)"]
+    Splitter --> Embeddings["HuggingFaceEmbeddings (BGE-M3, 1024 chiều, local CPU)"]
     Embeddings --> ChromaDocs["Lưu vào ChromaDB kèm metadata (thread_id, page, source, index)"]
     ChromaDocs --> Response["Trả JSON: success, chunks count, pages count"]
 ```
@@ -522,7 +522,7 @@ sequenceDiagram
     UI->>API: GET /conversations hoặc POST /chat/stream
     API->>DAL: get_session(session_id) -> user_id
     API->>DAL: list_conversations(user_id) [Lọc riêng biệt]
-    API->>Chroma: retrieve_from_rag(query, thread_id, user_id)
+    API->>Chroma: search_rag(query, thread_id, user_id)
     Note over Chroma: Filter: {"$and": [{"thread_id": ...}, {"user_id": ...}]}
     Chroma-->>API: Chỉ trả về chunks thuộc về user_id
     API-->>UI: Stream SSE câu trả lời cô lập an toàn
@@ -545,7 +545,7 @@ sequenceDiagram
 | Tầng cô lập | Cơ chế hiện thực | Hành vi bảo vệ & Phạm vi hoạt động |
 |---|---|---|
 | **Tầng 1: Lịch sử Cuộc trò chuyện & Tin nhắn (Conversations & Chat History)** | Gán trường `user_id` vào document `conversations` và `chat_messages` trong MongoDB Atlas. Endpoint `/conversations` chỉ hiển thị danh sách chat của chính user. Endpoint `/history/{thread_id}` và `/conversations/{thread_id}` [DELETE] kiểm tra quyền sở hữu nghiêm ngặt. | Trả về `403 Forbidden: You do not have permission to access/delete this conversation` nếu truy cập trái phép. Người dùng A hoàn toàn không thể xem hoặc can thiệp hội thoại của người dùng B. |
-| **Tầng 2: Tài liệu & Hình ảnh Upload (RAG Vectorstore & Image Catalog)** | Gán `user_id` vào trường metadata của từng chunk vector tài liệu (`add_document_to_rag`) và bản ghi ảnh (`add_image_to_rag`). Các hàm truy xuất `retrieve_from_rag`, `get_document_chunks`, `list_document_sources`, `list_uploaded_images` tự động áp dụng bộ lọc ChromaDB: `{"$and": [{"thread_id": thread_id}, {"user_id": str(user_id)}]}`. | Dù hai người dùng có trùng tên file hoặc cùng làm việc trên hệ thống, Agent của người dùng này không bao giờ truy vấn nhầm hoặc đọc được nội dung tài liệu của người dùng khác. |
+| **Tầng 2: Tài liệu & Hình ảnh Upload (RAG Vectorstore & Image Catalog)** | `search_rag`, `get_document_chunks`, `list_text_uploads`, `list_uploaded_images` áp dụng scope cá nhân theo user/chat hoặc scope project đã xác thực. | File cá nhân của An không xuất hiện trong scope cá nhân của Bình, kể cả cùng thread. File project được chia sẻ theo quyền thành viên. |
 | **Tầng 3: Ký ức Dài hạn Toàn diện (Cross-Chat Long-term Memory with User Isolation)** | Công cụ `remember_this` và `recall_memory` liên kết ký ức trực tiếp với `user_id` (nếu không có sẵn, tự động tra cứu chủ sở hữu cuộc trò chuyện từ `get_conversation(thread_id)`). Ký ức được lưu và tìm kiếm trên **toàn bộ các cuộc trò chuyện của User đó** (`{"user_id": str(user_id)}`). | **Nhớ xuyên suốt mọi cuộc trò chuyện:** Khi người dùng nói *"Nhớ rằng tôi tên là Sơn"* ở Chat 1, sang Chat 2 hỏi *"Tôi tên là gì?"*, AI vẫn nhớ và trả lời chính xác. Tuyệt đối cô lập giữa các user khác nhau. |
 
 #### Chi tiết Cơ chế Ký ức Dài hạn Xuyên Cuộc trò chuyện (Cross-Chat Memory Mechanism)
@@ -627,14 +627,19 @@ Hệ thống đã được tái cấu trúc theo mô hình **Lazy Singleton (PEP
   7. `web_search`: Công cụ tìm kiếm web thời gian thực qua Tavily Search API.
 
 ### 6.5. Xử lý Tài liệu, OCR & Vector Store (`rag.py`)
-- Khởi tạo `HuggingFaceEmbeddings` chạy cục bộ trên CPU với `local_files_only=True` theo cơ chế **Lazy Singleton**, loại bỏ treo ứng dụng khi import.
+- Khởi tạo BGE-M3 chạy trên CPU theo cơ chế lazy singleton, ưu tiên cache local; mỗi vector có 1.024 chiều và đầu vào được kiểm tra bằng tokenizer thật.
 - Quản lý ChromaDB vectorstore tại thư mục `chroma_db_hf`.
 - Đọc tài liệu:
   - `_read_pdf`: Trích xuất text từng trang; tự động kích hoạt PyMuPDF + Tesseract OCR khi số ký tự $< 40$ (hỗ trợ song ngữ `vie+eng` ở độ phân giải 300 DPI).
   - `_read_docx`: Dùng `docx2txt`.
   - `_read_text`: Đọc file UTF-8 (`.txt`, `.md`, `.py`, `.csv`).
-- Chunking: `RecursiveCharacterTextSplitter` với `chunk_size=900`, `chunk_overlap=150`, bảo tồn metadata: `thread_id`, `user_id`, `source`, `page`, `chunk_index`, `start_index`.
-- Các hàm tra cứu với User Isolation filter: `retrieve_from_rag`, `get_document_chunks`, `list_document_sources`, `add_image_to_rag`, `list_uploaded_images`.
+- Chunking: `RecursiveCharacterTextSplitter` với `chunk_size=900`, `chunk_overlap=150` ký tự, giữ trang và vị trí bắt đầu để đọc lại đúng thứ tự.
+- Upload tự gọi nguyên `summarize_documents()` cùng prompt, map-reduce, checkpoint và cache đang dùng cho tool tóm tắt. Hết quota thì giữ file/tiến độ; yêu cầu tóm tắt lại sẽ làm tiếp phần thiếu. Chỉ dùng summary hoàn tất để tìm kiếm.
+- Truy xuất hai tầng bằng cosine threshold: mặc định `0.45` cho tóm tắt và `0.50` cho chunk; lấy mọi chunk đạt ngưỡng, không dùng top-k cố định. RAG và memory MongoDB dùng chung loader BGE-M3 1.024 chiều, cache trên ổ đĩa và một model trong RAM cho mỗi process. Chi tiết: [BGE-M3 dùng chung](research/shared-embedding-model.md).
+- Các hàm tra cứu theo scope: `search_rag`, `get_document_chunks`, `list_text_uploads`, `list_uploaded_images`.
+- `rag.py` giữ luồng upload, quản lý, retrieve và chuẩn bị context; `rag_helpers.py` chứa reader, chia chunk, phân trang Chroma, cosine và xử lý nhãn nguồn; `rag_embeddings.py` load model dùng chung. `search_rag()` vẫn chứa trọn luồng lọc summary/chunk và fallback; các helper được import trực tiếp.
+
+[Luồng triển khai, schema metadata, cấu hình, phân quyền và kiểm tra RAG hai tầng](research/document-summary-rag.md).
 
 ### 6.6. Tóm tắt đệ quy thích ứng & đa luồng (`summarization.py`)
 

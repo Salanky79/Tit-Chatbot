@@ -189,7 +189,7 @@ class SummaryMongoTests(unittest.TestCase):
                 self.assertIn("final-1", answer, stream.text)
                 self.assertNotIn("map-1", answer)
                 self.assertEqual(events[-1], {"done": True})
-                self.assertEqual(invoke.called, attempt == 0)
+                self.assertFalse(invoke.called)
             self.assertEqual(self.db.chat_messages.count_documents({"thread_id": "web", "role": "assistant"}), 2)
             job = self.db.summary_jobs.find_one({"document_id": file["document_id"]})
             self.assertEqual(job["expires_at"], self.db.summary_job_checkpoints.find_one({"job_id": job["_id"]})["expires_at"])

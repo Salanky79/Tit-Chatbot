@@ -122,15 +122,21 @@ JOB_FIELDS = tuple(f"context.{name}" for name in SCOPE_FIELDS) + ("document_id",
 
 
 # Tài liệu, ChromaDB, OCR và tra cứu
-EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+EMBEDDING_MODEL = "BAAI/bge-m3"
+EMBEDDING_REVISION = "5617a9f61b028005a4858fdac845db406aefb181"
 EMBEDDING_DEVICE = "cpu"
+EMBEDDING_CACHE_DIR = os.getenv("EMBEDDING_CACHE_DIR", str(PROJECT_DIR / ".cache" / "huggingface" / "hub"))
+EMBEDDING_BATCH_SIZE = _env_int("EMBEDDING_BATCH_SIZE", 2, 1)
+EMBEDDING_MAX_INPUT_TOKENS = 8192
 CHROMA_DIR = "chroma_db_hf"
 CHROMA_COLLECTION = "agentic_chatbot_docs_hf"
 DOCUMENT_EXTENSIONS = (".pdf", ".docx", ".txt", ".md", ".py", ".csv")
 TEXT_EXTENSIONS = (".txt", ".md", ".py", ".csv")
 RAG_CHUNK_CHARS = 900
 RAG_OVERLAP_CHARS = 150
-RAG_TOP_K = 4
+RAG_DOCUMENT_THRESHOLD = _env_float("RAG_DOCUMENT_THRESHOLD", 0.45, -1.0, finite=True)
+RAG_CHUNK_THRESHOLD = _env_float("RAG_CHUNK_THRESHOLD", 0.50, -1.0, finite=True)
+RAG_SCAN_BATCH_SIZE = _env_int("RAG_SCAN_BATCH_SIZE", 256, 1)
 OCR_MIN_TEXT_CHARS = 40
 OCR_DPI = 300
 OCR_LANGUAGES = "vie+eng"

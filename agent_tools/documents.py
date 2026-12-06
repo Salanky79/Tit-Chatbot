@@ -22,10 +22,12 @@ from agent_tools.context import (
 from services.image_analysis import analyze_image as _analyze_image
 from services.language import normalize_summary_language
 from services.rag import (
+    complete_document_summary,
     get_document_chunks as _get_document_chunks,
     list_text_uploads,
     list_uploaded_images as _list_uploaded_images,
-    retrieve_from_rag as _retrieve_from_rag,
+    prepare_rag_context,
+    search_rag as _search_rag,
 )
 from services.summarization import SummaryResult, summarize_documents as _summarize_documents
 from services.token_limit_handler import (
@@ -41,7 +43,7 @@ get_current_user_id = tool_callable("get_current_user_id", _get_current_user_id)
 analyze_image = tool_callable("analyze_image", _analyze_image)
 get_document_chunks = tool_callable("get_document_chunks", _get_document_chunks)
 list_uploaded_images = tool_callable("list_uploaded_images", _list_uploaded_images)
-retrieve_from_rag = tool_callable("retrieve_from_rag", _retrieve_from_rag)
+search_rag = tool_callable("search_rag", _search_rag)
 summarize_documents = tool_callable("summarize_documents", _summarize_documents)
 format_tool_limit_notice = tool_callable("format_tool_limit_notice", _format_tool_limit_notice)
 is_daily_token_limit = tool_callable("is_daily_token_limit", _is_daily_token_limit)
@@ -63,14 +65,16 @@ def search_uploaded_documents(query: str) -> str:
     Use this tool ONLY to answer specific factual questions or retrieve
     relevant excerpts from an uploaded PDF, DOCX, TXT, Markdown, CSV, or Python file.
     """
-    return retrieve_from_rag(
+    documents, cross_thread = search_rag(
         query=query,
         thread_id=get_current_thread_id(),
         user_id=get_current_user_id() or None,
         project_id=get_current_project_id() or None,
         current_chat_only=get_current_project_memory_mode() == "current_chat_only",
         source=get_current_attachment_source() or None,
+        document_id=get_attachment_document_id() or None,
     )
+    return prepare_rag_context(query, documents, get_current_model_name(), cross_thread=cross_thread)
 
 
 
@@ -193,17 +197,21 @@ def _summarize_upload(filename: str, target_language: str) -> SummaryResult:
         else:
             return SummaryResult(f'Multiple uploads are named "{selected}". Attach the intended file.', "clarification")
 
+        chunks = get_document_chunks(selected, thread_id, document_id=document_id, **scope)
+        source = chunks[0].metadata
         result = summarize_documents(
-            lambda: get_document_chunks(selected, thread_id, document_id=document_id, **scope),
+            chunks,
             target_language=language,
             job_context={
-                "user_id": str(user_id or ""), "thread_id": thread_id,
-                "project_id": str(project_id or ""), "document_id": document_id,
+                "user_id": str(source.get("user_id", user_id or "")),
+                "thread_id": source.get("thread_id", thread_id),
+                "project_id": str(source.get("project_id", project_id or "")), "document_id": document_id,
                 "model": get_current_model_name(),
             },
         )
         if result.status == "partial":
             return result
+        complete_document_summary(document_id, result.text, thread_id, **scope)
         if language == "Vietnamese":
             prefix = f'{SUMMARY_RESULT_PREFIX_VI}"{selected}":\n\n'
         else:

@@ -2625,6 +2625,9 @@ msgstr "Kết nối đã bị hủy, không hợp lệ hoặc đã hết hạn."
 msgid "Notion connection changed. Reopen the plugin."
 msgstr "Kết nối Notion đã thay đổi. Hãy mở lại plugin."
 
+msgid "Request a summary of this file again to continue; you do not need to upload it again."
+msgstr "Hãy yêu cầu tóm tắt lại file này để tiếp tục; bạn không cần tải file lên lại."
+
 #~ msgid "Connection error while renaming the conversation."
 #~ msgstr "Lỗi kết nối khi đổi tên cuộc trò chuyện."
 

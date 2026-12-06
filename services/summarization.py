@@ -148,6 +148,7 @@ def summarize_documents(
     input_token_budget: int | None = None, target_language: str = cfg.SUMMARY_LANGUAGE,
     job_context: dict[str, str] | None = None,
 ) -> SummaryResult:
+    """Use the same single/map-reduce pipeline for uploads and user requests."""
     language = normalize_summary_language(target_language)
     store = None
     if job_context:

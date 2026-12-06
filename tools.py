@@ -24,9 +24,8 @@ from storage.database import (
 )
 from services.rag import (
     get_document_chunks,
-    list_document_sources,
     list_uploaded_images,
-    retrieve_from_rag,
+    search_rag,
 )
 from services.image_analysis import analyze_image
 from services.summarization import summarize_documents

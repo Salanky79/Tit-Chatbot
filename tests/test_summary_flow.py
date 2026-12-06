@@ -9,6 +9,7 @@ os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 
 from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.documents import Document
 from pymongo.errors import DuplicateKeyError
 
 import agent
@@ -84,7 +85,7 @@ class SummaryFlowTests(unittest.TestCase):
     def test_tool_database_failure_is_safe_and_terminal(self):
         with (
             patch.object(documents, "list_text_uploads", return_value={"id": "NguyenThaiSon_CV.pdf"}),
-            patch.object(documents, "get_document_chunks", return_value=[object()]),
+            patch.object(documents, "get_document_chunks", return_value=[Document(page_content="source")]),
             patch.object(documents, "summarize_documents", side_effect=DuplicateKeyError("job_id: null")) as summarize,
             self.assertLogs(documents.logger, level="ERROR"),
         ):

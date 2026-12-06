@@ -45,16 +45,10 @@ def ensure_eval_run_dir(run_id: str, *, base_dir: Path | None = None) -> Path:
 # =============================================================================
 
 class RecordingVectorStore:
-    """Transparent delegate that records Documents returned by real retrieval."""
+    """Transparent delegate for a store isolated from application data."""
 
     def __init__(self, store: Any):
         self._store = store
-        self.last_search_results: list[Any] = []
-
-    def similarity_search(self, *args: Any, **kwargs: Any) -> list[Any]:
-        results = self._store.similarity_search(*args, **kwargs)
-        self.last_search_results = list(results or [])
-        return results
 
     def add_documents(self, *args: Any, **kwargs: Any) -> Any:
         return self._store.add_documents(*args, **kwargs)
@@ -181,19 +175,19 @@ class RAGEvaluationTarget:
         if not question:
             raise ValueError("Evaluation target requires a non-empty question.")
         thread_id = f"rag-eval-{_safe_component(self.run_id)}"
-        with use_eval_vectorstore(self.rag_module, self.eval_store) as store:
-            retrieved_text = self.rag_module.retrieve_from_rag(
+        with use_eval_vectorstore(self.rag_module, self.eval_store):
+            documents, _ = self.rag_module.search_rag(
                 query=question,
                 thread_id=thread_id,
                 user_id=None,
             )
             contexts = []
-            for rank, doc in enumerate(store.last_search_results, start=1):
+            for rank, doc in enumerate(documents, start=1):
                 metadata = getattr(doc, "metadata", {}) or {}
                 context_id = str(
-                    metadata.get("id")
+                    doc.id
                     or f"{metadata.get('document_id', 'doc')}:"
-                    f"{metadata.get('page', 1)}:{metadata.get('chunk_index', rank)}"
+                    f"{metadata.get('page', 1)}:{metadata.get('start_index', rank)}"
                 )
                 contexts.append({
                     "context_id": context_id,
@@ -203,15 +197,6 @@ class RAGEvaluationTarget:
                     "rank": rank,
                     "document_id": metadata.get("document_id"),
                 })
-        if not contexts and retrieved_text and not retrieved_text.startswith("No relevant"):
-            contexts = [{
-                "context_id": "retrieval_text",
-                "text": retrieved_text,
-                "source": "formatted_retrieval_result",
-                "page": None,
-                "rank": 1,
-                "document_id": None,
-            }]
         system, user = _messages(question, contexts)
         messages = [
             {"role": "system", "content": system},

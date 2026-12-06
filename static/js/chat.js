@@ -2166,7 +2166,7 @@
             }
         }
 
-        if (attachment && !message) {
+        if (attachment && (!message || uploadResult.status === "partial")) {
             addMessage("user", `📎 ${attachment.name}`, activeProjectId ? (currentUser?.full_name || currentUser?.username || "") : "");
             addMessage("assistant", uploadResult.message);
             sendBtn.disabled = false;
