@@ -33,7 +33,7 @@ Hệ thống `evaluation/rag_eval/` áp dụng mô hình đánh giá **RAG Triad
 | Thành Phần Trên Hình | Thành Phần Trong Code (`evaluation/rag_eval/`) | Mô Tả Chi Tiết |
 | :--- | :--- | :--- |
 | **Documents** | `RAG_TEST_DOCUMENTS` ([dataset.py](file:///d:/Tit-Chatbot/evaluation/rag_eval/dataset.py#L17-L49)) | 2 văn bản mẫu (`eval_manual`, `eval_security`) được nạp qua `services.rag.add_document_to_rag()`. |
-| **Search** | `retrieve_from_rag()` + `RecordingVectorStore` ([target.py](file:///d:/Tit-Chatbot/evaluation/rag_eval/target.py#L36-L46)) | Tìm kiếm tương đồng vector trên ChromaDB tạm thời (cách ly hoàn toàn với DB thật). |
+| **Search** | `search_rag()` qua [target.py](../evaluation/rag_eval/target.py) | Đọc trực tiếp danh sách chunk đạt threshold từ ChromaDB đánh giá riêng, cách ly kho ứng dụng. |
 | **Question** | `example["inputs"]["question"]` ([dataset.py](file:///d:/Tit-Chatbot/evaluation/rag_eval/dataset.py#L51-L161)) | Câu hỏi đầu vào từ bộ 10 test cases tiếng Việt. |
 | **Relevant documents** | `outputs["contexts"]` ([target.py](file:///d:/Tit-Chatbot/evaluation/rag_eval/target.py#L164-L188)) | Danh sách chunks mà `RecordingVectorStore` ghi lại trực tiếp từ kết quả `similarity_search()`. |
 | **Context Window + LLM** | `RAGEvaluationTarget.__call__()` + `ChatGroq` ([target.py](file:///d:/Tit-Chatbot/evaluation/rag_eval/target.py#L94-L210)) | Đóng gói `question` và `contexts` vào prompt chuẩn, gọi `ChatGroq(temperature=0)` để sinh câu trả lời. |
@@ -67,7 +67,7 @@ flowchart LR
 
     subgraph Execution["3. Target Pipeline (target.py)"]
         Index["index_documents()\nGọi services.rag.add_document_to_rag()"]
-        Retrieve["retrieve_from_rag()\nGọi similarity_search() & ghi lại chunks"]
+        Retrieve["search_rag()\nNhận trực tiếp tất cả chunk đạt threshold"]
         Generate["ChatGroq (temperature=0)\nSinh answer chỉ từ contexts"]
     end
 

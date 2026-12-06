@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from services.i18n import gettext
+
 import config as cfg
 import logging
 
@@ -43,7 +45,7 @@ def _require_user(request: Request) -> dict | JSONResponse:
     user = get_current_user(request)
     if not user:
         return JSONResponse(
-            {"success": False, "error": "Vui lòng đăng nhập để sử dụng Personalization."},
+            {"success": False, "error": gettext("Sign in to use personalization.")},
             status_code=401,
         )
     return user
@@ -79,7 +81,7 @@ async def patch_personalization(request: Request):
     try:
         data = await request.json()
     except Exception:
-        return JSONResponse({"success": False, "error": "Dữ liệu JSON không hợp lệ."}, status_code=400)
+        return JSONResponse({"success": False, "error": gettext("Invalid JSON body.")}, status_code=400)
 
     try:
         updated_user = update_user_personalization(
@@ -89,15 +91,15 @@ async def patch_personalization(request: Request):
         )
         return {
             "success": True,
-            "message": "Đã lưu cài đặt Personalization!",
+            "message": gettext("Personalization settings saved!"),
             "personalization": updated_user.get("personalization"),
             "user": _serialize_user(updated_user),
         }
     except ValueError as exc:
         return JSONResponse({"success": False, "error": str(exc)}, status_code=400)
-    except Exception as exc:
+    except Exception:
         logger.exception("Lỗi lưu cài đặt Personalization:")
-        return JSONResponse({"success": False, "error": str(exc)}, status_code=500)
+        return JSONResponse({"success": False, "error": gettext("Could not save personalization settings.")}, status_code=500)
 
 
 
@@ -115,9 +117,9 @@ async def create_memory_summary(request: Request):
     try:
         result = summarize_user_memories(str(user["id"]))
         return {"success": True, **result}
-    except Exception as exc:
+    except Exception:
         logger.exception("Lỗi tóm tắt bộ nhớ cá nhân:")
-        return JSONResponse({"success": False, "error": f"Không thể tóm tắt bộ nhớ: {exc}"}, status_code=500)
+        return JSONResponse({"success": False, "error": gettext("Could not summarize your memories.")}, status_code=500)
 
 
 @router.post("/personalization/memory-ai-update")
@@ -130,7 +132,7 @@ async def ai_update_memory(request: Request):
     try:
         data = await request.json()
     except Exception:
-        return JSONResponse({"success": False, "error": "Dữ liệu JSON không hợp lệ."}, status_code=400)
+        return JSONResponse({"success": False, "error": gettext("Invalid JSON body.")}, status_code=400)
 
     instruction = str(data.get("instruction") or "").strip()
     try:
@@ -138,9 +140,9 @@ async def ai_update_memory(request: Request):
         return result
     except ValueError as exc:
         return JSONResponse({"success": False, "error": str(exc)}, status_code=400)
-    except Exception as exc:
+    except Exception:
         logger.exception("Lỗi cập nhật bộ nhớ bằng AI:")
-        return JSONResponse({"success": False, "error": f"Không thể cập nhật bộ nhớ: {exc}"}, status_code=500)
+        return JSONResponse({"success": False, "error": gettext("Could not update memories with AI.")}, status_code=500)
 
 
 
@@ -156,7 +158,7 @@ async def remove_personal_memory(memory_id: str, request: Request):
         return user
 
     if not delete_user_memory_by_id_for_settings(str(user["id"]), memory_id):
-        return JSONResponse({"success": False, "error": "Không tìm thấy mục bộ nhớ này."}, status_code=404)
+        return JSONResponse({"success": False, "error": gettext("This memory was not found.")}, status_code=404)
     return {"success": True}
 
 

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from config import N_
+from services.i18n import gettext
+
 import config as cfg
 import contextvars
 import json
@@ -15,6 +18,9 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from agent_tools.context import set_current_attachment_source
+from services import plugin_actions
+from storage import plugins as plugin_store
+from plugins.notion import PluginError
 
 from api.compat import AppValueProxy, app_callable, app_value
 from storage.projects import get_membership, get_project
@@ -30,7 +36,6 @@ from api.dependencies import (
     handle_partial_stream,
     is_daily_token_limit,
     is_rate_limit,
-    is_vietnamese,
     normalize_model_name,
     resolve_request_language,
     save_chat_message,
@@ -50,7 +55,6 @@ set_current_user_id = app_callable('set_current_user_id', set_current_user_id)
 set_current_model_name = app_callable('set_current_model_name', set_current_model_name)
 set_current_personalization = app_callable('set_current_personalization', set_current_personalization)
 set_current_language = app_callable('set_current_language', set_current_language)
-is_vietnamese = app_callable('is_vietnamese', is_vietnamese)
 save_chat_message = app_callable('save_chat_message', save_chat_message)
 is_daily_token_limit = app_callable('is_daily_token_limit', is_daily_token_limit)
 handle_partial_stream = app_callable('handle_partial_stream', handle_partial_stream)
@@ -289,7 +293,7 @@ def _chat_event_generator(
     user_message: str,
     selected_model: str,
     config: dict[str, Any],
-    user_lang: str = "vi",
+    user_lang: str = cfg.DEFAULT_LANGUAGE,
     project_id: str | None = None,
     project_memory_mode: str = "",
     project_instructions: str = "",
@@ -297,11 +301,13 @@ def _chat_event_generator(
     personalization: dict[str, Any] | None = None,
     attachment_source: str = "",
     attachment_document_id: str = "",
+    plugin_runtime: plugin_actions.Runtime | None = None,
 ) -> Iterator[str]:
     """Stream câu trả lời và giữ ContextVar xuyên suốt mọi lần yield qua threadpool."""
 
     # sao chép context hiện tại để chạy trong threadpool, tránh mất context khi yield ra StreamingResponse
     stream_ctx = contextvars.copy_context()
+    stream_ctx.run(plugin_actions.current_runtime.set, plugin_runtime)
     stream_ctx.run(
         _apply_chat_context, # gọi các hàm thiết lập ContextVar trong context của threadpool
         thread_id=thread_id,
@@ -318,6 +324,7 @@ def _chat_event_generator(
     )
 
     final_answer = "" #tích lũy câu trả lời cuối cùng để lưu vào DB, reasoning sẽ không lưu vào DB
+    image_results = []
     reasoning_splitter = _ReasoningTagSplitter() # tách thẻ <think>...</think> nếu model trả reasoning lẫn vào chunk.content
     stream_sentinel = object() # Một object đánh dấu "hết iterator" dùng làm giá trị fallback cho hàm next(stream_iter, stream_sentinel)
 
@@ -330,13 +337,27 @@ def _chat_event_generator(
 
         # Khởi tạo iterator stream
         stream_iter = stream_ctx.run(
-            lambda: iter(agent.stream(inputs, config=config, stream_mode="messages")) #sử dụng stream_mode="messages" để nhận từng chunk message thay vì toàn bộ message
+            lambda: iter(agent.stream(inputs, config=config, stream_mode=["messages", "custom"]))
         )
         while True:
             item = stream_ctx.run(next, stream_iter, stream_sentinel) #trả về stream_sentinel nếu iterator hết, tránh StopIteration exception
             if item is stream_sentinel:
                 break
-            chunk, metadata = item
+            mode, payload = item
+            if mode == "custom":
+                if isinstance(payload, dict):
+                    for event in ("image_progress", "image_complete", "image_error"):
+                        if event in payload:
+                            if event == "image_complete":
+                                image_results.append(payload[event])
+                            yield sse_data({event: payload[event]})
+                continue
+            # Keep compatibility with message-only iterators used by integrations.
+            chunk, metadata = payload if mode == "messages" else item
+            if plugin_runtime and isinstance(chunk, ToolMessage) and isinstance(chunk.artifact, dict):
+                if chunk.artifact.get("notion_draft"):
+                    yield sse_data({"plugin_event": {"plugin": "notion", "status": "pending",
+                                                    "action_id": chunk.artifact["notion_draft"]}})
             if not should_stream_chunk(chunk, metadata):
                 continue
 
@@ -361,6 +382,13 @@ def _chat_event_generator(
             final_answer += rem_token
             yield sse_data({"token": rem_token})
 
+        # LLM streams in mixed tool batches may omit an image. Preserve its trusted
+        # links both live and in chat history, without streaming the image twice.
+        for result in image_results:
+            if result.get("url") and result["url"] not in final_answer:
+                suffix = "\n\n" + result["content"]
+                final_answer += suffix
+                yield sse_data({"token": suffix})
         if final_answer.strip():
             save_chat_message(thread_id, "assistant", final_answer, user_id=user_id)
     except Exception as e:
@@ -401,23 +429,19 @@ def _chat_event_generator(
 
             if is_rate_limit(e):
                 logger.error(f"[RateLimit-TPM] Model '{selected_model}' hit Groq rate limit: {e}")
-                err_msg = (
-                    f"⚠️ Mô hình '{selected_model}' đang tạm thời chạm giới hạn tốc độ theo phút (TPM). Vui lòng thử lại sau 15–30 giây."
-                    if is_vietnamese(user_lang)
-                    else f"⚠️ Model '{selected_model}' has temporarily reached its per-minute rate limit (TPM). Please try again in 15–30 seconds."
-                )
+                err_msg = gettext(
+                    "⚠️ Model '%(model)s' has temporarily reached its per-minute rate limit (TPM). Please try again in 15–30 seconds."
+                ) % {"model": selected_model}
                 yield sse_data({"error": err_msg})
             elif is_model_unavailable:
                 logger.error(f"[ModelUnavailable] Model '{selected_model}' requires terms or is inaccessible: {e}")
-                err_msg = (
-                    f"⚠️ Mô hình '{selected_model}' yêu cầu chấp thuận điều khoản sử dụng tại console.groq.com."
-                    if is_vietnamese(user_lang)
-                    else f"⚠️ Model '{selected_model}' requires accepting terms of use at console.groq.com."
-                )
+                err_msg = gettext(
+                    "⚠️ Model '%(model)s' requires accepting terms of use at console.groq.com."
+                ) % {"model": selected_model}
                 yield sse_data({"error": err_msg})
             else:
                 logger.error(f"[ChatError] Error during chat streaming: {e}")
-                yield sse_data({"error": str(e)})
+                yield sse_data({"error": gettext("The chat response could not be completed.")})
 
     # Kết thúc stream ngay lập tức khi chatbot trả lời xong (0ms delay cho người dùng)
     yield sse_data({"done": True})
@@ -435,7 +459,7 @@ async def chat_stream(request: Request):
         data = await request.json()
     except Exception:
         return JSONResponse(
-            {"error": "Invalid JSON body."},
+            {"error": gettext("Invalid JSON body.")},
             status_code=400
         )
 
@@ -443,13 +467,13 @@ async def chat_stream(request: Request):
     attachment_source = data.get("attachment_source") or ""
     attachment_document_id = data.get("attachment_document_id") or ""
     if not isinstance(attachment_source, str) or not isinstance(attachment_document_id, str):
-        return JSONResponse({"error": "Invalid attachment source."}, status_code=400)
+        return JSONResponse({"error": gettext("Invalid attachment source.")}, status_code=400)
     thread_id = data.get("thread_id", cfg.DEFAULT_THREAD_ID)
     selected_model = normalize_model_name(data.get("model", cfg.CHAT_MODEL))
 
     if not user_message.strip():
         return JSONResponse(
-            {"error": "Message is required."},
+            {"error": gettext("Message is required.")},
             status_code=400
         )
 
@@ -462,14 +486,14 @@ async def chat_stream(request: Request):
     conv = get_conversation(thread_id)
     if not _can_access_conversation(conv, user):
         return JSONResponse(
-            {"error": "Bạn không có quyền gửi tin nhắn trong cuộc trò chuyện này."},
+            {"error": gettext("You do not have permission to send messages in this conversation.")},
             status_code=403
         )
 
     if conv and conv.get("project_id"):
         existing_project_id = str(conv.get("project_id"))
         if project_id and project_id != existing_project_id:
-            return JSONResponse({"error": "Conversation is linked to another project."}, status_code=403)
+            return JSONResponse({"error": gettext("Conversation is linked to another project.")}, status_code=403)
         project_id = existing_project_id
 
     project_memory_mode = ""
@@ -477,28 +501,41 @@ async def chat_stream(request: Request):
     project_context = ""
     if project_id:
         if not user:
-            return JSONResponse({"error": "Sign in to use project chats."}, status_code=401)
+            return JSONResponse({"error": gettext("Sign in to use project chats.")}, status_code=401)
         membership = get_membership(project_id, user_id)
         project = get_project(project_id)
         if not membership or not project:
-            return JSONResponse({"error": "Project not found or access denied."}, status_code=404)
+            return JSONResponse({"error": gettext("Project not found or access denied.")}, status_code=404)
         if conv and not conv.get("project_id"):
-            return JSONResponse({"error": "This conversation is not part of that project."}, status_code=403)
+            return JSONResponse({"error": gettext("This conversation is not part of that project.")}, status_code=403)
         project_memory_mode = project.get("memory_mode", cfg.DEFAULT_MEMORY_MODE)
         project_instructions = project.get("instructions", "")
         project_context = build_project_context(project_id, thread_id, user_message, project_memory_mode)
 
     is_temporary = bool(data.get("is_temporary", False)) #temporary chat
     if project_id and is_temporary:
-        return JSONResponse({"error": "Temporary chat is unavailable inside a project."}, status_code=400)
+        return JSONResponse({"error": gettext("Temporary chat is unavailable inside a project.")}, status_code=400)
     if not is_temporary and conv and conv.get("is_temporary"):
         is_temporary = True
 
-    agent = get_agent(selected_model)
+    notion_version = data.get("notion_version")
+    if notion_version is not None:
+        if not isinstance(notion_version, str) or not user_id:
+            raise PluginError(N_("Sign in and enable your Notion connection."))
+        conn = plugin_store.connection(user_id)
+        if not conn or conn["connection_version"] != notion_version or conn["status"] != "connected":
+            raise PluginError(N_("Reconnect your Notion account."))
     create_or_update_conversation(
         thread_id, user_message, user_id=user_id,
         is_temporary=is_temporary, project_id=project_id,
     )
+    runtime = None
+    if notion_version is not None:
+        if not conv:
+            new_chat = plugin_actions.check_chat(user_id, thread_id, project_id or "")
+            plugin_store.set_enabled(user_id, new_chat, conn, True)
+        runtime = await plugin_actions.load_runtime(user_id, thread_id, project_id or "", notion_version)
+    agent = get_agent(selected_model, tuple(runtime.schemas)) if runtime else get_agent(selected_model)
     save_chat_message(thread_id, "user", user_message, user_id=user_id)
 
     config = {
@@ -525,6 +562,7 @@ async def chat_stream(request: Request):
 
     return StreamingResponse(
         _chat_event_generator(
+            plugin_runtime=runtime,
             agent=agent,
             thread_id=thread_id,
             user_id=user_id,

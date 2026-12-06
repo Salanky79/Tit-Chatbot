@@ -10,7 +10,8 @@
     let conversationPage = 1, conversationTotalPages = 1;
     let messagesPage = 1, messagesTotalPages = 1;
     const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-    const dateLabel = value => value ? new Date(value).toLocaleString() : "—";
+    const dateLabel = value => value ? new Date(value).toLocaleString(uiLocale) : "—";
+    const updatedLabel = value => gettext("Updated %(date)s", {date: dateLabel(value)});
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     // ---------- Toast ----------
@@ -29,12 +30,12 @@
         const el = document.getElementById(id);
         const from = parseInt(el.dataset.value || "0", 10) || 0;
         el.dataset.value = to;
-        if (reduceMotion || from === to) { el.textContent = Number(to).toLocaleString(); return; }
+        if (reduceMotion || from === to) { el.textContent = Number(to).toLocaleString(uiLocale); return; }
         const start = performance.now(), duration = 900;
         const step = now => {
             const t = Math.min(1, (now - start) / duration);
             const eased = 1 - Math.pow(1 - t, 3);
-            el.textContent = Math.round(from + (to - from) * eased).toLocaleString();
+            el.textContent = Math.round(from + (to - from) * eased).toLocaleString(uiLocale);
             if (t < 1) requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
@@ -51,7 +52,7 @@
 
     // ---------- Confirm dialog (replaces window.confirm) ----------
     const dialog = { root: null, resolve: null, lastFocus: null };
-    function confirmDialog({ title, text, okLabel = "Xác nhận", danger = true }) {
+    function confirmDialog({ title, text, okLabel = gettext("Confirm"), danger = true }) {
         const root = document.getElementById("dialog");
         const box = document.getElementById("dialogBox");
         dialog.root = root;
@@ -99,7 +100,7 @@
     async function requestJson(url, options = {}) {
         const response = await fetch(url, { ...options, headers: { "Content-Type": "application/json", ...(options.headers || {}) } });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || "Yêu cầu thất bại.");
+        if (!response.ok) throw new Error(data.error || gettext("The request failed."));
         return data;
     }
 
@@ -124,18 +125,19 @@
                 return `
                 <tr class="row-in" style="--i:${i}"><td><div class="who"><span class="avatar">${initial}</span><div><div class="name">${escapeHtml(user.full_name)}</div><div class="muted">@${escapeHtml(user.username)}</div></div></div></td>
                 <td>${escapeHtml(user.email)}</td><td><span class="badge ${isAdmin ? "admin" : ""}">${escapeHtml(user.role)}</span></td>
-                <td><span class="badge ${user.is_active ? "on" : "off"}">${user.is_active ? "Hoạt động" : "Đã khóa"}</span></td><td>${dateLabel(user.created_at)}</td>
+                <td><span class="badge ${user.is_active ? "on" : "off"}">${escapeHtml(user.is_active ? gettext("Active") : gettext("Locked"))}</span></td><td>${dateLabel(user.created_at)}</td>
                 <td><div class="user-actions">
-                    <button class="action" data-action="view-user-conversations" data-user-id="${escapeHtml(user.id)}" data-username="${escapeHtml(user.username)}" data-full-name="${escapeHtml(user.full_name || user.username)}">Lịch sử chat</button>
-                    <button class="action ${user.is_active ? "danger" : "ok"}" data-action="user-status" data-id="${escapeHtml(user.id)}" data-active="${!user.is_active}">${user.is_active ? "Khóa" : "Mở khóa"}</button>
-                    <button class="action danger" data-action="delete-user" data-id="${escapeHtml(user.id)}" data-username="${escapeHtml(user.username)}" data-full-name="${escapeHtml(user.full_name || user.username)}">Xóa</button>
+                    <button class="action" data-action="view-user-conversations" data-user-id="${escapeHtml(user.id)}" data-username="${escapeHtml(user.username)}" data-full-name="${escapeHtml(user.full_name || user.username)}">${escapeHtml(gettext("Chat history"))}</button>
+                    <button class="action ${user.is_active ? "danger" : "ok"}" data-action="user-status" data-id="${escapeHtml(user.id)}" data-active="${!user.is_active}">${escapeHtml(user.is_active ? gettext("Lock") : gettext("Unlock"))}</button>
+                    <button class="action danger" data-action="delete-user" data-id="${escapeHtml(user.id)}" data-username="${escapeHtml(user.username)}" data-full-name="${escapeHtml(user.full_name || user.username)}">${escapeHtml(gettext("Delete"))}</button>
                 </div></td></tr>`;
-            }).join("") : emptyRow(6, "Không có người dùng phù hợp.");
-            document.getElementById("usersPage").textContent = `${userPage} / ${userTotalPages} · ${data.total} tài khoản`;
+            }).join("") : emptyRow(6, gettext("No matching users."));
+            const countLabel = gettext("Accounts: %(count)s", {count: data.total.toLocaleString(uiLocale)});
+            document.getElementById("usersPage").textContent = `${userPage} / ${userTotalPages} · ${countLabel}`;
             document.getElementById("userPrevBtn").disabled = (userPage <= 1);
             document.getElementById("userNextBtn").disabled = (userPage >= userTotalPages);
         } catch (error) {
-            body.innerHTML = emptyRow(6, "Không tải được dữ liệu.");
+            body.innerHTML = emptyRow(6, gettext("Could not load data."));
             showMessage(error.message);
         }
     }
@@ -144,7 +146,7 @@
     function openUserHistory(user) {
         selectedUser = user;
         selectedThreadId = null;
-        document.getElementById("historyUserTitle").textContent = `Lịch sử hội thoại của: @${user.username} (${user.fullName || user.username})`;
+        document.getElementById("historyUserTitle").textContent = gettext("Conversation history for @%(username)s (%(name)s)", {username: user.username, name: user.fullName || user.username});
         document.getElementById("conversationSearch").value = "";
         document.getElementById("messageViewer").hidden = true;
         document.getElementById("historyPanel").hidden = false;
@@ -157,7 +159,7 @@
         if (conversationTotalPages > 0 && page > conversationTotalPages && page !== 1) return;
         const requestedUserId = selectedUser.id;
         const list = document.getElementById("conversationsList");
-        list.innerHTML = '<div class="muted">Đang tải hội thoại…</div>';
+        list.innerHTML = `<div class="muted">${escapeHtml(gettext("Loading conversations…"))}</div>`;
         try {
             const params = new URLSearchParams({
                 search: document.getElementById("conversationSearch").value.trim(),
@@ -172,14 +174,15 @@
             list.innerHTML = data.items.length ? data.items.map(conversation => `
                 <button class="conversation-item" data-action="view-conversation" data-thread-id="${escapeHtml(conversation.thread_id)}" data-title="${escapeHtml(conversation.title || "New Chat")}" type="button">
                     <span class="conversation-title">${escapeHtml(conversation.title || "New Chat")}</span>
-                    <span class="conversation-date">Cập nhật ${dateLabel(conversation.updated_at)}</span>
-                </button>`).join("") : '<div class="empty-state muted">User này chưa có hội thoại.</div>';
-            document.getElementById("conversationsPage").textContent = `${conversationPage} / ${conversationTotalPages} · ${data.total} hội thoại`;
+                    <span class="conversation-date">${escapeHtml(updatedLabel(conversation.updated_at))}</span>
+                </button>`).join("") : `<div class="empty-state muted">${escapeHtml(gettext("This user has no conversations."))}</div>`;
+            const countLabel = gettext("Conversations: %(count)s", {count: data.total.toLocaleString(uiLocale)});
+            document.getElementById("conversationsPage").textContent = `${conversationPage} / ${conversationTotalPages} · ${countLabel}`;
             document.getElementById("conversationPrevBtn").disabled = conversationPage <= 1;
             document.getElementById("conversationNextBtn").disabled = conversationPage >= conversationTotalPages;
         } catch (error) {
             if (!selectedUser || selectedUser.id !== requestedUserId) return;
-            list.innerHTML = '<div class="empty-state muted">Không tải được hội thoại.</div>';
+            list.innerHTML = `<div class="empty-state muted">${escapeHtml(gettext("Could not load conversations."))}</div>`;
             showMessage(error.message);
         }
     }
@@ -190,7 +193,7 @@
         const requestedUserId = selectedUser.id;
         const requestedThreadId = selectedThreadId;
         const messageList = document.getElementById("historyMessages");
-        messageList.innerHTML = '<div class="muted">Đang tải tin nhắn…</div>';
+        messageList.innerHTML = `<div class="muted">${escapeHtml(gettext("Loading messages…"))}</div>`;
         document.getElementById("messageViewer").hidden = false;
         try {
             const params = new URLSearchParams({ page, page_size: messagePageSize });
@@ -200,8 +203,8 @@
             if (!selectedUser || selectedUser.id !== requestedUserId || selectedThreadId !== requestedThreadId) return;
             messagesPage = data.page;
             messagesTotalPages = Math.max(1, Math.ceil(data.total / data.page_size));
-            document.getElementById("selectedConversationTitle").textContent = data.conversation.title || "New Chat";
-            document.getElementById("selectedConversationDate").textContent = `${data.total} tin nhắn`;
+            document.getElementById("selectedConversationTitle").textContent = data.conversation.title || gettext("New Chat");
+            document.getElementById("selectedConversationDate").textContent = gettext("Messages: %(count)s", {count: data.total.toLocaleString(uiLocale)});
             messageList.innerHTML = data.messages.length ? data.messages.map(message => {
                 const isUser = message.role === "user";
                 const roleLabel = isUser ? "User" : (message.role === "assistant" ? "Tit" : message.role);
@@ -209,16 +212,16 @@
                     <div class="chat-bubble-meta">${escapeHtml(roleLabel)} · ${dateLabel(message.created_at)}</div>
                     <div>${escapeHtml(message.content)}</div>
                 </article>`;
-            }).join("") : '<div class="empty-state muted">Hội thoại chưa có tin nhắn.</div>';
+            }).join("") : `<div class="empty-state muted">${escapeHtml(gettext("This conversation has no messages."))}</div>`;
             const pager = document.getElementById("messagesPager");
             pager.hidden = messagesTotalPages <= 1;
-            document.getElementById("messagesPageLabel").textContent = `${messagesPage} / ${messagesTotalPages} · ${data.total} tin nhắn`;
+            document.getElementById("messagesPageLabel").textContent = `${messagesPage} / ${messagesTotalPages} · ${gettext("Messages: %(count)s", {count: data.total.toLocaleString(uiLocale)})}`;
             document.getElementById("messagesPrevBtn").disabled = messagesPage <= 1;
             document.getElementById("messagesNextBtn").disabled = messagesPage >= messagesTotalPages;
             messageList.scrollTop = 0;
         } catch (error) {
             if (!selectedUser || selectedUser.id !== requestedUserId || selectedThreadId !== requestedThreadId) return;
-            messageList.innerHTML = '<div class="empty-state muted">Không tải được tin nhắn.</div>';
+            messageList.innerHTML = `<div class="empty-state muted">${escapeHtml(gettext("Could not load messages."))}</div>`;
             showMessage(error.message);
         }
     }
@@ -236,11 +239,10 @@
 
     // === KHỐI 04: Khóa, mở khóa và xóa tài khoản ===
     async function setUserStatus(userId, isActive) {
-        const action = isActive ? "mở khóa" : "khóa";
         const ok = await confirmDialog({
-            title: isActive ? "Mở khóa tài khoản" : "Khóa tài khoản",
-            text: `Bạn muốn ${action} tài khoản này?`,
-            okLabel: isActive ? "Mở khóa" : "Khóa",
+            title: isActive ? gettext("Unlock account") : gettext("Lock account"),
+            text: isActive ? gettext("Unlock this account?") : gettext("Lock this account?"),
+            okLabel: isActive ? gettext("Unlock") : gettext("Lock"),
             danger: !isActive,
         });
         if (!ok) return;
@@ -252,9 +254,9 @@
 
     async function deleteUser(userId, username, fullName) {
         const ok = await confirmDialog({
-            title: "Xóa vĩnh viễn tài khoản?",
-            text: `Bạn có chắc muốn xóa @${username} (${fullName})? Lịch sử chat, bộ nhớ, tài liệu và file tải lên của tài khoản này cũng sẽ bị xóa.`,
-            okLabel: "Xóa tài khoản",
+            title: gettext("Permanently delete the account?"),
+            text: gettext("Delete @%(username)s (%(name)s) and all of their chats, memories, documents, and uploads?", {username, name: fullName}),
+            okLabel: gettext("Delete account"),
             danger: true,
         });
         if (!ok) return;
@@ -264,7 +266,7 @@
         try {
             await requestJson(`/api/admin/users/${encodeURIComponent(userId)}`, { method: "DELETE" });
             if (selectedUser?.id === userId) closeUserHistory();
-            showMessage(`Đã xóa tài khoản @${username} và dữ liệu liên quan.`);
+            showMessage(gettext("Deleted @%(username)s and their data.", {username}));
             await loadUsers(refreshPage);
         } catch (error) {
             showMessage(error.message);
@@ -291,14 +293,15 @@
 
             body.innerHTML = data.items.length ? data.items.map((doc, i) => `
                 <tr class="row-in" style="--i:${i}"><td class="name">${escapeHtml(doc.source)}</td>
-                <td><span class="badge type">${escapeHtml(doc.file_type)}</span></td><td><span class="mono" title="${escapeHtml(doc.user_id || "Khách")}">${escapeHtml(doc.user_id || "Khách")}</span></td>
+                <td><span class="badge type">${escapeHtml(doc.file_type)}</span></td><td><span class="mono" title="${escapeHtml(doc.user_id || gettext("Guest"))}">${escapeHtml(doc.user_id || gettext("Guest"))}</span></td>
                 <td><span class="mono" title="${escapeHtml(doc.thread_id || "—")}">${escapeHtml(doc.thread_id || "—")}</span></td><td>${doc.chunks}</td><td>${dateLabel(doc.uploaded_at)}</td>
-                <td><button class="action danger" data-action="remove-document" data-id="${escapeHtml(doc.id)}">Xóa</button></td></tr>`).join("") : emptyRow(7, "Không có tài liệu phù hợp.");
-            document.getElementById("documentsPage").textContent = `${documentPage} / ${documentTotalPages} · ${data.total} tài liệu`;
+                <td><button class="action danger" data-action="remove-document" data-id="${escapeHtml(doc.id)}">${escapeHtml(gettext("Delete"))}</button></td></tr>`).join("") : emptyRow(7, gettext("No documents found."));
+            const countLabel = gettext("Documents: %(count)s", {count: data.total.toLocaleString(uiLocale)});
+            document.getElementById("documentsPage").textContent = `${documentPage} / ${documentTotalPages} · ${countLabel}`;
             document.getElementById("docPrevBtn").disabled = (documentPage <= 1);
             document.getElementById("docNextBtn").disabled = (documentPage >= documentTotalPages);
         } catch (error) {
-            body.innerHTML = emptyRow(7, "Không tải được dữ liệu.");
+            body.innerHTML = emptyRow(7, gettext("Could not load data."));
             showMessage(error.message);
         }
     }
@@ -306,9 +309,9 @@
     async function removeDocument(documentId) {
         // Xóa dữ liệu là thao tác không thể hoàn tác từ UI nên luôn hỏi xác nhận.
         const ok = await confirmDialog({
-            title: "Xóa tài liệu",
-            text: "Xóa tài liệu này khỏi ChromaDB và xóa file tải lên nếu có đường dẫn lưu?",
-            okLabel: "Xóa",
+            title: gettext("Delete document"),
+            text: gettext("Delete the document from ChromaDB and remove the uploaded file if it has a stored path?"),
+            okLabel: gettext("Delete"),
             danger: true,
         });
         if (!ok) return;

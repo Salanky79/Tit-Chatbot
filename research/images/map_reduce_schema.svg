@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1006 376" role="img" aria-labelledby="title desc">
+  <title id="title">Quan hệ giữa hội thoại, job tóm tắt và checkpoint</title>
+  <desc id="desc">Một hội thoại có thể có nhiều job qua context.thread_id. Một job có thể có nhiều checkpoint qua job_id. Mỗi đường nối đi từ trường được tham chiếu đến trường tham chiếu.</desc>
+  <style>
+    text { font: 14px Consolas, monospace; fill: #162c3b }
+    .name { font: bold 17px Consolas, monospace; fill: white }
+    .card { fill: white; stroke: #9cafbc }
+    .head { fill: #26465b }
+    .grid { stroke: #d7e1e7 }
+    .type { fill: #536773 }
+    .key { fill: #006759; font-weight: bold }
+    .relation { fill: none; stroke: #087967; stroke-width: 2 }
+    .label { font: bold 13px Arial, sans-serif; fill: #075e51 }
+    .note { font: 15px Arial, sans-serif; fill: #384e5a }
+  </style>
+  <rect width="1006" height="376" fill="#f8fafb"/>
+  <g transform="translate(16 62)">
+    <rect class="card" width="222" height="134"/>
+    <rect class="head" width="222" height="38"/>
+    <text class="name" x="12" y="25">conversations</text>
+    <g transform="translate(0 38)">
+      <path class="grid" d="M0 0H222"/>
+      <text x="12" y="21">_id</text><text class="type" x="116" y="21">ObjectId</text><text class="key" x="188" y="21">PK</text>
+    </g>
+    <g transform="translate(0 70)">
+      <path class="grid" d="M0 0H222"/>
+      <text x="12" y="21">thread_id</text><text class="type" x="116" y="21">string</text><text class="key" x="188" y="21">UK</text>
+    </g>
+    <g transform="translate(0 102)">
+      <path class="grid" d="M0 0H222"/>
+      <text x="12" y="21">expires_at</text><text class="type" x="116" y="21">date¹</text>
+    </g>
+  </g>
+  <g transform="translate(293 32)">
+    <rect class="card" width="323" height="294"/>
+    <rect class="head" width="323" height="38"/>
+    <text class="name" x="12" y="25">summary_jobs</text>
+    <g transform="translate(0 38)">
+      <path class="grid" d="M0 0H323"/>
+      <text x="12" y="21">_id</text><text class="type" x="217" y="21">ObjectId</text><text class="key" x="289" y="21">PK</text>
+    </g>
+    <g transform="translate(0 70)">
+      <path class="grid" d="M0 0H323"/>
+      <text x="12" y="21">context.thread_id</text><text class="type" x="217" y="21">string</text><text class="key" x="289" y="21">FK</text>
+    </g>
+    <g transform="translate(0 102)">
+      <path class="grid" d="M0 0H323"/>
+      <text x="12" y="21">context.user_id</text><text class="type" x="217" y="21">string²</text>
+    </g>
+    <g transform="translate(0 134)">
+      <path class="grid" d="M0 0H323"/>
+      <text x="12" y="21">context.project_id</text><text class="type" x="217" y="21">string²</text>
+    </g>
+    <g transform="translate(0 166)">
+      <path class="grid" d="M0 0H323"/>
+      <text x="12" y="21">document_id</text><text class="type" x="217" y="21">string</text>
+    </g>
+    <g transform="translate(0 198)">
+      <path class="grid" d="M0 0H323"/>
+      <text x="12" y="21">target_language</text><text class="type" x="217" y="21">string</text>
+    </g>
+    <g transform="translate(0 230)">
+      <path class="grid" d="M0 0H323"/>
+      <text x="12" y="21">final_summary</text><text class="type" x="217" y="21">string²</text>
+    </g>
+    <g transform="translate(0 262)">
+      <path class="grid" d="M0 0H323"/>
+      <text x="12" y="21">expires_at</text><text class="type" x="217" y="21">date¹</text>
+    </g>
+  </g>
+  <g transform="translate(681 32)">
+    <rect class="card" width="308" height="230"/>
+    <rect class="head" width="308" height="38"/>
+    <text class="name" x="12" y="25">summary_job_checkpoints</text>
+    <g transform="translate(0 38)">
+      <path class="grid" d="M0 0H308"/>
+      <text x="12" y="21">_id</text><text class="type" x="202" y="21">ObjectId</text><text class="key" x="274" y="21">PK</text>
+    </g>
+    <g transform="translate(0 70)">
+      <path class="grid" d="M0 0H308"/>
+      <text x="12" y="21">job_id</text><text class="type" x="202" y="21">ObjectId</text><text class="key" x="274" y="21">FK</text>
+    </g>
+    <g transform="translate(0 102)">
+      <path class="grid" d="M0 0H308"/>
+      <text x="12" y="21">stage</text><text class="type" x="202" y="21">string</text>
+    </g>
+    <g transform="translate(0 134)">
+      <path class="grid" d="M0 0H308"/>
+      <text x="12" y="21">group_index</text><text class="type" x="202" y="21">int</text>
+    </g>
+    <g transform="translate(0 166)">
+      <path class="grid" d="M0 0H308"/>
+      <text x="12" y="21">content</text><text class="type" x="202" y="21">string</text>
+    </g>
+    <g transform="translate(0 198)">
+      <path class="grid" d="M0 0H308"/>
+      <text x="12" y="21">expires_at</text><text class="type" x="202" y="21">date¹</text>
+    </g>
+  </g>
+  <path class="relation" d="M238 148H263V118H293 M616 86H647V118H681"/>
+  <text class="label" x="242" y="142">1</text><text class="label" x="266" y="110">0..*</text>
+  <text class="label" x="620" y="79">1</text><text class="label" x="654" y="110">0..*</text>
+  <text class="note" x="16" y="361">PK = khóa chính    ·    UK = khóa duy nhất    ·    FK = trường tham chiếu    ·    ¹ Có thể vắng mặt    ·    ² Có thể là null</text>
+</svg>

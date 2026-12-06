@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.i18n import gettext
+
 import config as cfg
 import json
 import logging
@@ -117,24 +119,24 @@ async def pin_conversation(thread_id: str, request: Request):
     conv = get_conversation(thread_id)
     if not conv:
         return JSONResponse(
-            {"success": False, "error": "Cuộc trò chuyện không tồn tại."},
+            {"success": False, "error": gettext("The conversation does not exist.")},
             status_code=404
         )
 
     if not _can_access_conversation(conv, user):
         return JSONResponse(
-            {"success": False, "error": "Bạn không có quyền ghim cuộc trò chuyện này."},
+            {"success": False, "error": gettext("You do not have permission to pin this conversation.")},
             status_code=403
         )
 
     if not _can_manage_project_conversation(conv, user):
-        return JSONResponse({"success": False, "error": "Only the chat creator, project owner, or editor can change this chat."}, status_code=403)
+        return JSONResponse({"success": False, "error": gettext("Only the chat creator, project owner, or editor can change this chat.")}, status_code=403)
 
     user_id = user["id"] if user and not conv.get("project_id") else None
     new_pinned = toggle_pin_conversation(thread_id, user_id=user_id)
     if new_pinned is None:
         return JSONResponse(
-            {"success": False, "error": "Không thể thay đổi trạng thái ghim."},
+            {"success": False, "error": gettext("Could not change the pinned status.")},
             status_code=400
         )
 
@@ -153,30 +155,30 @@ async def rename_conversation(thread_id: str, request: Request):
     conv = get_conversation(thread_id)
     if not conv:
         return JSONResponse(
-            {"success": False, "error": "Cuộc trò chuyện không tồn tại."},
+            {"success": False, "error": gettext("The conversation does not exist.")},
             status_code=404
         )
 
     if not _can_access_conversation(conv, user):
         return JSONResponse(
-            {"success": False, "error": "Bạn không có quyền đổi tên cuộc trò chuyện này."},
+            {"success": False, "error": gettext("You do not have permission to rename this conversation.")},
             status_code=403
         )
 
     if not _can_manage_project_conversation(conv, user):
-        return JSONResponse({"success": False, "error": "Only the chat creator, project owner, or editor can change this chat."}, status_code=403)
+        return JSONResponse({"success": False, "error": gettext("Only the chat creator, project owner, or editor can change this chat.")}, status_code=403)
 
     try:
         data = await request.json()
         new_title = data.get("title", "")
         if not isinstance(new_title, str) or not new_title.strip():
             return JSONResponse(
-                {"success": False, "error": "Tiêu đề không được để trống."},
+                {"success": False, "error": gettext("Enter a title.")},
                 status_code=400
             )
     except Exception:
         return JSONResponse(
-            {"success": False, "error": "Dữ liệu JSON không hợp lệ."},
+            {"success": False, "error": gettext("Invalid JSON body.")},
             status_code=400
         )
 
@@ -184,7 +186,7 @@ async def rename_conversation(thread_id: str, request: Request):
     success = update_conversation_title(thread_id, new_title.strip(), user_id=user_id)
     if not success:
         return JSONResponse(
-            {"success": False, "error": "Không thể cập nhật tiêu đề."},
+            {"success": False, "error": gettext("Could not update the title.")},
             status_code=400
         )
 
@@ -192,7 +194,7 @@ async def rename_conversation(thread_id: str, request: Request):
         "success": True,
         "thread_id": thread_id,
         "title": new_title.strip()[:cfg.MAX_TITLE_CHARS],
-        "message": "Đã đổi tên cuộc trò chuyện thành công."
+        "message": gettext("Conversation renamed.")
     }
 
 
@@ -207,7 +209,7 @@ async def history(thread_id: str, request: Request):
     conv = get_conversation(thread_id)
     if not _can_access_conversation(conv, user):
         return JSONResponse(
-            {"error": "Bạn không có quyền truy cập cuộc trò chuyện này."},
+            {"error": gettext("You cannot access this conversation.")},
             status_code=403
         )
 
@@ -241,7 +243,7 @@ async def remove_conversation(thread_id: str, request: Request):
     conv = get_conversation(thread_id)
     if not _can_access_conversation(conv, user):
         return JSONResponse(
-            {"error": "Bạn không có quyền xóa cuộc trò chuyện này."},
+            {"error": gettext("You do not have permission to delete this conversation.")},
             status_code=403
         )
 
@@ -249,16 +251,16 @@ async def remove_conversation(thread_id: str, request: Request):
         membership = get_membership(str(conv["project_id"]), str(user["id"])) if user else None
         is_creator = user and str(conv.get("user_id", "")) == str(user["id"])
         if not is_creator and not (membership and membership.get("role") in {"owner", "editor"}):
-            return JSONResponse({"error": "Only the chat creator, project owner, or editor can delete this chat."}, status_code=403)
+            return JSONResponse({"error": gettext("Only the chat creator, project owner, or editor can delete this chat.")}, status_code=403)
 
     user_id = user["id"] if user and not conv.get("project_id") else None
     success = delete_conversation(thread_id, user_id=user_id)
     if not success:
         return JSONResponse(
-            {"error": "Không thể xóa hoặc bạn không có quyền xóa cuộc trò chuyện này."},
+            {"error": gettext("This conversation could not be deleted or you do not have permission to delete it.")},
             status_code=404
         )
-    return {"success": True, "message": "Đã xóa cuộc trò chuyện."}
+    return {"success": True, "message": gettext("Conversation deleted.")}
 
 
 
@@ -272,7 +274,7 @@ async def add_conversation_to_project(thread_id: str, request: Request):
     user = get_current_user(request)
     if not user:
         return JSONResponse(
-            {"success": False, "error": "Vui lòng đăng nhập để thực hiện thao tác này."},
+            {"success": False, "error": gettext("Sign in to perform this action.")},
             status_code=401,
         )
 
@@ -280,10 +282,10 @@ async def add_conversation_to_project(thread_id: str, request: Request):
         data = await request.json()
         project_id = str(data.get("project_id") or "").strip()
     except Exception:
-        return JSONResponse({"success": False, "error": "Dữ liệu JSON không hợp lệ."}, status_code=400)
+        return JSONResponse({"success": False, "error": gettext("Invalid JSON body.")}, status_code=400)
 
     if not project_id:
-        return JSONResponse({"success": False, "error": "Thiếu project_id đích."}, status_code=400)
+        return JSONResponse({"success": False, "error": gettext("The target project ID is required.")}, status_code=400)
 
     user_id = str(user["id"])
     try:
@@ -314,5 +316,5 @@ async def add_conversation_to_project(thread_id: str, request: Request):
         "thread_id": thread_id,
         "project_id": project_id,
         "files_migrated": len(migrated_docs),
-        "message": "Đã thêm cuộc trò chuyện vào Project.",
+        "message": gettext("Conversation added to the project."),
     }

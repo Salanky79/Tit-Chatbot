@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.i18n import gettext
+
 import config as cfg
 import json
 import logging
@@ -11,6 +13,7 @@ from typing import Any
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 
@@ -25,8 +28,12 @@ from api.dependencies import (
     SUPPORTED_IMAGE_TYPES,
     _can_access_conversation,
 )
-from services.image_analysis import detect_image_format
-from storage.projects import can_edit_project, get_membership, get_project, register_project_file
+from services.image_analysis import detect_image_format, read_image_file
+from services.rag import RagCleanupError, discard_document_records, publish_document, get_image_record
+from services.summary_jobs import delete_summary_jobs
+from storage.projects import (
+    can_edit_project, delete_project_file_record, get_membership, get_project, register_project_file,
+)
 
 router = APIRouter()
 
@@ -36,6 +43,34 @@ create_or_update_conversation = app_callable('create_or_update_conversation', cr
 add_image_to_rag = app_callable('add_image_to_rag', add_image_to_rag)
 add_document_to_rag = app_callable('add_document_to_rag', add_document_to_rag)
 logger = AppValueProxy("logger", logging.getLogger("app"))
+
+
+@router.get("/threads/{thread_id}/images/{document_id}")
+async def get_image_file(thread_id: str, document_id: str, request: Request, download: bool = False):
+    """Serve an image only after checking its owning chat and the current user."""
+    user = get_current_user(request)
+    if not user:
+        return JSONResponse({"error": gettext("Sign in to view this image.")}, status_code=401)
+    conversation = get_conversation(thread_id)
+    if not conversation or not _can_access_conversation(conversation, user):
+        return JSONResponse({"error": gettext("Image not found or access denied.")}, status_code=404)
+    # Unowned guest chats do not become accessible through this authenticated media route.
+    project_id = str(conversation.get("project_id") or "")
+    if not project_id and str(conversation.get("user_id") or "") != str(user["id"]):
+        return JSONResponse({"error": gettext("Image not found or access denied.")}, status_code=404)
+    image = await run_in_threadpool(get_image_record, document_id, thread_id,
+                                    str(user["id"]), project_id or None, True)
+    if not image or image.get("thread_id") != thread_id:
+        return JSONResponse({"error": gettext("Image not found or access denied.")}, status_code=404)
+    try:
+        _, mime = await run_in_threadpool(read_image_file, image["file_path"])
+    except (ValueError, OSError):
+        return JSONResponse({"error": gettext("Image not found or access denied.")}, status_code=404)
+    return FileResponse(
+        image["file_path"], media_type=mime,
+        filename=Path(image["file_path"]).name if download else None,
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 # =============================================================================
@@ -61,6 +96,8 @@ async def upload_document(
     """Upload file cá nhân hoặc file dùng chung trong Project."""
     file_path: str | None = None
     written_to_disk = False
+    indexed = False
+    registered = False
     try:
         filename = Path(file.filename or "uploaded_file").name
         suffix = Path(filename).suffix.lower()
@@ -69,7 +106,7 @@ async def upload_document(
             return JSONResponse(
                 {
                     "success": False,
-                    "message": "Unsupported file type. Upload PDF, DOCX, TXT, MD, PY, CSV, JPG, PNG, or WEBP."
+                    "message": gettext("Unsupported file type. Upload PDF, DOCX, TXT, MD, PY, CSV, JPG, PNG, or WEBP.")
                 },
                 status_code=400
             )
@@ -82,13 +119,13 @@ async def upload_document(
         if suffix in SUPPORTED_IMAGE_TYPES:
             if len(contents) > MAX_IMAGE_BYTES:
                 return JSONResponse(
-                    {"success": False, "message": "Image is too large (maximum 14 MB)."},
+                    {"success": False, "message": gettext("Image is too large (maximum 14 MB).")},
                     status_code=413,
                 )
             detected = detect_image_format(contents)
             if detected is None:
                 return JSONResponse(
-                    {"success": False, "message": "The uploaded file is not a valid JPG, PNG, or WEBP image."},
+                    {"success": False, "message": gettext("The uploaded file is not a valid JPG, PNG, or WEBP image.")},
                     status_code=400,
                 )
             actual_suffix, _ = detected
@@ -100,21 +137,21 @@ async def upload_document(
         conv = get_conversation(thread_id)
         project_id = (project_id or "").strip()
         if conv and not _can_access_conversation(conv, user):
-            return JSONResponse({"success": False, "message": "You cannot access this conversation."}, status_code=403)
+            return JSONResponse({"success": False, "message": gettext("You cannot access this conversation.")}, status_code=403)
         if conv and conv.get("project_id"):
             existing_project = str(conv.get("project_id"))
             if project_id and project_id != existing_project:
-                return JSONResponse({"success": False, "message": "Conversation belongs to another project."}, status_code=403)
+                return JSONResponse({"success": False, "message": gettext("Conversation belongs to another project.")}, status_code=403)
             project_id = existing_project
         if project_id:
             if not user or not get_project(project_id) or not get_membership(project_id, user_id):
-                return JSONResponse({"success": False, "message": "Project not found or access denied."}, status_code=404)
+                return JSONResponse({"success": False, "message": gettext("Project not found or access denied.")}, status_code=404)
             if not can_edit_project(project_id, user_id):
-                return JSONResponse({"success": False, "message": "Project edit permission required to upload files."}, status_code=403)
+                return JSONResponse({"success": False, "message": gettext("Project edit permission required to upload files.")}, status_code=403)
             if conv and str(conv.get("project_id") or "") != project_id:
-                return JSONResponse({"success": False, "message": "Conversation is not part of this project."}, status_code=403)
+                return JSONResponse({"success": False, "message": gettext("Conversation is not part of this project.")}, status_code=403)
             if is_temp_bool:
-                return JSONResponse({"success": False, "message": "Temporary chats cannot upload project files."}, status_code=400)
+                return JSONResponse({"success": False, "message": gettext("Temporary chats cannot upload project files.")}, status_code=400)
         if not is_temp_bool and conv and conv.get("is_temporary"):
             is_temp_bool = True
         with open(file_path, "wb") as f:
@@ -123,7 +160,7 @@ async def upload_document(
 
         if suffix in SUPPORTED_IMAGE_TYPES:
             # Dùng chung UUID của file lưu trên disk để liên kết metadata Chroma với file gốc.
-            result = add_image_to_rag(
+            result = await run_in_threadpool(add_image_to_rag,
                 file_path,
                 thread_id,
                 filename,
@@ -131,42 +168,72 @@ async def upload_document(
                 document_id=file_id,
                 project_id=project_id or None,
             )
+            indexed = True
             create_or_update_conversation(
                 thread_id, "Uploaded document", user_id=user_id,
                 is_temporary=is_temp_bool, project_id=project_id or None,
             )
             if project_id:
                 register_project_file(project_id, file_id, thread_id, filename, file_path, "image", user_id)
+                registered = True
             return JSONResponse({
                 "success": True,
                 "source": result["filename"],
-                "message": f"Uploaded image {result['filename']}. You can now ask questions about it.",
+                "message": gettext("Uploaded image %(filename)s. You can now ask questions about it.") % {"filename": result["filename"]},
             })
 
         # ID riêng cho lần upload giúp Admin xóa đúng chunks khi các file trùng tên.
-        result = add_document_to_rag(
+        # The existing summary job needs the conversation's scope and TTL first.
+        create_or_update_conversation(
+            thread_id, "Uploaded document", user_id=user_id,
+            is_temporary=is_temp_bool, project_id=project_id or None,
+        )
+        result = await run_in_threadpool(add_document_to_rag,
             file_path=file_path,
             thread_id=thread_id,
             user_id=user_id,
             document_id=file_id,
             project_id=project_id or None,
+            publish=False,
+            job_context={
+                "user_id": str(user_id or ""), "thread_id": thread_id,
+                "project_id": project_id, "document_id": file_id,
+            },
         )
-        create_or_update_conversation(
-            thread_id, "Uploaded document", user_id=user_id,
-            is_temporary=is_temp_bool, project_id=project_id or None,
-        )
+        indexed = True
         if project_id:
             register_project_file(project_id, file_id, thread_id, filename, file_path, suffix.lstrip("."), user_id)
+            registered = True
+        if result.get("summary_status", "completed") == "partial":
+            return JSONResponse({
+                "success": True, "status": "partial", "source": result["filename"],
+                "document_id": file_id,
+                "message": result["summary_text"] + "\n\n" + gettext(
+                    "Request a summary of this file again to continue; you do not need to upload it again."),
+            }, status_code=202)
+
+        await run_in_threadpool(publish_document, file_id)
 
         return JSONResponse({
             "success": True,
             "source": result["filename"],
             "document_id": file_id,
-            "message": f"Uploaded {result['filename']} and created {result['chunks']} chunks."
+            "message": gettext("Uploaded %(filename)s. Chunks created: %(count)s.") % {"filename": result["filename"], "count": result["chunks"]}
         })
 
     except Exception as e:
-        if written_to_disk and file_path:
+        retain_file = isinstance(e, RagCleanupError)
+        if indexed:
+            try:
+                await run_in_threadpool(discard_document_records, file_id)
+                if suffix in cfg.DOCUMENT_EXTENSIONS:
+                    delete_summary_jobs({"document_id": file_id})
+                if registered:
+                    delete_project_file_record(project_id, file_id)
+            except Exception:
+                retain_file = True
+                logger.exception("Could not roll back uploaded document %s", file_id)
+        if written_to_disk and file_path and not retain_file:
             try:
                 Path(file_path).unlink(missing_ok=True)
             except OSError:

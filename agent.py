@@ -124,6 +124,15 @@ def _summary_status(message: ToolMessage) -> str | None:
 
 
 def route_after_tools(state: AgentState) -> str:
+    images = _image_tool_results(state)
+    if images:
+        # A mixed batch still needs the agent to answer its other tool results.
+        recent = []
+        for message in reversed(state.get("messages", [])):
+            if not isinstance(message, ToolMessage):
+                break
+            recent.append(message)
+        return "emit_image" if len(images) == len(recent) else "chatbot"
     results = _summary_tool_results(state)
     # Failures and clarification must not start an automatic retry loop.
     if any(_summary_status(message) in {"error", "clarification"} for message in results):
@@ -139,6 +148,24 @@ def emit_summary_node(state: AgentState) -> dict[str, list[AIMessage]]:
     """Deliver tool outcomes verbatim and keep them available for follow-up turns."""
     results = _summary_tool_results(state)
     return {"messages": [AIMessage(content="\n\n".join(str(message.content) for message in results))]}
+
+
+def _image_tool_results(state: AgentState) -> list[ToolMessage]:
+    """Read image outcomes from the latest batch, never from an earlier turn."""
+    results = []
+    for message in reversed(state.get("messages", [])):
+        if not isinstance(message, ToolMessage):
+            break
+        if message.name in cfg.IMAGE_TOOL_NAMES:
+            results.append(message)
+    return list(reversed(results))
+
+
+def emit_image_node(state: AgentState) -> dict[str, list[AIMessage]]:
+    """Return the server's image links or terminal notice without another LLM call."""
+    return {"messages": [AIMessage(content="\n\n".join(
+        str(message.content) for message in _image_tool_results(state)
+    ))]}
 
 
 # =============================================================================
@@ -187,7 +214,7 @@ def _build_reasoning_kwargs(model_name: str) -> dict[str, Any]:
 # 05. Xây dựng đồ thị agent
 # =============================================================================
 
-def build_agent(model_name: str) -> Any:
+def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
     """
     HÀM 2: KHỞI TẠO VÀ BIÊN DỊCH AGENT CHO MỘT MODEL CỤ THỂ (LangGraph Agent Builder)
     - Tác dụng:
@@ -214,7 +241,11 @@ def build_agent(model_name: str) -> Any:
     )
 
     # Khai báo các công cụ (tools) cho mô hình để LLM có thể chủ động kích hoạt Function Calling
-    llm_with_tools = llm.bind_tools(tools)
+    active_tools = list(tools)
+    if plugin_names:
+        from agent_tools.notion import TOOLS
+        active_tools.extend(TOOLS[name] for name in plugin_names)
+    llm_with_tools = llm.bind_tools(active_tools)
 
     def chatbot_node(state: AgentState) -> dict[str, Any]:
         """
@@ -224,6 +255,11 @@ def build_agent(model_name: str) -> Any:
         existing_summary = state.get("conversation_summary", "")
 
         dynamic_system_prompt = SYSTEM_PROMPT
+        if plugin_names:
+            dynamic_system_prompt += (
+                "\nNotion tools prepare a draft for this user. Ask for the destination page link "
+                "if it is missing. Report the draft as awaiting confirmation in Plugins."
+            )
         if is_project_chat():
             # Trong Project: chỉ áp dụng Project Instructions & Context, cách ly hoàn toàn với Personalization cá nhân.
             instructions = get_current_project_instructions().strip()
@@ -251,7 +287,7 @@ def build_agent(model_name: str) -> Any:
         final_messages, updated_summary = prepare_context_for_llm(
             messages=state.get("messages", []),
             system_prompt=dynamic_system_prompt,
-            tools=tools,
+            tools=active_tools,
             existing_summary=existing_summary,
             model_name=selected_model,
         )
@@ -270,13 +306,21 @@ def build_agent(model_name: str) -> Any:
         task_desc = "Tool Call Request" if getattr(response, "tool_calls", None) else "Chatbot Answer"
         log_token_usage(selected_model, task_desc, response)
 
+        # Mixed batches can include search/summary results. Preserve their answer
+        # while ensuring the server-confirmed image links are not omitted.
+        if not getattr(response, "tool_calls", None) and isinstance(response.content, str):
+            for message in _image_tool_results(state):
+                artifact = message.artifact or {}
+                if artifact.get("status") == "completed" and artifact.get("url") not in response.content:
+                    response.content += "\n\n" + str(message.content)
+
         return {
             "messages": [response],
             "conversation_summary": updated_summary,
         }
 
     # Node phụ trách thực thi các tool khi mô hình yêu cầu
-    tool_node = ToolNode(tools)
+    tool_node = ToolNode(active_tools)
 
     # Khởi tạo đồ thị trạng thái quản lý AgentState
     workflow = StateGraph(AgentState)
@@ -285,6 +329,7 @@ def build_agent(model_name: str) -> Any:
     workflow.add_node("chatbot", chatbot_node)
     workflow.add_node("tools", tool_node)
     workflow.add_node("emit_summary", emit_summary_node)
+    workflow.add_node("emit_image", emit_image_node)
 
     # Thiết lập luồng di chuyển giữa các node:
     # 1. Bắt đầu từ START -> đi vào node 'chatbot'
@@ -294,9 +339,11 @@ def build_agent(model_name: str) -> Any:
     # 3. Sau khi node 'tools' chạy xong -> trả kết quả về lại node 'chatbot' để LLM đọc và trả lời người dùng.
     #    Riêng tool tóm tắt tài liệu: trả thẳng bản tóm tắt (emit_summary -> END), khỏi gọi LLM lần nữa.
     workflow.add_conditional_edges(
-        "tools", route_after_tools, {"chatbot": "chatbot", "emit_summary": "emit_summary"}
+        "tools", route_after_tools,
+        {"chatbot": "chatbot", "emit_summary": "emit_summary", "emit_image": "emit_image"}
     )
     workflow.add_edge("emit_summary", END)
+    workflow.add_edge("emit_image", END)
 
     # Lấy MongoDB client singleton từ mongo_client để tái sử dụng kết nối
     mongo_client = get_client()
@@ -315,7 +362,7 @@ def build_agent(model_name: str) -> Any:
 
 
 # Bộ nhớ đệm (Cache) lưu trữ các agent đã được khởi tạo để tái sử dụng, tránh tạo lại nhiều lần gây tốn tài nguyên
-_AGENT_CACHE: dict[str, Any] = {}
+_AGENT_CACHE: dict[tuple[str, tuple[str, ...]], Any] = {}
 
 
 
@@ -323,21 +370,13 @@ _AGENT_CACHE: dict[str, Any] = {}
 # 06. Cache và cung cấp agent
 # =============================================================================
 
-def get_agent(model_name: str | None = None) -> Any:
-    """
-    HÀM 3: LẤY HOẶC TẠO MỚI AGENT THEO CƠ CHẾ CACHING (Agent Factory / Singleton Pattern)
-    - Tác dụng:
-      + Kiểm tra xem Agent ứng với `selected_model` đã từng được khởi tạo trong `_AGENT_CACHE` chưa.
-      + Nếu ĐÃ CÓ: Lấy ngay từ cache ra dùng (không mất thời gian kết nối và biên dịch lại).
-      + Nếu CHƯA CÓ: Gọi hàm `build_agent(selected_model)` để tạo mới, lưu vào cache rồi trả về.
-      + Đảm bảo mỗi loại model chỉ cần compile đồ thị 1 lần duy nhất trong suốt vòng đời ứng dụng.
-    """
+def get_agent(model_name: str | None = None, plugin_names: tuple[str, ...] = ()) -> Any:
+    """Reuse a graph by model and exposed tools. Account credentials belong to the request."""
 
     selected_model = normalize_model_name(model_name)
 
-    # Nếu model này chưa từng được tạo agent thì khởi tạo và đưa vào cache
-    if selected_model not in _AGENT_CACHE:
-        _AGENT_CACHE[selected_model] = build_agent(selected_model)
+    key = (selected_model, tuple(sorted(set(plugin_names))))
+    if key not in _AGENT_CACHE:
+        _AGENT_CACHE[key] = build_agent(*key)
 
-    # Trả về instance agent từ bộ nhớ cache
-    return _AGENT_CACHE[selected_model]
+    return _AGENT_CACHE[key]

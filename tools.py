@@ -24,9 +24,8 @@ from storage.database import (
 )
 from services.rag import (
     get_document_chunks,
-    list_document_sources,
     list_uploaded_images,
-    retrieve_from_rag,
+    search_rag,
 )
 from services.image_analysis import analyze_image
 from services.summarization import summarize_documents
@@ -72,6 +71,7 @@ from agent_tools.memory import (
     remember_this,
     update_memory_entry,
 )
+from agent_tools.images import generate_image, edit_uploaded_image
 from agent_tools.project_memory import (
     forget_project_fact,
     remember_project_fact,
@@ -84,6 +84,8 @@ tools = [
     search_uploaded_documents,
     summarize_uploaded_document,
     analyze_uploaded_image,
+    generate_image,
+    edit_uploaded_image,
     remember_this,
     get_user_memories,
     update_memory_entry,

@@ -12,6 +12,11 @@ from string import ascii_letters, digits
 
 from dotenv import load_dotenv
 
+
+def N_(message: str) -> str:
+    """Đánh dấu văn bản cấu hình để dịch khi render."""
+    return message
+
 PROJECT_DIR = Path(__file__).resolve().parent
 load_dotenv(PROJECT_DIR / ".env", override=False)
 
@@ -63,6 +68,14 @@ CHAT_TEMPERATURE = 0.3
 DEFAULT_HISTORY_TURNS = 10
 DEFAULT_THREAD_ID = "default"
 DEFAULT_LANGUAGE = "vi"
+
+# Ngôn ngữ giao diện. Nội dung AI có quy tắc ngôn ngữ riêng.
+DEFAULT_UI_LOCALE = "vi"
+SOURCE_UI_LOCALE = "en"
+UI_LOCALES = {"vi": "Tiếng Việt", "en": "English"}
+UI_LOCALE_COOKIE = "tit_locale"
+UI_LOCALE_COOKIE_SECONDS = 365 * 24 * 60 * 60
+LOCALES_DIR = PROJECT_DIR / "locales"
 DEFAULT_REASONING_FORMAT = "parsed"
 CHAT_RATE_LIMIT_MAX_RETRIES = _env_int("CHAT_RATE_LIMIT_MAX_RETRIES", 3, 0, clamp=True)
 CONTEXT_TOKENS = 128_000
@@ -97,7 +110,7 @@ SUMMARY_STAGGER_SECONDS = 0.3
 SUMMARY_TEMPERATURE = 0.1
 SUMMARY_LANGUAGE = "auto"
 SUMMARY_FALLBACK_MODELS = ",".join(MODEL_OPTIONS)
-SUMMARY_DIRECT_RETURN = os.getenv("SUMMARY_DIRECT_RETURN", "1").lower() not in ("0", "false", "no")
+SUMMARY_DIRECT_RETURN = True
 SUMMARY_TOOL_NAME = "summarize_uploaded_document"
 SUMMARY_RESULT_PREFIX = "Summary of "
 SUMMARY_RESULT_PREFIX_VI = "Bản tóm tắt của "
@@ -109,15 +122,21 @@ JOB_FIELDS = tuple(f"context.{name}" for name in SCOPE_FIELDS) + ("document_id",
 
 
 # Tài liệu, ChromaDB, OCR và tra cứu
-EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+EMBEDDING_MODEL = "BAAI/bge-m3"
+EMBEDDING_REVISION = "5617a9f61b028005a4858fdac845db406aefb181"
 EMBEDDING_DEVICE = "cpu"
+EMBEDDING_CACHE_DIR = os.getenv("EMBEDDING_CACHE_DIR", str(PROJECT_DIR / ".cache" / "huggingface" / "hub"))
+EMBEDDING_BATCH_SIZE = _env_int("EMBEDDING_BATCH_SIZE", 2, 1)
+EMBEDDING_MAX_INPUT_TOKENS = 8192
 CHROMA_DIR = "chroma_db_hf"
 CHROMA_COLLECTION = "agentic_chatbot_docs_hf"
 DOCUMENT_EXTENSIONS = (".pdf", ".docx", ".txt", ".md", ".py", ".csv")
 TEXT_EXTENSIONS = (".txt", ".md", ".py", ".csv")
 RAG_CHUNK_CHARS = 900
 RAG_OVERLAP_CHARS = 150
-RAG_TOP_K = 4
+RAG_DOCUMENT_THRESHOLD = _env_float("RAG_DOCUMENT_THRESHOLD", 0.45, -1.0, finite=True)
+RAG_CHUNK_THRESHOLD = _env_float("RAG_CHUNK_THRESHOLD", 0.50, -1.0, finite=True)
+RAG_SCAN_BATCH_SIZE = _env_int("RAG_SCAN_BATCH_SIZE", 256, 1)
 OCR_MIN_TEXT_CHARS = 40
 OCR_DPI = 300
 OCR_LANGUAGES = "vie+eng"
@@ -135,6 +154,25 @@ MAX_IMAGE_QUESTION_TOKENS = 350
 VISION_OUTPUT_TOKENS = 800
 VISION_TEMPERATURE = 0.2
 VISION_RATE_LIMIT_MAX_RETRIES = _env_int("VISION_RATE_LIMIT_MAX_RETRIES", 3, 0, clamp=True)
+
+# Tạo/sửa ảnh: chỉ thông tin xác thực nằm trong .env.
+IMAGE_MODEL = "@cf/black-forest-labs/flux-2-klein-4b"
+IMAGE_DEFAULT_WIDTH = 1024
+IMAGE_DEFAULT_HEIGHT = 1024
+IMAGE_MIN_EDGE = 256
+IMAGE_MAX_EDGE = 1920
+IMAGE_RATIO_PIXEL_STEP = 16  # Lưới ứng dụng dùng khi chuyển tỷ lệ thành pixel.
+IMAGE_RATIO_MAX_CHARS = 32
+IMAGE_REFERENCE_MAX_EDGE = 496
+IMAGE_TIMEOUT_SECONDS = 300
+IMAGE_MAX_PROMPT_CHARS = 8000
+IMAGE_PROGRESS_INTERVAL_MS = 500
+IMAGE_PROGRESS_TIME_SECONDS = 45
+IMAGE_PROGRESS_PREPARING = 5
+IMAGE_PROGRESS_PROCESSING = 15
+IMAGE_PROGRESS_WAIT_MAX = 85
+IMAGE_PROGRESS_SAVING = 90
+IMAGE_TOOL_NAMES = frozenset({"generate_image", "edit_uploaded_image"})
 
 
 # Gợi ý sau câu trả lời
@@ -203,16 +241,16 @@ DEFAULT_INVITATION_DAYS = 7
 DEFAULT_MEMORY_MODE = "project_only"
 PROJECT_MEMORY_OPTIONS = {
     DEFAULT_MEMORY_MODE: (
-        "Chỉ Project",
-        "Dùng chat gần đây, tài liệu và bộ nhớ của Project.",
+        N_("Project only"),
+        N_("Use recent chats, documents, and memory from this project."),
     ),
     "project_and_personal": (
-        "Project và cá nhân",
-        "Dùng ngữ cảnh Project và bộ nhớ cá nhân của người đang chat.",
+        N_("Project and personal"),
+        N_("Use project context and the current user's personal memory."),
     ),
     "current_chat_only": (
-        "Chỉ chat hiện tại",
-        "Chỉ dùng cuộc trò chuyện và tài liệu trong chat hiện tại.",
+        N_("Current chat only"),
+        N_("Use the conversation and documents in this chat only."),
     ),
 }
 PROJECT_MEMORY_MODES = tuple(PROJECT_MEMORY_OPTIONS)

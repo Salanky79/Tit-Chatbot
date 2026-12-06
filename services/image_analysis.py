@@ -36,13 +36,8 @@ def detect_image_format(contents: bytes) -> tuple[str, str] | None:
     return None
 
 
-def analyze_image(image_path: str, question: str, llm=None) -> str:
-    """Answer a question about an uploaded image with a Groq vision model.
-
-    Tách context theo tác vụ:
-    - Chỉ tiếp nhận câu hỏi trực quan và dữ liệu hình ảnh, hoàn toàn cô lập khỏi lịch sử chat.
-    - Giới hạn token trước khi gọi: kiểm soát độ dài câu hỏi để không vượt ngân sách vision model.
-    """
+def read_image_file(image_path: str) -> tuple[bytes, str]:
+    """Read an upload inside UPLOAD_DIR, preserving the existing vision limits."""
     path = Path(image_path).resolve()
     upload_root = Path(cfg.UPLOAD_DIR).resolve()
     if not path.is_relative_to(upload_root):
@@ -57,6 +52,12 @@ def analyze_image(image_path: str, question: str, llm=None) -> str:
     mime_type = detected[1] if detected else SUPPORTED_IMAGE_TYPES.get(path.suffix.lower())
     if not mime_type:
         raise ValueError("Unsupported image type. Upload a JPG, PNG, or WEBP image.")
+    return image_bytes, mime_type
+
+
+def analyze_image(image_path: str, question: str, llm=None) -> str:
+    """Answer a question about an uploaded image with a Groq vision model."""
+    image_bytes, mime_type = read_image_file(image_path)
 
     # Bước 3 & 4: Cô lập context và kiểm soát token cho câu hỏi thị giác
     clean_question = (question or "").strip()

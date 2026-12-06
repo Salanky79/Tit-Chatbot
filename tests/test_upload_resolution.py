@@ -10,6 +10,7 @@ os.environ["LANGCHAIN_TRACING_V2"] = "false"
 from langchain_core.documents import Document
 from agent_tools import documents
 from services import rag
+from tests.rag_support import MemoryRagStore
 from agent_tools.context import get_current_attachment_source
 
 
@@ -42,7 +43,8 @@ class UploadResolutionTests(unittest.TestCase):
             patch.object(documents, "list_text_uploads", return_value={"old": self.old, "new": self.new}),
             patch.object(documents, "get_attachment_document_id", return_value="new"),
             patch.object(documents, "get_document_chunks", return_value=[Document(page_content="current")]) as chunks,
-            patch.object(documents, "summarize_documents", side_effect=lambda load, **kw: documents.SummaryResult(load()[0].page_content)),
+            patch.object(documents, "summarize_documents", side_effect=lambda chunks, **kw: documents.SummaryResult(chunks[0].page_content)),
+            patch.object(documents, "complete_document_summary"),
         ):
             result = documents._summarize_upload("ocr_test_scanned.pdf", "auto")
         self.assertEqual(result.status, "completed")
@@ -59,45 +61,40 @@ class UploadResolutionTests(unittest.TestCase):
             summarize.assert_not_called()
 
     def test_sources_found_in_thread_do_not_query_account(self):
-        store = Mock()
-        store._collection.get.return_value = {"metadatas": [{"source": self.new, "document_id": "new"}]}
+        store = MemoryRagStore()
+        store.seed(document_id="new", source=self.new, thread_id="current")
         with patch.object(rag, "get_vectorstore", return_value=store):
-            self.assertEqual(rag.list_document_sources("current", "user"), [self.new])
-        self.assertEqual(store._collection.get.call_count, 1)
-        self.assertEqual(store._collection.get.call_args.kwargs["where"], {
-            "$and": [{"thread_id": "current"}, {"scope": "personal"}, {"user_id": "user"}, {"file_type": {"$ne": "image"}}],
-        })
+            self.assertEqual(list(rag.list_text_uploads("current", "user").values()), [self.new])
+        self.assertEqual(len(store.read_calls), 1)
 
     def test_empty_thread_still_falls_back_to_user_sources(self):
-        store = Mock()
-        store._collection.get.side_effect = [
-            {"metadatas": []}, {"metadatas": [{"source": self.old, "document_id": "old"}]},
-        ]
+        store = MemoryRagStore()
+        store.seed(document_id="old", source=self.old, thread_id="older")
         with patch.object(rag, "get_vectorstore", return_value=store):
-            self.assertEqual(rag.list_document_sources("empty-thread", "user"), [self.old])
-        self.assertEqual(store._collection.get.call_count, 2)
-        self.assertIn({"user_id": "user"}, store._collection.get.call_args.kwargs["where"]["$and"])
+            self.assertEqual(list(rag.list_text_uploads("empty-thread", "user").values()), [self.old])
+        self.assertEqual(len(store.read_calls), 2)
 
     def test_search_keeps_current_attachment_filter_during_user_fallback(self):
-        store = Mock()
-        store.similarity_search.side_effect = [[], [Document(page_content="found", metadata={"source": self.new})]]
+        store = MemoryRagStore()
+        store.seed(document_id="new", source=self.new, thread_id="older", chunks=["found"])
+        store.seed(document_id="wrong", source="wrong.pdf", chunks=["wrong file"])
+        store.seed(document_id="secret", source=self.new, user_id="someone-else", chunks=["secret"])
         with patch.object(rag, "get_vectorstore", return_value=store):
-            result = rag.retrieve_from_rag("question", "thread", "user", source=self.new)
+            documents, _ = rag.search_rag("question", "thread", "user", source=self.new)
+        result = "\n".join(doc.page_content for doc in documents)
         self.assertIn("found", result)
-        self.assertEqual(store.similarity_search.call_count, 2)
-        first, second = [call.kwargs["filter"] for call in store.similarity_search.call_args_list]
-        self.assertIn({"source": self.new}, first["$and"])
-        self.assertIn({"source": self.new}, second["$and"])
-        self.assertIn({"user_id": "user"}, second["$and"])
+        self.assertNotIn("wrong file", result)
+        self.assertNotIn("secret", result)
 
     def test_search_without_attachment_keeps_existing_thread_filter(self):
-        store = Mock()
-        store.similarity_search.return_value = [Document(page_content="found")]
+        store = MemoryRagStore()
+        store.seed(chunks=["found"])
+        store.seed(document_id="older", thread_id="older", chunks=["older content"])
         with patch.object(rag, "get_vectorstore", return_value=store):
-            rag.retrieve_from_rag("question", "thread", "user")
-        self.assertEqual(store.similarity_search.call_args.kwargs["filter"], {
-            "$and": [{"thread_id": "thread"}, {"user_id": "user"}],
-        })
+            documents, _ = rag.search_rag("question", "thread", "user")
+        result = "\n".join(doc.page_content for doc in documents)
+        self.assertIn("found", result)
+        self.assertNotIn("older content", result)
 
     def test_attachment_context_survives_stream_yields_and_resets_next_request(self):
         from api import chat

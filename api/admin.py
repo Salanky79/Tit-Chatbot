@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.i18n import gettext
+
 import config as cfg
 import json
 import logging
@@ -104,7 +106,7 @@ async def admin_delete_user(user_id: str, request: Request):
     admin = get_current_user(request)
     if user_id.lower() == str(admin["id"]).lower():
         return JSONResponse(
-            {"success": False, "error": "Bạn không thể xóa tài khoản Admin đang đăng nhập."},
+            {"success": False, "error": gettext("You cannot delete the signed-in admin account.")},
             status_code=400,
         )
 
@@ -116,7 +118,7 @@ async def admin_delete_user(user_id: str, request: Request):
     except Exception:
         logger.exception("Could not disable user %s before deletion", user_id)
         return JSONResponse(
-            {"success": False, "error": "Không thể khóa tài khoản trước khi xóa."},
+            {"success": False, "error": gettext("Could not lock the account before deletion.")},
             status_code=500,
         )
 
@@ -132,8 +134,7 @@ async def admin_delete_user(user_id: str, request: Request):
             {
                 "success": False,
                 "error": (
-                    "Chưa thể hoàn tất xóa tài khoản. Tài khoản đã bị khóa; "
-                    "hãy thử lại để tiếp tục dọn dữ liệu."
+                    gettext("Could not finish deleting the account. The account is locked. Try again to remove the remaining data.")
                 ),
             },
             status_code=500,
@@ -142,7 +143,7 @@ async def admin_delete_user(user_id: str, request: Request):
     cleanup["checkpoints_deleted"] = checkpoints_deleted
     return {
         "success": True,
-        "message": f"Đã xóa tài khoản @{deleted_user['username']} và dữ liệu liên quan.",
+        "message": gettext("Deleted @%(username)s and their data.") % {"username": deleted_user["username"]},
         "cleanup": cleanup,
     }
 
@@ -194,7 +195,7 @@ async def admin_get_conversation_messages(
         page_size=page_size,
     )
     if result is None:
-        return JSONResponse({"success": False, "error": "Conversation not found."}, status_code=404)
+        return JSONResponse({"success": False, "error": gettext("Conversation not found.")}, status_code=404)
 
     return {
         "success": True,
@@ -279,5 +280,5 @@ async def admin_delete_document(document_key: str, request: Request):
     if error:
         return error
     if not delete_admin_document(document_key):
-        return JSONResponse({"success": False, "error": "Document not found."}, status_code=404)
+        return JSONResponse({"success": False, "error": gettext("Document not found.")}, status_code=404)
     return {"success": True}

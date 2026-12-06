@@ -1,5 +1,10 @@
 # Tit Chatbot 3.0 — Agentic AI Chatbot with RAG & Context Optimization
 
+Tạo và chỉnh sửa ảnh qua chat dùng **Cloudflare Workers AI / FLUX.2 klein 4B**.
+Thêm `CLOUDFLARE_ACCOUNT_ID` và `CLOUDFLARE_API_TOKEN` phía server; các giá trị số/model
+đặt trong `config.py`. Hai tool `generate_image` và `edit_uploaded_image` dùng chung service,
+hiển thị tiến độ ước lượng và lưu phiên bản ảnh mới. Xem [luồng, cấu hình, quyền, DB và kiểm tra](research/image-generation-editing.md).
+
 Tit Chatbot là một hệ thống chatbot AI toàn diện, đa phương thức (Multimodal Agentic AI) được phát triển bằng **Python 3.11+**, **FastAPI**, **LangGraph**, **Groq LLM**, **ChromaDB**, và **MongoDB**. 
 
 Hệ thống được thiết kế hướng tới khả năng tự chủ của Agent: tự động lập luận và gọi công cụ (Function Calling), hỏi đáp thông minh trên tài liệu cá nhân (RAG), tóm tắt văn bản dài đệ quy (Recursive Map-Reduce Summarization), phân tích hình ảnh (Vision AI), ghi nhớ ngữ cảnh dài hạn (Long-term Memory), và stream phản hồi theo thời gian thực (Server-Sent Events — SSE).
@@ -174,7 +179,7 @@ flowchart TD
    - Graph tải trạng thái `AgentState` từ MongoDB Checkpointer ứng với `thread_id`.
    - Node `chatbot` tiếp nhận danh sách tin nhắn.
 4. **Tiền xử lý tối ưu hóa Context (`context_manager.py`):**
-   - **Trimming:** Giữ $N$ lượt gần nhất (`MAX_HISTORY_TURNS = 2`), tóm tắt các lượt cũ đưa vào `SystemMessage`.
+   - **Trimming:** Giữ $N$ lượt gần nhất (`config.DEFAULT_HISTORY_TURNS = 10`), chọn ngữ cảnh trước khi gọi model.
    - **Pruning:** Xóa kết quả công cụ cũ (web search, RAG) từ các lượt trước; chỉ giữ lượt hỏi-đáp sạch.
    - **Tách context theo tác vụ:** Nhận diện tác vụ tài liệu độc lập; nhận diện ngoại lệ dịch tiếp nối (nếu lượt trước vừa tóm tắt và lượt này yêu cầu dịch/tóm tắt bằng tiếng Việt thì giữ nguyên lịch sử).
    - **Enforce Budget:** Tính toán tổng token (System + Tools + History + Output) và cắt ngắn nếu vượt ngưỡng an toàn theo model (ví dụ: $\le 2.800$ tokens đối với model 120B).
@@ -206,7 +211,7 @@ flowchart TD
     SaveImg --> ChromaImg["Lưu Document vào ChromaDB (file_type: image)"]
 
     CheckType -->|Tài liệu: PDF, DOCX, TXT, MD, PY, CSV| DocFlow["Lưu vào uploads/"]
-    DocFlow --> Dispatcher["_load_documents (rag.py)"]
+    DocFlow --> Dispatcher["_load_documents (rag_helpers.py)"]
     
     Dispatcher -->|PDF| PDFReader["_read_pdf (pypdf + PyMuPDF OCR fallback)"]
     Dispatcher -->|DOCX| DOCXReader["_read_docx (docx2txt)"]
@@ -221,7 +226,7 @@ flowchart TD
     DOCXReader --> Splitter
     TextReader --> Splitter
 
-    Splitter --> Embeddings["HuggingFaceEmbeddings (paraphrase-multilingual local CPU)"]
+    Splitter --> Embeddings["HuggingFaceEmbeddings (BGE-M3, 1024 chiều, local CPU)"]
     Embeddings --> ChromaDocs["Lưu vào ChromaDB kèm metadata (thread_id, page, source, index)"]
     ChromaDocs --> Response["Trả JSON: success, chunks count, pages count"]
 ```
@@ -289,7 +294,7 @@ flowchart LR
 - **Hàm:** `group_messages_into_turns`, `summarize_old_messages`, `trim_conversation_history`, `_deduplicate_summary_lines`.
 - **Cơ chế:**
   - Nhóm tin nhắn thành các lượt hội thoại (`turns`).
-  - Giữ lại tối đa `DEFAULT_MAX_HISTORY_TURNS = 2` lượt gần nhất trong bộ nhớ tích cực.
+  - Giữ lại tối đa `config.DEFAULT_HISTORY_TURNS = 10` lượt gần nhất trong ngữ cảnh gửi model.
   - Các lượt cũ hơn được chuyển cho hàm `summarize_old_messages` để tóm tắt thành các gạch đầu dòng ngắn gọn (bảo toàn sở thích, thông tin cá nhân, tên riêng, chủ đề cốt lõi).
   - **Chống phình to & trùng lặp (Deduplication):** Sử dụng thuật toán `_deduplicate_summary_lines` chuẩn hóa gạch đầu dòng và loại bỏ trùng lặp ngữ nghĩa, ngăn chặn hiện tượng tóm tắt bị nhân bản lặp đi lặp lại qua nhiều lượt chat.
   - **Lọc sạch dữ liệu tạm (Ephemeral Media Filter):** Tuyệt đối không đưa mô tả hình ảnh tạm thời, OCR dumps hoặc văn bản tài liệu đã upload vào tóm tắt hội thoại dài hạn.
@@ -491,7 +496,7 @@ def route_after_tools(state: AgentState) -> str:
 - Node `emit_summary_node` nhận chuỗi kết quả và tạo ngay `AIMessage(content=...)`, sau đó chuyển thẳng tới `END`.
 - Trình duyệt nhận token qua SSE mượt mà như một câu trả lời hoàn chỉnh.
 - Lịch sử chat và MongoDB checkpoint vẫn lưu đầy đủ bản tóm tắt để phục vụ các câu hỏi tiếp theo.
-- Có thể bật/tắt linh hoạt qua biến môi trường `SUMMARY_DIRECT_RETURN=1`.
+- Bật/tắt bằng `SUMMARY_DIRECT_RETURN = True/False` trong [config.py](config.py).
 
 ---
 
@@ -522,7 +527,7 @@ sequenceDiagram
     UI->>API: GET /conversations hoặc POST /chat/stream
     API->>DAL: get_session(session_id) -> user_id
     API->>DAL: list_conversations(user_id) [Lọc riêng biệt]
-    API->>Chroma: retrieve_from_rag(query, thread_id, user_id)
+    API->>Chroma: search_rag(query, thread_id, user_id)
     Note over Chroma: Filter: {"$and": [{"thread_id": ...}, {"user_id": ...}]}
     Chroma-->>API: Chỉ trả về chunks thuộc về user_id
     API-->>UI: Stream SSE câu trả lời cô lập an toàn
@@ -545,7 +550,7 @@ sequenceDiagram
 | Tầng cô lập | Cơ chế hiện thực | Hành vi bảo vệ & Phạm vi hoạt động |
 |---|---|---|
 | **Tầng 1: Lịch sử Cuộc trò chuyện & Tin nhắn (Conversations & Chat History)** | Gán trường `user_id` vào document `conversations` và `chat_messages` trong MongoDB Atlas. Endpoint `/conversations` chỉ hiển thị danh sách chat của chính user. Endpoint `/history/{thread_id}` và `/conversations/{thread_id}` [DELETE] kiểm tra quyền sở hữu nghiêm ngặt. | Trả về `403 Forbidden: You do not have permission to access/delete this conversation` nếu truy cập trái phép. Người dùng A hoàn toàn không thể xem hoặc can thiệp hội thoại của người dùng B. |
-| **Tầng 2: Tài liệu & Hình ảnh Upload (RAG Vectorstore & Image Catalog)** | Gán `user_id` vào trường metadata của từng chunk vector tài liệu (`add_document_to_rag`) và bản ghi ảnh (`add_image_to_rag`). Các hàm truy xuất `retrieve_from_rag`, `get_document_chunks`, `list_document_sources`, `list_uploaded_images` tự động áp dụng bộ lọc ChromaDB: `{"$and": [{"thread_id": thread_id}, {"user_id": str(user_id)}]}`. | Dù hai người dùng có trùng tên file hoặc cùng làm việc trên hệ thống, Agent của người dùng này không bao giờ truy vấn nhầm hoặc đọc được nội dung tài liệu của người dùng khác. |
+| **Tầng 2: Tài liệu & Hình ảnh Upload (RAG Vectorstore & Image Catalog)** | `search_rag`, `get_document_chunks`, `list_text_uploads`, `list_uploaded_images` áp dụng scope cá nhân theo user/chat hoặc scope project đã xác thực. | File cá nhân của An không xuất hiện trong scope cá nhân của Bình, kể cả cùng thread. File project được chia sẻ theo quyền thành viên. |
 | **Tầng 3: Ký ức Dài hạn Toàn diện (Cross-Chat Long-term Memory with User Isolation)** | Công cụ `remember_this` và `recall_memory` liên kết ký ức trực tiếp với `user_id` (nếu không có sẵn, tự động tra cứu chủ sở hữu cuộc trò chuyện từ `get_conversation(thread_id)`). Ký ức được lưu và tìm kiếm trên **toàn bộ các cuộc trò chuyện của User đó** (`{"user_id": str(user_id)}`). | **Nhớ xuyên suốt mọi cuộc trò chuyện:** Khi người dùng nói *"Nhớ rằng tôi tên là Sơn"* ở Chat 1, sang Chat 2 hỏi *"Tôi tên là gì?"*, AI vẫn nhớ và trả lời chính xác. Tuyệt đối cô lập giữa các user khác nhau. |
 
 #### Chi tiết Cơ chế Ký ức Dài hạn Xuyên Cuộc trò chuyện (Cross-Chat Memory Mechanism)
@@ -627,14 +632,19 @@ Hệ thống đã được tái cấu trúc theo mô hình **Lazy Singleton (PEP
   7. `web_search`: Công cụ tìm kiếm web thời gian thực qua Tavily Search API.
 
 ### 6.5. Xử lý Tài liệu, OCR & Vector Store (`rag.py`)
-- Khởi tạo `HuggingFaceEmbeddings` chạy cục bộ trên CPU với `local_files_only=True` theo cơ chế **Lazy Singleton**, loại bỏ treo ứng dụng khi import.
+- Khởi tạo BGE-M3 chạy trên CPU theo cơ chế lazy singleton, ưu tiên cache local; mỗi vector có 1.024 chiều và đầu vào được kiểm tra bằng tokenizer thật.
 - Quản lý ChromaDB vectorstore tại thư mục `chroma_db_hf`.
 - Đọc tài liệu:
   - `_read_pdf`: Trích xuất text từng trang; tự động kích hoạt PyMuPDF + Tesseract OCR khi số ký tự $< 40$ (hỗ trợ song ngữ `vie+eng` ở độ phân giải 300 DPI).
   - `_read_docx`: Dùng `docx2txt`.
   - `_read_text`: Đọc file UTF-8 (`.txt`, `.md`, `.py`, `.csv`).
-- Chunking: `RecursiveCharacterTextSplitter` với `chunk_size=900`, `chunk_overlap=150`, bảo tồn metadata: `thread_id`, `user_id`, `source`, `page`, `chunk_index`, `start_index`.
-- Các hàm tra cứu với User Isolation filter: `retrieve_from_rag`, `get_document_chunks`, `list_document_sources`, `add_image_to_rag`, `list_uploaded_images`.
+- Chunking: `RecursiveCharacterTextSplitter` với `chunk_size=900`, `chunk_overlap=150` ký tự, giữ trang và vị trí bắt đầu để đọc lại đúng thứ tự.
+- Upload tự gọi nguyên `summarize_documents()` cùng prompt, map-reduce, checkpoint và cache đang dùng cho tool tóm tắt. Hết quota thì giữ file/tiến độ; yêu cầu tóm tắt lại sẽ làm tiếp phần thiếu. Chỉ dùng summary hoàn tất để tìm kiếm.
+- Truy xuất hai tầng bằng cosine threshold: mặc định `0.45` cho tóm tắt và `0.50` cho chunk; lấy mọi chunk đạt ngưỡng, không dùng top-k cố định. RAG và memory MongoDB dùng chung loader BGE-M3 1.024 chiều, cache trên ổ đĩa và một model trong RAM cho mỗi process. Chi tiết: [BGE-M3 dùng chung](research/shared-embedding-model.md).
+- Các hàm tra cứu theo scope: `search_rag`, `get_document_chunks`, `list_text_uploads`, `list_uploaded_images`.
+- `rag.py` giữ luồng upload, quản lý, retrieve và chuẩn bị context; `rag_helpers.py` chứa reader, chia chunk, phân trang Chroma, cosine và xử lý nhãn nguồn; `rag_embeddings.py` load model dùng chung. `search_rag()` vẫn chứa trọn luồng lọc summary/chunk và fallback; các helper được import trực tiếp.
+
+[Luồng triển khai, schema metadata, cấu hình, phân quyền và kiểm tra RAG hai tầng](research/document-summary-rag.md).
 
 ### 6.6. Tóm tắt đệ quy thích ứng & đa luồng (`summarization.py`)
 
@@ -822,6 +832,19 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
+### Bản dịch giao diện
+
+Giao diện mặc định dùng tiếng Việt. Bộ chọn ngôn ngữ trên trang chat và admin lưu lựa chọn vào cookie. Tùy chọn **Theo trình duyệt** dùng thứ tự ưu tiên trong `Accept-Language`. Ngôn ngữ phản hồi AI và tóm tắt tài liệu được quyết định theo luồng xử lý nội dung.
+
+Các câu giao diện viết bằng tiếng Anh và đánh dấu bằng `gettext()` trong Python, Jinja và JS. Khi thay đổi các câu đó, cập nhật danh mục tiếng Việt bằng Babel:
+
+```bash
+pybabel extract -F babel.cfg -k translate -o locales/messages.pot .
+pybabel update -i locales/messages.pot -d locales -l vi
+```
+
+Điền các mục mới trong `locales/vi/LC_MESSAGES/messages.po` và giữ nguyên tên tham số như `%(name)s`. Giữ các dòng tham chiếu `#:` do Babel tạo để backend biết câu nào cần gửi cho JavaScript. Ứng dụng biên dịch danh mục trong bộ nhớ và lưu theo locale, nên khởi động lại server sau khi sửa file `.po`.
+
 ### 10.3. Cài đặt Tesseract OCR (Tùy chọn, dùng cho PDF scan)
 - **Windows:** Tải bộ cài từ [UB Mannheim Tesseract](https://github.com/UB-Mannheim/tesseract/wiki). Đảm bảo tích chọn gói ngôn ngữ **Vietnamese** và **English**. Thêm thư mục cài đặt vào `PATH`.
 - **Linux:**
@@ -879,8 +902,7 @@ SMTP_USE_SSL=false
 # ===========================================================================
 # Context Optimization & Token Budgeting (context_manager.py)
 # ===========================================================================
-# Số lượt chat gần nhất giữ trong active context trước khi tóm tắt (mặc định: 2 turns)
-MAX_HISTORY_TURNS=2
+# Số lượt chat được cấu hình trong config.py: DEFAULT_HISTORY_TURNS = 10
 
 # Ngân sách token tối đa cho mỗi lượt gọi LLM (hiệu chuẩn an toàn cho ngưỡng 8.000 TPM)
 MAX_CONTEXT_TOKENS=2800
@@ -897,11 +919,8 @@ MAX_TOOL_RESULT_TOKENS=1000
 # Ngân sách token đầu vào an toàn cho 1 chunk tóm tắt (hiệu chuẩn theo 8.000 TPM limit)
 SUMMARIZATION_MAX_INPUT_TOKENS=3500
 
-# Trả thẳng bản tóm tắt qua node emit_summary, bypass lượt gọi LLM re-run thứ hai (1 = bật, 0 = tắt)
-SUMMARY_DIRECT_RETURN=1
-
-# Số luồng chạy song song tối đa nếu bật chế độ parallel
-SUMMARIZATION_MAX_WORKERS=4
+# Cấu hình trong config.py: SUMMARY_DIRECT_RETURN = True,
+# SUMMARY_WORKERS = 2, SUMMARY_STAGGER_SECONDS = 0.3
 
 # ===========================================================================
 # Cấu hình OCR PDF Scan (rag.py)

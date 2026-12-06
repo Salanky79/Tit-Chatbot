@@ -5,6 +5,9 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
+from langchain_core.documents import Document
+from tests.rag_support import MemoryRagStore
+from services.summarization import SummaryResult
 
 from evaluation.rag_eval.dataset import RAG_EXAMPLES, RAG_TEST_DOCUMENTS, validate_examples
 from evaluation.rag_eval.evaluators.groundedness import compute_groundedness
@@ -14,27 +17,7 @@ from evaluation.rag_eval.retry import retry_with_backoff
 from evaluation.rag_eval.target import RAGEvaluationTarget, create_chroma_store, use_eval_vectorstore
 
 
-class FakeDocument:
-    def __init__(self, page_content: str, metadata: dict):
-        self.page_content = page_content
-        self.metadata = metadata
-
-
-class FakeStore:
-    def __init__(self):
-        self.add_calls = []
-        self.search_calls = []
-        self.documents = []
-
-    def add_documents(self, documents, **kwargs):
-        self.add_calls.append((documents, kwargs))
-        self.documents.extend(documents)
-
-    def similarity_search(self, query, **kwargs):
-        self.search_calls.append((query, kwargs))
-        return self.documents[: kwargs.get("k", 4)] or [
-            FakeDocument("indexed evidence", {"document_id": "doc", "page": 1, "chunk_index": 0})
-        ]
+FakeStore = MemoryRagStore
 
 
 class DatasetTests(unittest.TestCase):
@@ -92,6 +75,18 @@ class RetryTests(unittest.TestCase):
 
 
 class ProductionStoreIsolationTests(unittest.TestCase):
+    def test_evaluation_records_all_chunks_across_scan_batches(self):
+        from services import rag
+        store = FakeStore()
+        store.seed(thread_id="rag-eval-many", user_id="", chunks=[f"evidence {i}" for i in range(35)])
+        generator = Mock()
+        generator.invoke.return_value = Mock(content="answer")
+        target = RAGEvaluationTarget("many", Path(__file__).resolve().parents[1] / "results", store, generator, [], rag)
+        with patch.object(rag.cfg, "RAG_SCAN_BATCH_SIZE", 7):
+            result = target({"question": "q"})
+        self.assertEqual(len(result["contexts"]), 35)
+        self.assertEqual(len({row["context_id"] for row in result["contexts"]}), 35)
+
     def test_chroma_path_guard_rejects_production_location_before_initialization(self):
         production_path = Path(__file__).resolve().parents[3] / "chroma_db_hf"
         with self.assertRaisesRegex(ValueError, "under evaluation/rag_eval/results"):
@@ -107,7 +102,7 @@ class ProductionStoreIsolationTests(unittest.TestCase):
 
         with use_eval_vectorstore(rag_module, eval_store) as recording:
             self.assertIs(rag_module.get_vectorstore(), recording)
-            rag_module.get_vectorstore().add_documents(["fixture"])
+            rag_module.get_vectorstore().add_documents([Document(page_content="fixture")])
         self.assertIs(rag_module.get_vectorstore, original_getter)
         self.assertEqual(len(eval_store.add_calls), 1)
         self.assertEqual(production_store.add_calls, [])
@@ -123,15 +118,16 @@ class ProductionStoreIsolationTests(unittest.TestCase):
         production_store = FakeStore()
         eval_store = FakeStore()
         original_getter = rag.get_vectorstore
+        eval_store.seed(thread_id="eval-thread", user_id="", chunks=["indexed evidence"])
         with patch.object(rag, "_vectorstore", production_store):
             with use_eval_vectorstore(rag, eval_store):
-                result = rag.retrieve_from_rag(query="q", thread_id="eval-thread", user_id=None)
+                documents, _ = rag.search_rag(query="q", thread_id="eval-thread", user_id=None)
 
-        self.assertEqual(len(eval_store.search_calls), 1)
-        self.assertEqual(production_store.search_calls, [])
+        self.assertGreaterEqual(len(eval_store.read_calls), 2)
+        self.assertEqual(production_store.read_calls, [])
         self.assertEqual(production_store.add_calls, [])
         self.assertIs(rag.get_vectorstore, original_getter)
-        self.assertIn("indexed evidence", result)
+        self.assertEqual([doc.page_content for doc in documents], ["indexed evidence"])
 
     def test_real_ingestion_writes_fixture_only_to_eval_store(self):
         from services import rag
@@ -142,7 +138,8 @@ class ProductionStoreIsolationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1] / "results") as tmp:
             text_file = Path(tmp) / "fixture.txt"
             text_file.write_text("A small passage for ingestion through the real service.", encoding="utf-8")
-            with patch.object(rag, "_vectorstore", production_store):
+            with patch.object(rag, "_vectorstore", production_store), \
+                    patch.object(rag, "summarize_documents", return_value=SummaryResult("fixture summary")):
                 with use_eval_vectorstore(rag, eval_store):
                     rag.add_document_to_rag(str(text_file), "eval-thread", document_id="fixture")
         self.assertEqual(len(eval_store.add_calls), 1)
@@ -158,12 +155,13 @@ class ProductionStoreIsolationTests(unittest.TestCase):
         generator.invoke.side_effect = RuntimeError("generation failed")
         original_getter = rag.get_vectorstore
         target = RAGEvaluationTarget("test-run", Path(__file__).resolve().parents[1] / "results", eval_store, generator, [], rag)
-        eval_store.similarity_search = Mock(return_value=[FakeDocument("evidence", {"source": "fixture", "page": 1})])
-        with patch.object(rag, "_vectorstore", production_store):
+        eval_store.seed(thread_id="rag-eval-test-run", user_id="", chunks=["evidence"])
+        with patch.object(rag, "_vectorstore", production_store), \
+                patch("evaluation.rag_eval.target.retry_with_backoff", side_effect=lambda operation: operation()):
             with self.assertRaisesRegex(RuntimeError, "generation failed"):
                 target({"question": "q"})
         self.assertIs(rag.get_vectorstore, original_getter)
-        self.assertEqual(production_store.search_calls, [])
+        self.assertEqual(production_store.read_calls, [])
         self.assertEqual(production_store.add_calls, [])
 
     def test_mocked_end_to_end_uses_real_ingestion_and_retrieval_and_returns_case_output(self):
@@ -188,7 +186,8 @@ class ProductionStoreIsolationTests(unittest.TestCase):
                 }],
                 rag,
             )
-            with patch.object(rag, "_vectorstore", production_store):
+            with patch.object(rag, "_vectorstore", production_store), \
+                    patch.object(rag, "summarize_documents", return_value=SummaryResult("helpdesk summary")):
                 target.index_documents()
                 outputs = target({"question": "Yêu cầu ưu tiên được phản hồi trong bao lâu?"})
 
@@ -196,9 +195,9 @@ class ProductionStoreIsolationTests(unittest.TestCase):
         self.assertEqual(len(outputs["contexts"]), 1)
         self.assertIn("tám giờ làm việc", outputs["contexts"][0]["text"])
         self.assertEqual(len(eval_store.add_calls), 1)
-        self.assertEqual(len(eval_store.search_calls), 1)
+        self.assertGreaterEqual(len(eval_store.read_calls), 2)
         self.assertEqual(production_store.add_calls, [])
-        self.assertEqual(production_store.search_calls, [])
+        self.assertEqual(production_store.read_calls, [])
         self.assertIs(rag.get_vectorstore, original_getter)
 
 

@@ -1,0 +1,2773 @@
+# Vietnamese translations for Tit Chatbot.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the Tit Chatbot
+# project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Tit Chatbot VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-11-29 13:00+0700\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: vi\n"
+"Language-Team: vi <LL@li.org>\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.17.0\n"
+
+#: static/js/chat.js:1268
+msgid " (You)"
+msgstr " (Bạn)"
+
+#: services/email_service.py:86
+#, python-format
+msgid "%(inviter)s invited you to join %(project)s on Tit Chatbot."
+msgstr "%(inviter)s mời bạn tham gia Project %(project)s trên Tit Chatbot."
+
+#: static/js/chat.js:1498
+#, python-format
+msgid ""
+"%(inviter)s invited you to join “%(project)s”. Access: %(role)s. Expires:"
+" %(date)s."
+msgstr ""
+"%(inviter)s mời bạn tham gia “%(project)s”. Quyền: %(role)s. Hết hạn: "
+"%(date)s."
+
+#: static/js/chat.js:838
+#, python-format
+msgid "%(tool)s completed"
+msgstr "Đã hoàn tất %(tool)s"
+
+#: templates/index.html:577
+msgid "+ Bullet points"
+msgstr "+ Gạch đầu dòng"
+
+#: templates/index.html:578
+msgid "+ Explain code"
+msgstr "+ Code kèm giải thích"
+
+#: templates/index.html:580
+msgid "+ Explain for beginners"
+msgstr "+ Giải thích cho người mới"
+
+#: templates/index.html:579
+msgid "+ Prefer Vietnamese"
+msgstr "+ Ưu tiên tiếng Việt"
+
+#: templates/index.html:436
+msgid "1 day"
+msgstr "1 ngày"
+
+#: templates/index.html:439
+msgid "14 days"
+msgstr "14 ngày"
+
+#: templates/index.html:437
+msgid "3 days"
+msgstr "3 ngày"
+
+#: templates/index.html:440
+msgid "30 days"
+msgstr "30 ngày"
+
+#: templates/index.html:238
+msgid "3–30 characters (letters, numbers, underscores)"
+msgstr "3-30 ký tự (chữ cái, số, gạch dưới)"
+
+#: templates/index.html:257
+msgid "6 digit verification code"
+msgstr "Mã xác minh 6 chữ số"
+
+#: templates/index.html:438
+msgid "7 days"
+msgstr "7 ngày"
+
+#: api/projects.py:166
+msgid "A boolean accept value is required."
+msgstr "Trường accept phải có giá trị true hoặc false."
+
+#: api/auth.py:174
+msgid "A new verification code was sent."
+msgstr "Mã xác minh mới đã được gửi."
+
+#: api/auth.py:110
+msgid "A verification code was sent to your email."
+msgstr "Mã xác minh đã được gửi đến email của bạn."
+
+#: static/js/chat.js:898 templates/index.html:396
+msgid "Accept"
+msgstr "Chấp nhận"
+
+#: templates/index.html:421
+msgid "Access level"
+msgstr "Quyền truy cập"
+
+#: services/email_service.py:89
+#, python-format
+msgid "Access: %(role)s"
+msgstr "Quyền: %(role)s"
+
+#: templates/admin.html:66
+msgid "Account"
+msgstr "Tài khoản"
+
+#: api/auth.py:86
+msgid "Account created. Verify your email to sign in."
+msgstr "Tài khoản đã tạo. Hãy xác minh email để đăng nhập."
+
+#: api/auth.py:146
+msgid "Account is no longer active."
+msgstr "Tài khoản đã bị vô hiệu hóa."
+
+#: static/js/chat.js:2717
+msgid "Account menu"
+msgstr "Menu tài khoản"
+
+#: static/js/chat.js:2716
+msgid "Account options"
+msgstr "Tùy chọn tài khoản"
+
+#: api/auth.py:91
+msgid "Account registration failed. Please try again."
+msgstr "Không thể đăng ký tài khoản. Vui lòng thử lại."
+
+#: static/js/admin.js:143
+#, python-format
+msgid "Accounts: %(count)s"
+msgstr "Tài khoản: %(count)s"
+
+#: static/js/admin.js:133
+msgid "Active"
+msgstr "Hoạt động"
+
+#: static/js/chat.js:2977 static/js/chat.js:3046
+#, python-format
+msgid "Active personal memories: %(count)s"
+msgstr "Mục bộ nhớ cá nhân đang hoạt động: %(count)s"
+
+#: static/js/chat.js:1631 templates/index.html:475 templates/index.html:488
+msgid "Add to project"
+msgstr "Thêm vào Project"
+
+#: static/js/chat.js:2790
+msgid "Admin"
+msgstr "Quản trị"
+
+#: api/dependencies.py:204
+msgid "Admin access required."
+msgstr "Cần quyền quản trị."
+
+#: templates/admin.html:6
+msgid "Admin · Tit Chatbot"
+msgstr "Quản trị · Tit Chatbot"
+
+#: static/js/chat.js:3158
+msgid "All personal memories deleted."
+msgstr "Đã xóa toàn bộ bộ nhớ cá nhân."
+
+#: templates/admin.html:121
+msgid "All types"
+msgstr "Tất cả loại"
+
+#: templates/index.html:429
+msgid ""
+"Also edit settings and instructions, and manage shared documents and "
+"memory."
+msgstr "Thêm quyền sửa cài đặt, hướng dẫn, quản lý tài liệu và bộ nhớ chung."
+
+#: static/js/chat.js:2083
+msgid ""
+"An AI assistant for real-time web search, reading documents, and "
+"analyzing images."
+msgstr ""
+"Trợ lý AI hỗ trợ tìm kiếm web thời gian thực, đọc tài liệu và phân tích "
+"hình ảnh."
+
+#: static/js/chat.js:2083
+msgid "Analyze & describe images"
+msgstr "Phân tích & Miêu tả Ảnh"
+
+#: static/js/chat.js:2083
+msgid "Analyze & summarize documents"
+msgstr "Phân tích & Tóm tắt Tài liệu"
+
+#: templates/index.html:574
+msgid "Applies to personal chats only"
+msgstr "Chỉ áp dụng cho chat cá nhân — không ảnh hưởng tới các Project"
+
+#: static/js/chat.js:2122
+msgid "Ask anything in temporary chat..."
+msgstr "Hỏi bất cứ điều gì trong chat tạm thời..."
+
+#: static/js/chat.js:2123 templates/index.html:161
+msgid "Ask anything, or attach a file and ask about it..."
+msgstr "Hỏi bất cứ điều gì hoặc đính kèm tệp để đặt câu hỏi..."
+
+#: static/js/chat.js:2533
+msgid "Ask me anything"
+msgstr "Hỏi mình bất cứ điều gì nhé"
+
+#: templates/index.html:617
+msgid "Ask the AI to add, edit, or forget a memory for you."
+msgstr ""
+"Nhắn yêu cầu thay đổi (thêm mới, chỉnh sửa hoặc quên bớt) để LLM cập nhật"
+" trực tiếp vào bộ nhớ của bạn."
+
+#: templates/index.html:250 templates/index.html:337
+msgid "At least 6 characters"
+msgstr "Tối thiểu 6 ký tự"
+
+#: static/js/chat.js:641
+#, python-format
+msgid "Attached: %(file)s"
+msgstr "Đã đính kèm: %(file)s"
+
+#: templates/index.html:584
+msgid "Automatically added to personal chats"
+msgstr "Tiêm tự động vào chat cá nhân"
+
+#: templates/index.html:287
+msgid "Avatar"
+msgstr "Ảnh đại diện"
+
+#: api/auth.py:299
+msgid "Avatar not found."
+msgstr "Không tìm thấy ảnh đại diện."
+
+#: api/auth.py:287 static/js/chat.js:3797
+msgid "Avatar updated successfully!"
+msgstr "Đã cập nhật ảnh đại diện thành công!"
+
+#: static/js/chat.js:1257
+msgid "Awaiting acceptance"
+msgstr "Đang chờ chấp nhận"
+
+#: templates/index.html:269
+msgid "Back to Login"
+msgstr "Quay lại đăng nhập"
+
+#: templates/admin.html:39
+msgid "Back to chat"
+msgstr "Về chat"
+
+#: templates/admin.html:99
+msgid "Back to conversations"
+msgstr "Quay lại hội thoại"
+
+#: templates/index.html:529
+msgid "Base style and tone"
+msgstr "Phong cách và giọng điệu"
+
+#: templates/index.html:558
+msgid "Brief and direct."
+msgstr "Ngắn gọn, đi thẳng vào đáp án."
+
+#: static/js/chat.js:1062
+msgid "Bring your chats, files, and ideas together in one workspace."
+msgstr ""
+"Tập hợp cuộc trò chuyện, tài liệu và ý tưởng trong một không gian làm "
+"việc."
+
+#: templates/_language_selector.html:19
+msgid "Browser language"
+msgstr "Theo trình duyệt"
+
+#: services/email_service.py:80 static/js/chat.js:898 static/js/chat.js:1256
+#: static/js/chat.js:1281 templates/index.html:429
+msgid "Can edit"
+msgstr "Có thể chỉnh sửa"
+
+#: static/js/chat.js:1331 templates/_action_dialog.html:26
+#: templates/admin.html:144 templates/index.html:379
+msgid "Cancel"
+msgstr "Hủy"
+
+#: static/js/chat.js:2531
+msgid "Caw caw! Hello there"
+msgstr "Quạ quạ! Xin chào bạn"
+
+#: static/js/chat.js:2684
+msgid "Caw caw! Try clicking me"
+msgstr "Quạ quạ! Bấm vào mình thử nhé"
+
+#: templates/index.html:328
+msgid "Change password (leave blank to keep your current password)"
+msgstr "Đổi mật khẩu (bỏ trống nếu không đổi)"
+
+#: templates/index.html:282
+msgid "Change your avatar and update your account information"
+msgstr "Thay đổi ảnh đại diện và cập nhật thông tin tài khoản của bạn"
+
+#: templates/index.html:461
+msgid "Changes available · Reload"
+msgstr "Có thay đổi mới · Tải lại"
+
+#: static/js/admin.js:133
+msgid "Chat history"
+msgstr "Lịch sử chat"
+
+#: services/email_service.py:80 static/js/chat.js:898 static/js/chat.js:1256
+#: static/js/chat.js:1281 templates/index.html:425
+msgid "Chat only"
+msgstr "Chỉ trò chuyện"
+
+#: templates/index.html:425
+msgid "Chat, read history, and download documents."
+msgstr "Trò chuyện, đọc lịch sử và tải tài liệu."
+
+#: static/js/chat.js:387
+#, python-format
+msgid "Chats in %(project)s"
+msgstr "Chat trong %(project)s"
+
+#: static/js/chat.js:1484
+msgid "Checking the invitation…"
+msgstr "Đang kiểm tra lời mời…"
+
+#: templates/index.html:481
+msgid "Choose a project you own or can edit"
+msgstr "Chọn Project đích (chỉ Project bạn là owner hoặc editor)"
+
+#: templates/index.html:530
+msgid "Choose the default response style for personal chats."
+msgstr "Chọn phong cách trả lời mặc định cho các cuộc trò chuyện cá nhân."
+
+#: templates/admin.html:126
+msgid "Chunks"
+msgstr "Số đoạn"
+
+#: static/js/chat.js:2729
+msgid "Claim offer"
+msgstr "Nhận ưu đãi"
+
+#: templates/index.html:647
+msgid "Clear search"
+msgstr "Xóa từ khóa"
+
+#: templates/index.html:286
+msgid "Click to change your avatar"
+msgstr "Bấm để thay đổi ảnh đại diện"
+
+#: templates/_action_dialog.html:11 templates/admin.html:80
+#: templates/index.html:206 templates/index.html:279 templates/index.html:473
+#: templates/index.html:503
+msgid "Close"
+msgstr "Đóng"
+
+#: templates/index.html:648
+msgid "Close (Esc)"
+msgstr "Đóng (Esc)"
+
+#: templates/index.html:389
+msgid "Close invitation"
+msgstr "Đóng lời mời"
+
+#: templates/index.html:405
+msgid "Close member management"
+msgstr "Đóng quản lý thành viên"
+
+#: templates/index.html:41
+msgid "Collapse sidebar"
+msgstr "Thu gọn thanh bên"
+
+#: templates/index.html:41
+msgid "Collapse sidebar (Ctrl+B)"
+msgstr "Thu gọn thanh bên (Ctrl+B)"
+
+#: static/js/admin.js:59 static/js/chat.js:21 templates/admin.html:145
+msgid "Confirm"
+msgstr "Xác nhận"
+
+#: templates/index.html:357
+msgid "Context mode"
+msgstr "Chế độ ngữ cảnh"
+
+#: api/conversations.py:319
+msgid "Conversation added to the project."
+msgstr "Đã thêm cuộc trò chuyện vào Project."
+
+#: api/documents.py:109
+msgid "Conversation belongs to another project."
+msgstr "Hội thoại này thuộc Project khác."
+
+#: api/conversations.py:263
+msgid "Conversation deleted."
+msgstr "Đã xóa cuộc trò chuyện."
+
+#: templates/admin.html:79
+msgid "Conversation history"
+msgstr "Lịch sử hội thoại"
+
+#: static/js/admin.js:158
+#, python-format
+msgid "Conversation history for @%(username)s (%(name)s)"
+msgstr "Lịch sử hội thoại của @%(username)s (%(name)s)"
+
+#: api/chat.py:468
+msgid "Conversation is linked to another project."
+msgstr "Hội thoại này thuộc Project khác."
+
+#: api/documents.py:117
+msgid "Conversation is not part of this project."
+msgstr "Hội thoại không thuộc Project này."
+
+#: api/admin.py:198
+msgid "Conversation not found."
+msgstr "Không tìm thấy hội thoại."
+
+#: api/conversations.py:197
+msgid "Conversation renamed."
+msgstr "Đã đổi tên cuộc trò chuyện thành công."
+
+#: static/js/chat.js:1912
+msgid "Conversation title"
+msgstr "Tên cuộc trò chuyện"
+
+#: storage/conversations.py:350
+msgid "Conversation, user, or project information is missing."
+msgstr "Thiếu thông tin cuộc trò chuyện, người dùng hoặc Project."
+
+#: static/js/chat.js:1785
+#, python-format
+msgid "Conversation: %(title)s"
+msgstr "Cuộc trò chuyện: %(title)s"
+
+#: static/js/admin.js:189
+#, python-format
+msgid "Conversations: %(count)s"
+msgstr "Hội thoại: %(count)s"
+
+#: static/js/chat.js:1370
+msgid "Copied"
+msgstr "Đã sao chép"
+
+#: static/js/chat.js:296
+msgid "Copied!"
+msgstr "Đã sao chép!"
+
+#: static/js/chat.js:291 static/js/chat.js:298 static/js/chat.js:1361
+#: templates/index.html:453
+msgid "Copy"
+msgstr "Sao chép"
+
+#: static/js/chat.js:1832 static/js/chat.js:1852
+msgid "Could not add the conversation to the project."
+msgstr "Không thể thêm cuộc trò chuyện vào Project."
+
+#: static/js/chat.js:3638
+msgid "Could not cancel verification. Please try again."
+msgstr "Không thể hủy xác minh lúc này. Vui lòng thử lại."
+
+#: static/js/i18n.js:75
+msgid "Could not change the interface language."
+msgstr "Không thể đổi ngôn ngữ giao diện."
+
+#: api/conversations.py:139 static/js/chat.js:1872
+msgid "Could not change the pinned status."
+msgstr "Không thể thay đổi trạng thái ghim."
+
+#: static/js/chat.js:106 static/js/chat.js:1234 static/js/chat.js:1392
+#: static/js/chat.js:1445 static/js/chat.js:1491 static/js/chat.js:1543
+msgid "Could not complete the action. Please try again."
+msgstr "Không thể thực hiện thao tác. Vui lòng thử lại."
+
+#: static/js/chat.js:3626
+msgid "Could not connect to send the code."
+msgstr "Không thể kết nối để gửi mã."
+
+#: static/js/chat.js:3571 static/js/chat.js:3593 static/js/chat.js:3609
+msgid "Could not connect to the server."
+msgstr "Có lỗi kết nối tới máy chủ."
+
+#: static/js/chat.js:1402
+msgid "Could not connect. Please try again."
+msgstr "Không thể kết nối. Vui lòng thử lại."
+
+#: static/js/chat.js:1505
+msgid "Could not connect. Try opening the link again."
+msgstr "Không thể kết nối. Hãy thử mở lại link."
+
+#: static/js/chat.js:1077
+msgid "Could not create the project."
+msgstr "Không thể tạo Project."
+
+#: static/js/chat.js:3150
+msgid "Could not delete all memories."
+msgstr "Không thể xóa toàn bộ bộ nhớ."
+
+#: static/js/chat.js:3160
+msgid "Could not delete personal memories."
+msgstr "Lỗi xóa bộ nhớ cá nhân."
+
+#: static/js/chat.js:1900
+msgid "Could not delete the conversation."
+msgstr "Không thể xóa cuộc trò chuyện."
+
+#: static/js/chat.js:3126
+msgid "Could not delete the memory."
+msgstr "Không thể xóa mục bộ nhớ."
+
+#: static/js/chat.js:1425
+msgid "Could not delete the project."
+msgstr "Không xóa được Project."
+
+#: static/js/chat.js:3133
+msgid "Could not delete this memory."
+msgstr "Lỗi xóa mục bộ nhớ."
+
+#: api/admin.py:137
+msgid ""
+"Could not finish deleting the account. The account is locked. Try again "
+"to remove the remaining data."
+msgstr ""
+"Chưa thể hoàn tất xóa tài khoản. Tài khoản đã bị khóa; hãy thử lại để "
+"tiếp tục dọn dữ liệu."
+
+#: static/js/admin.js:195
+msgid "Could not load conversations."
+msgstr "Không tải được hội thoại."
+
+#: static/js/admin.js:148 static/js/admin.js:317
+msgid "Could not load data."
+msgstr "Không tải được dữ liệu."
+
+#: static/js/chat.js:1243
+#, python-format
+msgid "Could not load members. %(error)s"
+msgstr "Không tải được danh sách thành viên. %(error)s"
+
+#: static/js/admin.js:235
+msgid "Could not load messages."
+msgstr "Không tải được tin nhắn."
+
+#: static/js/chat.js:2980
+msgid "Could not load personalization data."
+msgstr "Lỗi tải dữ liệu Personalization."
+
+#: static/js/chat.js:2963
+msgid "Could not load personalization settings."
+msgstr "Không thể tải cài đặt Personalization."
+
+#: static/js/chat.js:877
+msgid "Could not load projects."
+msgstr "Không tải được Project."
+
+#: static/js/chat.js:3286
+msgid "Could not load search results right now."
+msgstr "Không thể tải kết quả tìm kiếm lúc này."
+
+#: api/admin.py:121
+msgid "Could not lock the account before deletion."
+msgstr "Không thể khóa tài khoản trước khi xóa."
+
+#: static/js/chat.js:1592
+msgid "Could not remove the file."
+msgstr "Không xóa được file."
+
+#: static/js/chat.js:1922
+msgid "Could not rename the conversation."
+msgstr "Không thể đổi tên cuộc trò chuyện."
+
+#: static/js/chat.js:1451
+msgid "Could not respond to the invitation. Please try again."
+msgstr "Không thể xử lý lời mời. Vui lòng thử lại."
+
+#: api/personalization.py:102 static/js/chat.js:3003
+msgid "Could not save personalization settings."
+msgstr "Lưu cài đặt thất bại."
+
+#: static/js/chat.js:1142 static/js/chat.js:3012
+msgid "Could not save settings."
+msgstr "Không thể lưu cài đặt."
+
+#: static/js/chat.js:3281
+msgid "Could not search conversations."
+msgstr "Không thể tìm kiếm cuộc trò chuyện."
+
+#: static/js/chat.js:3620
+msgid "Could not send a new code."
+msgstr "Không thể gửi mã mới."
+
+#: api/auth.py:173
+msgid "Could not send the email. Please try again."
+msgstr "Không thể gửi email. Vui lòng thử lại."
+
+#: static/js/chat.js:3538
+msgid "Could not send the verification code."
+msgstr "Không thể gửi mã xác minh."
+
+#: api/dependencies.py:244
+msgid "Could not send the verification email. Try resending the code."
+msgstr "Không thể gửi email xác minh lúc này. Vui lòng thử gửi lại mã."
+
+#: static/js/chat.js:3076
+msgid "Could not summarize memory."
+msgstr "Lỗi tóm tắt bộ nhớ."
+
+#: static/js/chat.js:3075
+msgid "Could not summarize your memories right now."
+msgstr "Không thể tổng hợp bộ nhớ lúc này."
+
+#: api/personalization.py:122 static/js/chat.js:3070
+msgid "Could not summarize your memories."
+msgstr "Không thể tóm tắt bộ nhớ."
+
+#: api/personalization.py:145 static/js/chat.js:3101
+msgid "Could not update memories with AI."
+msgstr "Không thể cập nhật bộ nhớ bằng AI."
+
+#: static/js/chat.js:3110
+msgid "Could not update memory with AI."
+msgstr "Lỗi cập nhật bộ nhớ bằng AI."
+
+#: api/auth.py:254 static/js/chat.js:3852
+msgid "Could not update the profile."
+msgstr "Cập nhật thông tin thất bại."
+
+#: api/conversations.py:189
+msgid "Could not update the title."
+msgstr "Không thể cập nhật tiêu đề."
+
+#: static/js/chat.js:3786
+msgid "Could not upload your avatar."
+msgstr "Tải ảnh đại diện thất bại."
+
+#: templates/index.html:253
+msgid "Create account"
+msgstr "Tạo tài khoản"
+
+#: static/js/chat.js:3481
+msgid "Create an account"
+msgstr "Đăng ký tài khoản"
+
+#: static/js/chat.js:3484
+msgid "Create an account for your own chats and documents"
+msgstr "Tạo tài khoản mới để sở hữu không gian chat và tài liệu riêng"
+
+#: static/js/chat.js:1061 static/js/chat.js:1063 templates/index.html:60
+msgid "Create project"
+msgstr "Tạo Project"
+
+#: templates/admin.html:66
+msgid "Created"
+msgstr "Ngày tạo"
+
+#: templates/index.html:563
+msgid "Creative"
+msgstr "Sáng tạo"
+
+#: config.py:227
+msgid "Current chat only"
+msgstr "Chỉ chat hiện tại"
+
+#: templates/index.html:332
+msgid "Current password"
+msgstr "Mật khẩu hiện tại"
+
+#: templates/index.html:571
+msgid "Custom instructions"
+msgstr "Custom Instructions — Hướng dẫn riêng"
+
+#: templates/index.html:501
+msgid "Customize your response style, instructions, and long-term memory"
+msgstr "Tùy biến phong cách trả lời, hướng dẫn riêng và bộ nhớ dài hạn của bạn"
+
+#: static/js/chat.js:898 templates/index.html:395
+msgid "Decline"
+msgstr "Từ chối"
+
+#: static/js/chat.js:1257
+msgid "Declined"
+msgstr "Đã từ chối"
+
+#: templates/index.html:535
+msgid "Default"
+msgstr "Mặc định"
+
+#: static/js/admin.js:133 static/js/admin.js:307 static/js/admin.js:328
+#: static/js/chat.js:1314 static/js/chat.js:1573 static/js/chat.js:1587
+#: static/js/chat.js:1883 static/js/chat.js:3030 templates/index.html:118
+msgid "Delete"
+msgstr "Xóa"
+
+#: static/js/chat.js:1419
+#, python-format
+msgid "Delete \"%(project)s\" and all its chats, files, and memories?"
+msgstr "Xóa Project \"%(project)s\" cùng toàn bộ chat, file và Project memory?"
+
+#: static/js/admin.js:270
+#, python-format
+msgid ""
+"Delete @%(username)s (%(name)s) and all of their chats, memories, "
+"documents, and uploads?"
+msgstr ""
+"Bạn có chắc muốn xóa @%(username)s (%(name)s)? Lịch sử chat, bộ nhớ, tài "
+"liệu và file tải lên cũng sẽ bị xóa."
+
+#: static/js/admin.js:271
+msgid "Delete account"
+msgstr "Xóa tài khoản"
+
+#: static/js/chat.js:3140 static/js/chat.js:3142 templates/index.html:627
+msgid "Delete all"
+msgstr "Xóa tất cả"
+
+#: static/js/chat.js:3141
+msgid "Delete all personal memories?"
+msgstr "Bạn có chắc muốn xóa toàn bộ bộ nhớ cá nhân không?"
+
+#: static/js/chat.js:1634 static/js/chat.js:1881
+msgid "Delete conversation"
+msgstr "Xóa cuộc trò chuyện"
+
+#: static/js/admin.js:326 static/js/chat.js:1585
+msgid "Delete document"
+msgstr "Xóa tài liệu"
+
+#: static/js/chat.js:1418 static/js/chat.js:1420 templates/index.html:118
+msgid "Delete project"
+msgstr "Xóa Project"
+
+#: static/js/admin.js:327
+msgid ""
+"Delete the document from ChromaDB and remove the uploaded file if it has "
+"a stored path?"
+msgstr "Xóa tài liệu này khỏi ChromaDB và xóa file tải lên nếu có đường dẫn lưu?"
+
+#: static/js/chat.js:1882
+msgid "Delete this conversation?"
+msgstr "Bạn có chắc chắn muốn xóa cuộc trò chuyện này?"
+
+#: api/admin.py:146 static/js/admin.js:281
+#, python-format
+msgid "Deleted @%(username)s and their data."
+msgstr "Đã xóa tài khoản @%(username)s và dữ liệu liên quan."
+
+#: static/js/chat.js:3088
+msgid "Describe how you want to update memory."
+msgstr "Vui lòng nhập yêu cầu cập nhật bộ nhớ."
+
+#: static/js/chat.js:2083
+msgid "Describe this image and point out what stands out"
+msgstr "Hãy miêu tả chi tiết bức ảnh này và cho biết có những đặc điểm gì nổi bật"
+
+#: templates/_action_dialog.html:20 templates/index.html:370
+msgid "Description"
+msgstr "Mô tả"
+
+#: templates/index.html:174
+msgid "Dictate voice"
+msgstr "Nhập bằng giọng nói"
+
+#: templates/index.html:258
+msgid "Digit 1"
+msgstr "Chữ số 1"
+
+#: templates/index.html:259
+msgid "Digit 2"
+msgstr "Chữ số 2"
+
+#: templates/index.html:260
+msgid "Digit 3"
+msgstr "Chữ số 3"
+
+#: templates/index.html:261
+msgid "Digit 4"
+msgstr "Chữ số 4"
+
+#: templates/index.html:262
+msgid "Digit 5"
+msgstr "Chữ số 5"
+
+#: templates/index.html:263
+msgid "Digit 6"
+msgstr "Chữ số 6"
+
+#: templates/index.html:319
+msgid "Display name"
+msgstr "Họ và tên hiển thị"
+
+#: static/js/chat.js:2083
+msgid "Document RAG"
+msgstr "RAG tài liệu"
+
+#: api/admin.py:283
+msgid "Document not found."
+msgstr "Không tìm thấy tài liệu."
+
+#: templates/admin.html:111
+msgid "Documents"
+msgstr "Tài liệu"
+
+#: static/js/admin.js:312
+#, python-format
+msgid "Documents: %(count)s"
+msgstr "Tài liệu: %(count)s"
+
+#: templates/index.html:464
+msgid "Done"
+msgstr "Xong"
+
+#: static/js/chat.js:1570
+msgid "Download"
+msgstr "Tải xuống"
+
+#: static/js/chat.js:3198 static/js/chat.js:3200 static/js/chat.js:3205
+msgid "Earlier"
+msgstr "Trước đó"
+
+#: static/js/chat.js:2534
+msgid "Easy there, even crows get grumpy"
+msgstr "Đừng chọc mình, quạ giận đó"
+
+#: templates/index.html:556
+msgid "Efficient"
+msgstr "Ngắn gọn"
+
+#: api/projects.py:303
+msgid "Email delivery failed. The in-app invitation and link are still available."
+msgstr "Không gửi được email. Lời mời trong ứng dụng và đường dẫn vẫn dùng được."
+
+#: templates/index.html:417
+msgid "Email or username"
+msgstr "Email hoặc tên đăng nhập"
+
+#: storage/projects.py:286
+msgid "Email or username is required."
+msgstr "Nhập email hoặc tên đăng nhập."
+
+#: static/js/chat.js:87
+msgid "Enter a name to continue."
+msgstr "Nhập tên để tiếp tục."
+
+#: api/conversations.py:176
+msgid "Enter a title."
+msgstr "Tiêu đề không được để trống."
+
+#: static/js/chat.js:3600
+msgid "Enter all 6 digits."
+msgstr "Vui lòng nhập đủ 6 chữ số."
+
+#: templates/index.html:333
+msgid "Enter current password"
+msgstr "Nhập mật khẩu hiện tại"
+
+#: templates/index.html:320
+msgid "Enter display name"
+msgstr "Nhập họ tên hiển thị"
+
+#: templates/index.html:418
+msgid "Enter email or username"
+msgstr "Nhập email hoặc tên đăng nhập"
+
+#: templates/index.html:227
+msgid "Enter password"
+msgstr "Nhập mật khẩu"
+
+#: static/js/chat.js:3496
+#, python-format
+msgid "Enter the 6-digit code sent to %(email)s."
+msgstr "Nhập mã 6 chữ số đã gửi đến %(email)s."
+
+#: static/js/chat.js:1350
+msgid "Enter the recipient's email or username."
+msgstr "Vui lòng nhập email hoặc tên đăng nhập của người được mời."
+
+#: templates/index.html:223
+msgid "Enter username or email"
+msgstr "Nhập username hoặc email"
+
+#: static/js/chat.js:3828 storage/users.py:348
+msgid "Enter your current password to set a new one."
+msgstr "Vui lòng nhập mật khẩu hiện tại để đổi mật khẩu mới."
+
+#: static/js/chat.js:3561
+msgid "Enter your username and password."
+msgstr "Vui lòng nhập tên đăng nhập và mật khẩu."
+
+#: static/js/chat.js:302 static/js/chat.js:2361
+msgid "Error"
+msgstr "Lỗi"
+
+#: templates/index.html:582
+msgid "Example: Give a practical Python example before explaining the theory..."
+msgstr "Ví dụ: Hãy luôn đưa ví dụ Python thực tế trước khi giải thích lý thuyết..."
+
+#: templates/index.html:619
+msgid "Example: I am working on FastAPI. Forget the old information about PHP..."
+msgstr "VD: Tôi đang làm dự án FastAPI, hãy quên thông tin cũ về PHP..."
+
+#: templates/index.html:119
+msgid "Exit project"
+msgstr "Thoát Project"
+
+#: static/js/chat.js:1257
+msgid "Expired"
+msgstr "Đã hết hạn"
+
+#: static/js/chat.js:1360
+#, python-format
+msgid "Expires: %(date)s. Resending will invalidate the old link."
+msgstr "Hết hạn: %(date)s. Gửi lại sẽ vô hiệu hóa link cũ."
+
+#: services/email_service.py:90 static/js/chat.js:1272
+#, python-format
+msgid "Expires: %(deadline)s"
+msgstr "Hết hạn: %(deadline)s"
+
+#: api/projects.py:368 api/projects.py:372 api/projects.py:386
+msgid "File not found."
+msgstr "Không tìm thấy tệp."
+
+#: templates/index.html:114
+msgid "Files"
+msgstr "Tệp"
+
+#: static/js/chat.js:1566
+msgid ""
+"Files uploaded from a project chat are available in all chats in the "
+"project."
+msgstr "File tải lên từ chat Project sẽ dùng được trong mọi chat của Project."
+
+#: static/js/chat.js:3585
+msgid "Fill in the required fields."
+msgstr "Vui lòng điền các trường bắt buộc."
+
+#: templates/admin.html:122
+msgid "Filter"
+msgstr "Lọc"
+
+#: templates/admin.html:119
+msgid "Filter by user ID or username"
+msgstr "Lọc theo user ID hoặc username"
+
+#: static/js/chat.js:2083
+msgid "Find recent news, technology events, and data from the web."
+msgstr ""
+"Truy vấn tin tức thời sự, sự kiện công nghệ và dữ liệu trực tuyến mới "
+"nhất."
+
+#: static/js/chat.js:2083
+msgid "Find the latest AI agent news..."
+msgstr "Tìm kiếm tin tức AI Agent mới nhất..."
+
+#: static/js/chat.js:2083
+msgid "Find today's latest news about AI agents"
+msgstr "Tìm kiếm tin tức công nghệ AI Agent mới nhất hôm nay"
+
+#: static/js/chat.js:2117 static/js/chat.js:2463
+msgid "For safety, we may keep a copy of this chat for up to 30 days."
+msgstr ""
+"Vì lý do an toàn, chúng tôi có thể lưu bản sao cuộc trò chuyện này tối đa"
+" 30 ngày."
+
+#: templates/index.html:549
+msgid "Friendly"
+msgstr "Thân thiện"
+
+#: templates/index.html:551
+msgid "Friendly and conversational."
+msgstr "Thân thiện, trò chuyện tự nhiên."
+
+#: templates/index.html:245
+msgid "Full name (optional)"
+msgstr "Họ và tên (tuỳ chọn)"
+
+#: static/js/chat.js:2347
+#, python-format
+msgid "Generating with %(model)s..."
+msgstr "Đang tạo câu trả lời với %(model)s..."
+
+#: static/js/chat.js:129
+msgid "Got it"
+msgstr "Đã hiểu"
+
+#: static/js/admin.js:307
+msgid "Guest"
+msgstr "Khách"
+
+#: services/email_service.py:25
+msgid "Hello,"
+msgstr "Xin chào,"
+
+#: static/js/chat.js:2000
+msgid "Hi, what can I help you with today?"
+msgstr "Xin chào, hôm nay tôi có thể giúp gì cho bạn?"
+
+#: templates/index.html:99
+msgid "Home / New chat"
+msgstr "Về trang chủ / Cuộc trò chuyện mới"
+
+#: static/js/chat.js:2648
+msgid "I'm dizzy. Time to stop!"
+msgstr "Chóng mặt rồi, dừng lại đi!"
+
+#: static/js/chat.js:2532
+msgid "I'm listening"
+msgstr "Mình đang nghe đây"
+
+#: services/email_service.py:29
+msgid "If you did not request this code, you can ignore this email."
+msgstr "Nếu bạn không yêu cầu mã này, vui lòng bỏ qua email."
+
+#: services/email_service.py:93
+msgid "If you were not expecting this invitation, you can ignore this email."
+msgstr "Nếu không mong đợi lời mời này, bạn có thể bỏ qua email."
+
+#: api/documents.py:87
+msgid "Image is too large (maximum 14 MB)."
+msgstr "Ảnh quá lớn (tối đa 14 MB)."
+
+#: storage/users.py:350
+msgid "Incorrect current password."
+msgstr "Mật khẩu hiện tại không chính xác."
+
+#: api/auth.py:108
+msgid "Incorrect username, email, or password."
+msgstr "Tên đăng nhập/email hoặc mật khẩu không chính xác."
+
+#: api/auth.py:135
+msgid "Incorrect verification code."
+msgstr "Mã xác minh không chính xác."
+
+#: templates/index.html:511
+msgid "Instructions"
+msgstr "Hướng dẫn"
+
+#: templates/index.html:374
+msgid "Instructions for chats in this project"
+msgstr "Hướng dẫn cho các chat trong Project"
+
+#: templates/_language_selector.html:2 templates/_language_selector.html:7
+#: templates/_language_selector.html:8
+msgid "Interface language"
+msgstr "Ngôn ngữ giao diện"
+
+#: api/auth.py:80 api/auth.py:99 api/auth.py:129 api/auth.py:230
+#: api/chat.py:434 api/conversations.py:181 api/conversations.py:285
+#: api/personalization.py:84 api/personalization.py:135 api/projects.py:144
+#: api/projects.py:146 api/projects.py:164 api/projects.py:284
+msgid "Invalid JSON body."
+msgstr "Dữ liệu JSON không hợp lệ."
+
+#: api/chat.py:442
+msgid "Invalid attachment source."
+msgstr "Nguồn tệp đính kèm không hợp lệ."
+
+#: storage/users.py:65 storage/users.py:340
+msgid "Invalid email format."
+msgstr "Định dạng email không hợp lệ."
+
+#: storage/projects.py:212
+msgid "Invalid project memory mode."
+msgstr "Chế độ ngữ cảnh Project không hợp lệ."
+
+#: storage/projects.py:277 storage/projects.py:555
+msgid "Invalid project or user ID."
+msgstr "ID Project hoặc người dùng không hợp lệ."
+
+#: storage/users.py:196 storage/users.py:226 storage/users.py:285
+#: storage/users.py:318 storage/users.py:371
+msgid "Invalid user ID."
+msgstr "ID người dùng không hợp lệ."
+
+#: storage/conversations.py:355
+msgid "Invalid user or project ID."
+msgstr "ID người dùng hoặc ID Project không hợp lệ."
+
+#: static/js/chat.js:1357
+msgid "Invitation created."
+msgstr "Đã tạo lời mời."
+
+#: templates/index.html:434
+msgid "Invitation duration"
+msgstr "Thời hạn lời mời"
+
+#: storage/projects.py:284
+msgid "Invitation duration must be 1, 3, 7, 14, or 30 days."
+msgstr "Thời hạn lời mời phải là 1, 3, 7, 14 hoặc 30 ngày."
+
+#: storage/projects.py:386
+msgid "Invitation has expired. Ask the owner to send a new invitation."
+msgstr "Lời mời đã hết hạn. Hãy nhờ chủ sở hữu gửi lời mời mới."
+
+#: api/projects.py:183 api/projects.py:194
+msgid "Invitation not found, expired, or already handled."
+msgstr "Lời mời đã hết hạn, bị thu hồi hoặc đã được xử lý."
+
+#: api/projects.py:152 api/projects.py:172
+msgid ""
+"Invitation not found, revoked, already handled, or belongs to another "
+"account."
+msgstr ""
+"Link không còn hiệu lực hoặc không thuộc tài khoản này. Hãy đăng nhập "
+"đúng tài khoản được mời hoặc nhờ chủ sở hữu gửi lại."
+
+#: templates/index.html:415
+msgid "Invite a member"
+msgstr "Mời thành viên"
+
+#: static/js/chat.js:1303
+msgid "Invite again"
+msgstr "Mời lại"
+
+#: templates/index.html:246
+msgid "Jane Doe"
+msgstr "Nguyễn Văn A"
+
+#: static/js/chat.js:1257
+msgid "Joined"
+msgstr "Đã tham gia"
+
+#: static/js/chat.js:1261
+#, python-format
+msgid "Joined: %(count)s"
+msgstr "Đã tham gia: %(count)s"
+
+#: static/js/chat.js:3204
+msgid "Last 7 days"
+msgstr "7 ngày qua"
+
+#: templates/index.html:119
+msgid "Leave the project workspace and return to personal chat"
+msgstr "Thoát khỏi Project để quay lại chat cá nhân"
+
+#: templates/index.html:599
+msgid ""
+"Lets the AI use relevant details from earlier conversations, such as your"
+" programming level, interests, or projects."
+msgstr ""
+"Giúp LLM sử dụng thông tin hữu ích từ những cuộc trò chuyện trước, chẳng "
+"hạn trình độ lập trình, sở thích học tập hoặc dự án đang làm."
+
+#: templates/index.html:450
+msgid "Link reserved for the invited account"
+msgstr "Link dành riêng cho tài khoản được mời"
+
+#: static/js/chat.js:1374
+msgid "Link selected. Press Ctrl+C or use your device's copy command."
+msgstr "Link đã được chọn. Nhấn Ctrl+C hoặc dùng thao tác sao chép của thiết bị."
+
+#: static/js/chat.js:468
+msgid "Listening..."
+msgstr "Đang nghe..."
+
+#: static/js/chat.js:496
+msgid "Listening: "
+msgstr "Đang nghe: "
+
+#: static/js/admin.js:171
+msgid "Loading conversations…"
+msgstr "Đang tải hội thoại…"
+
+#: static/js/chat.js:1229
+msgid "Loading members…"
+msgstr "Đang tải thành viên…"
+
+#: templates/index.html:606
+msgid "Loading memories..."
+msgstr "Đang tải hồ sơ bộ nhớ..."
+
+#: static/js/admin.js:206
+msgid "Loading messages…"
+msgstr "Đang tải tin nhắn…"
+
+#: templates/admin.html:67 templates/admin.html:127
+msgid "Loading…"
+msgstr "Đang tải…"
+
+#: static/js/admin.js:133 static/js/admin.js:257
+msgid "Lock"
+msgstr "Khóa"
+
+#: static/js/admin.js:255
+msgid "Lock account"
+msgstr "Khóa tài khoản"
+
+#: static/js/admin.js:256
+msgid "Lock this account?"
+msgstr "Bạn muốn khóa tài khoản này?"
+
+#: static/js/admin.js:133
+msgid "Locked"
+msgstr "Đã khóa"
+
+#: static/js/chat.js:2729 static/js/chat.js:3673 static/js/chat.js:3675
+msgid "Log out"
+msgstr "Đăng xuất"
+
+#: static/js/chat.js:1276
+#, python-format
+msgid "Manage %(name)s"
+msgstr "Quản lý %(name)s"
+
+#: templates/admin.html:37
+msgid "Manage accounts and uploaded documents"
+msgstr "Quản lý tài khoản và tài liệu đã tải lên"
+
+#: static/js/chat.js:2054
+msgid "Map-Reduce RAG"
+msgstr "RAG Map–Reduce"
+
+#: static/js/chat.js:3326
+msgid "Matching results"
+msgstr "Kết quả phù hợp"
+
+#: api/projects.py:331
+msgid "Member not found, or only the owner may remove members."
+msgstr ""
+"Không thể xóa thành viên. Hãy kiểm tra quyền chủ sở hữu và tải lại danh "
+"sách."
+
+#: api/projects.py:321
+msgid "Member or project not found, or only the owner may change roles."
+msgstr ""
+"Không thể đổi quyền. Hãy kiểm tra quyền chủ sở hữu và trạng thái thành "
+"viên."
+
+#: static/js/chat.js:1265 templates/index.html:458
+msgid "Members"
+msgstr "Thành viên"
+
+#: templates/index.html:410
+msgid "Members can read conversations and download documents in this project."
+msgstr ""
+"Thành viên đã tham gia có thể đọc các cuộc trò chuyện và tải tài liệu "
+"trong Project."
+
+#: static/js/chat.js:3107
+#, python-format
+msgid "Memories updated: %(count)s."
+msgstr "Số mục bộ nhớ đã cập nhật: %(count)s."
+
+#: static/js/chat.js:2057 templates/index.html:518
+msgid "Memory"
+msgstr "Bộ nhớ (Memory)"
+
+#: static/js/chat.js:3107
+msgid "Memory checked and updated."
+msgstr "Đã kiểm tra và cập nhật bộ nhớ."
+
+#: static/js/chat.js:3131
+msgid "Memory deleted."
+msgstr "Đã xóa mục bộ nhớ."
+
+#: templates/index.html:605
+msgid "Memory summary"
+msgstr "Tóm tắt bộ nhớ"
+
+#: api/chat.py:448
+msgid "Message is required."
+msgstr "Vui lòng nhập tin nhắn."
+
+#: templates/index.html:485
+msgid ""
+"Messages and attachments in this conversation will be shared with project"
+" members."
+msgstr ""
+"Các tin nhắn và tài liệu đính kèm trong cuộc trò chuyện này sẽ được chia "
+"sẻ với thành viên của Project."
+
+#: static/js/admin.js:218
+#, python-format
+msgid "Messages: %(count)s"
+msgstr "Tin nhắn: %(count)s"
+
+#: static/js/chat.js:504
+msgid "Microphone permission denied. Please allow microphone access."
+msgstr "Quyền truy cập micrô bị từ chối. Hãy cho phép truy cập."
+
+#: templates/admin.html:126
+msgid "Name"
+msgstr "Tên"
+
+#: templates/index.html:537
+msgid "Neutral and clear."
+msgstr "Trung tính, rõ ràng."
+
+#: static/js/admin.js:217 static/js/chat.js:1646 static/js/chat.js:1660
+#: static/js/chat.js:1676 static/js/chat.js:3259 static/js/chat.js:3300
+#: static/js/chat.js:3338
+msgid "New Chat"
+msgstr "Đoạn chat mới"
+
+#: templates/index.html:55
+msgid "New chat"
+msgstr "Chat mới"
+
+#: templates/index.html:336
+msgid "New password"
+msgstr "Mật khẩu mới"
+
+#: templates/index.html:117
+msgid "New project chat"
+msgstr "Chat mới trong Project"
+
+#: templates/admin.html:73 templates/admin.html:93 templates/admin.html:105
+#: templates/admin.html:133
+msgid "Next"
+msgstr "Tiếp"
+
+#: static/js/chat.js:3316
+msgid "No chat history yet."
+msgstr "Chưa có lịch sử đoạn chat nào."
+
+#: static/js/chat.js:1694
+msgid "No conversations yet"
+msgstr "Chưa có cuộc trò chuyện nào"
+
+#: static/js/admin.js:311
+msgid "No documents found."
+msgstr "Không có tài liệu phù hợp."
+
+#: static/js/chat.js:1579
+msgid "No files yet."
+msgstr "Chưa có file."
+
+#: static/js/admin.js:142
+msgid "No matching users."
+msgstr "Không có người dùng phù hợp."
+
+#: static/js/chat.js:1321
+msgid "No members yet."
+msgstr "Chưa có thành viên."
+
+#: static/js/chat.js:1746
+msgid "No personal conversations yet"
+msgstr "Chưa có cuộc trò chuyện cá nhân"
+
+#: static/js/chat.js:3024
+msgid "No personal memories saved."
+msgstr "Chưa có ghi nhớ cá nhân nào được lưu."
+
+#: static/js/chat.js:3049 static/js/chat.js:3154
+msgid "No personal memory information saved."
+msgstr "Chưa có thông tin bộ nhớ cá nhân nào được lưu."
+
+#: static/js/chat.js:1754
+msgid "No project chats yet"
+msgstr "Chưa có chat trong Project"
+
+#: static/js/chat.js:891
+msgid "No projects yet"
+msgstr "Chưa có Project"
+
+#: storage/projects.py:290
+msgid "No registered account matches that email or username."
+msgstr "Không tìm thấy tài khoản với email hoặc tên đăng nhập này."
+
+#: static/js/chat.js:127
+msgid "Notice"
+msgstr "Thông báo"
+
+#: static/js/chat.js:2844
+msgid "Offers will be available in a future version."
+msgstr "Tính năng Claim offer sẽ sớm ra mắt trong phiên bản tiếp theo."
+
+#: storage/conversations.py:376
+msgid "Only owners and editors can add conversations to a project."
+msgstr "Chỉ owner hoặc editor mới được thêm cuộc trò chuyện vào Project."
+
+#: api/conversations.py:133 api/conversations.py:169
+msgid "Only the chat creator, project owner, or editor can change this chat."
+msgstr ""
+"Chỉ người tạo hội thoại, chủ sở hữu hoặc editor của Project mới có thể "
+"sửa hội thoại này."
+
+#: api/conversations.py:254
+msgid "Only the chat creator, project owner, or editor can delete this chat."
+msgstr ""
+"Chỉ người tạo hội thoại, chủ sở hữu hoặc editor của Project mới có thể "
+"xóa hội thoại này."
+
+#: api/projects.py:239
+msgid "Only the owner can delete this project."
+msgstr "Chỉ chủ sở hữu mới có thể xóa Project."
+
+#: templates/index.html:412
+msgid ""
+"Only the project owner can invite members, change roles, or remove "
+"members."
+msgstr "Chỉ chủ sở hữu Project có thể mời, đổi quyền hoặc xóa thành viên."
+
+#: storage/projects.py:280
+msgid "Only the project owner can invite members."
+msgstr "Chỉ chủ sở hữu mới có thể mời thành viên."
+
+#: static/js/chat.js:2715
+msgid "Open account menu"
+msgstr "Mở menu tài khoản"
+
+#: static/js/chat.js:2714
+msgid "Open admin panel"
+msgstr "Mở trang quản trị"
+
+#: templates/_action_dialog.html:20
+msgid "Optional"
+msgstr "Không bắt buộc"
+
+#: static/js/chat.js:1256
+msgid "Owner"
+msgstr "Chủ sở hữu"
+
+#: templates/index.html:306
+msgid "PNG, JPG, WEBP (up to 5 MB)"
+msgstr "PNG, JPG, WEBP (tối đa 5MB)"
+
+#: templates/index.html:226 templates/index.html:249
+msgid "Password"
+msgstr "Mật khẩu"
+
+#: static/js/chat.js:1262
+#, python-format
+msgid "Pending: %(count)s"
+msgstr "Đang chờ: %(count)s"
+
+#: static/js/admin.js:269
+msgid "Permanently delete the account?"
+msgstr "Xóa vĩnh viễn tài khoản?"
+
+#: templates/index.html:71
+msgid "Personal chats"
+msgstr "Chat cá nhân"
+
+#: static/js/chat.js:2729 templates/index.html:500
+msgid "Personalization"
+msgstr "Cá nhân hóa"
+
+#: static/js/chat.js:2786
+#, python-format
+msgid "Personalization for %(user)s"
+msgstr "Cá nhân hóa cho %(user)s"
+
+#: api/personalization.py:94 static/js/chat.js:3010
+msgid "Personalization settings saved!"
+msgstr "Đã lưu cài đặt Personalization!"
+
+#: static/js/chat.js:1636
+msgid "Pin"
+msgstr "Ghim"
+
+#: static/js/chat.js:1635
+msgid "Pin to top"
+msgstr "Ghim lên đầu"
+
+#: static/js/chat.js:1708
+msgid "Pinned"
+msgstr "Đã ghim"
+
+#: templates/index.html:565
+msgid "Playful, creative, and poetic."
+msgstr "Vui vẻ, sáng tạo, thơ ca."
+
+#: api/auth.py:178
+msgid "Please wait before requesting a new code."
+msgstr "Vui lòng đợi trước khi gửi mã mới."
+
+#: static/js/chat.js:2056
+msgid "Precise Tools"
+msgstr "Công cụ xử lý"
+
+#: templates/admin.html:71 templates/admin.html:91 templates/admin.html:103
+#: templates/admin.html:131
+msgid "Previous"
+msgstr "Trước"
+
+#: static/js/chat.js:98 static/js/chat.js:1220
+msgid "Processing…"
+msgstr "Đang xử lý…"
+
+#: templates/index.html:542
+msgid "Professional"
+msgstr "Chuyên nghiệp"
+
+#: templates/index.html:544
+msgid "Professional and formal."
+msgstr "Chuyên nghiệp, trang trọng."
+
+#: static/js/chat.js:2729 templates/index.html:281
+msgid "Profile"
+msgstr "Hồ sơ cá nhân"
+
+#: api/auth.py:247 static/js/chat.js:3862
+msgid "Profile updated successfully!"
+msgstr "Cập nhật thông tin cá nhân thành công!"
+
+#: config.py:223
+msgid "Project and personal"
+msgstr "Project và cá nhân"
+
+#: static/js/chat.js:388 templates/index.html:66
+msgid "Project chats"
+msgstr "Chat trong Project"
+
+#: api/documents.py:115
+msgid "Project edit permission required to upload files."
+msgstr "Bạn cần quyền chỉnh sửa Project để tải tệp."
+
+#: api/projects.py:222 api/projects.py:383
+msgid "Project edit permission required."
+msgstr "Bạn cần quyền chỉnh sửa Project."
+
+#: services/email_service.py:85 static/js/chat.js:898 templates/index.html:390
+msgid "Project invitation"
+msgstr "Lời mời tham gia Project"
+
+#: services/email_service.py:95
+msgid "Project invitation | Tit Chatbot"
+msgstr "Lời mời tham gia Project | Tit Chatbot"
+
+#: static/js/chat.js:1985
+msgid "Project member"
+msgstr "Thành viên Project"
+
+#: static/js/chat.js:1066 templates/_action_dialog.html:16
+#: templates/index.html:366
+msgid "Project name"
+msgstr "Tên Project"
+
+#: static/js/chat.js:1126 storage/projects.py:114 storage/projects.py:203
+msgid "Project name is required."
+msgstr "Nhập tên Project."
+
+#: api/chat.py:480 api/documents.py:113 api/projects.py:79
+msgid "Project not found or access denied."
+msgstr "Project không tồn tại hoặc bạn không còn quyền truy cập."
+
+#: api/projects.py:242
+msgid "Project not found."
+msgstr "Không tìm thấy Project."
+
+#: config.py:219
+msgid "Project only"
+msgstr "Chỉ Project"
+
+#: templates/index.html:352
+msgid "Project settings"
+msgstr "Cài đặt Project"
+
+#: static/js/chat.js:1169 templates/index.html:60
+msgid "Projects"
+msgstr "Project"
+
+#: static/js/chat.js:2083
+msgid "Read multipage PDFs, extract key points, and ask detailed questions."
+msgstr "Đọc hiểu PDF đa trang, trích xuất luận điểm chính và hỏi đáp chuyên sâu."
+
+#: static/js/chat.js:564 static/js/chat.js:2222 static/js/chat.js:2231
+#: static/js/chat.js:2363 static/js/chat.js:2369 static/js/chat.js:2455
+#: templates/index.html:102
+msgid "Ready"
+msgstr "Sẵn sàng"
+
+#: static/js/chat.js:2083
+msgid "Realtime Web"
+msgstr "Web thời gian thực"
+
+#: static/js/chat.js:2322
+#, python-format
+msgid "Reasoned for %(seconds)s seconds"
+msgstr "Đã suy luận trong %(seconds)s giây"
+
+#: static/js/chat.js:2336
+#, python-format
+msgid "Reasoning with %(model)s..."
+msgstr "Đang suy luận với %(model)s..."
+
+#: static/js/chat.js:2280
+msgid "Reasoning..."
+msgstr "Đang suy luận..."
+
+#: static/js/chat.js:2304
+#, python-format
+msgid "Reasoning... (%(seconds)ss)"
+msgstr "Đang suy luận... (%(seconds)s giây)"
+
+#: static/js/chat.js:1720
+msgid "Recent"
+msgstr "Gần đây"
+
+#: static/js/chat.js:1333
+#, python-format
+msgid "Remove %(name)s from the project? They will lose access."
+msgstr "Xóa %(name)s khỏi Project? Người này sẽ mất quyền truy cập."
+
+#: static/js/chat.js:648
+msgid "Remove attachment"
+msgstr "Gỡ tệp đính kèm"
+
+#: static/js/chat.js:1336
+msgid "Remove invitation"
+msgstr "Xóa lời mời"
+
+#: static/js/chat.js:1336
+msgid "Remove member"
+msgstr "Xóa thành viên"
+
+#: static/js/chat.js:1333
+#, python-format
+msgid "Remove the invitation to %(name)s?"
+msgstr "Xóa lời mời của %(name)s?"
+
+#: static/js/chat.js:1586
+msgid "Remove this file from the project?"
+msgstr "Xóa file này khỏi Project?"
+
+#: static/js/chat.js:1338
+#, python-format
+msgid "Removed %(name)s from the project."
+msgstr "Đã xóa %(name)s khỏi Project."
+
+#: static/js/chat.js:1338
+#, python-format
+msgid "Removed the invitation to %(name)s."
+msgstr "Đã xóa lời mời của %(name)s."
+
+#: static/js/chat.js:1633
+msgid "Rename"
+msgstr "Đổi tên"
+
+#: static/js/chat.js:1632 static/js/chat.js:1909
+msgid "Rename conversation"
+msgstr "Đổi tên cuộc trò chuyện"
+
+#: static/js/chat.js:1303
+msgid "Resend"
+msgstr "Gửi lại"
+
+#: templates/index.html:267
+msgid "Resend Code"
+msgstr "Gửi lại mã"
+
+#: static/js/chat.js:3511
+#, python-format
+msgid "Resend in %(seconds)s seconds"
+msgstr "Gửi lại sau %(seconds)s giây"
+
+#: static/js/chat.js:1336
+msgid "Revoke"
+msgstr "Thu hồi"
+
+#: static/js/chat.js:1314
+msgid "Revoke invitation"
+msgstr "Thu hồi lời mời"
+
+#: static/js/chat.js:1332
+#, python-format
+msgid "Revoke the invitation to %(name)s?"
+msgstr "Thu hồi lời mời gửi đến %(name)s?"
+
+#: static/js/chat.js:1338
+#, python-format
+msgid "Revoked the invitation to %(name)s."
+msgstr "Đã thu hồi lời mời gửi đến %(name)s."
+
+#: templates/admin.html:66
+msgid "Role"
+msgstr "Quyền"
+
+#: static/js/chat.js:1280
+#, python-format
+msgid "Role for %(name)s"
+msgstr "Quyền của %(name)s"
+
+#: storage/projects.py:282
+msgid "Role must be 'editor' or 'chat_only'."
+msgstr "Quyền phải là editor hoặc chat_only."
+
+#: static/js/chat.js:1910 templates/index.html:341
+msgid "Save changes"
+msgstr "Lưu thay đổi"
+
+#: static/js/chat.js:1286
+msgid "Save role"
+msgstr "Lưu quyền"
+
+#: templates/index.html:380 templates/index.html:591
+msgid "Save settings"
+msgstr "Lưu cài đặt"
+
+#: templates/index.html:626
+msgid "Saved memories"
+msgstr "Danh sách ghi nhớ gốc"
+
+#: static/js/chat.js:3837
+msgid "Saving..."
+msgstr "Đang lưu..."
+
+#: templates/admin.html:62
+msgid "Search"
+msgstr "Tìm"
+
+#: static/js/chat.js:2083
+msgid "Search & explore the web"
+msgstr "Tra cứu & Khám phá Web"
+
+#: templates/admin.html:85
+msgid "Search by conversation title"
+msgstr "Tìm theo tiêu đề hội thoại"
+
+#: templates/admin.html:115
+msgid "Search by document name"
+msgstr "Tìm theo tên tài liệu"
+
+#: templates/admin.html:60
+msgid "Search by name, username, or email"
+msgstr "Tìm tên, username hoặc email"
+
+#: templates/index.html:35 templates/index.html:93 templates/index.html:640
+msgid "Search chats"
+msgstr "Tìm kiếm đoạn chat"
+
+#: templates/index.html:35 templates/index.html:93
+msgid "Search chats (Ctrl+K)"
+msgstr "Tìm kiếm đoạn chat (Ctrl+K)"
+
+#: templates/index.html:646
+msgid "Search chats..."
+msgstr "Tìm kiếm đoạn chat..."
+
+#: templates/admin.html:87
+msgid "Search conversations"
+msgstr "Tìm hội thoại"
+
+#: templates/index.html:168
+msgid "Select model"
+msgstr "Chọn mô hình"
+
+#: static/js/chat.js:436
+#, python-format
+msgid "Selected model: %(model)s"
+msgstr "Mô hình đã chọn: %(model)s"
+
+#: static/js/chat.js:1220 templates/index.html:445
+msgid "Send invitation"
+msgstr "Gửi lời mời"
+
+#: templates/index.html:183
+msgid "Send message"
+msgstr "Gửi tin nhắn"
+
+#: templates/index.html:572
+msgid "Set rules for your assistant to follow in personal chats."
+msgstr ""
+"Đặt quy tắc để trợ lý áp dụng xuyên suốt các cuộc trò chuyện cá nhân của "
+"bạn."
+
+#: templates/index.html:115
+msgid "Settings"
+msgstr "Settings"
+
+#: templates/index.html:506
+msgid "Settings categories"
+msgstr "Danh mục cài đặt"
+
+#: templates/index.html:116
+msgid "Share"
+msgstr "Chia sẻ"
+
+#: templates/index.html:407
+msgid "Share project"
+msgstr "Chia sẻ Project"
+
+#: static/js/chat.js:2808 static/js/chat.js:3481 templates/index.html:208
+#: templates/index.html:213 templates/index.html:230
+msgid "Sign in"
+msgstr "Đăng nhập"
+
+#: static/js/chat.js:2797
+msgid "Sign in / Sign up"
+msgstr "Đăng nhập / Đăng ký"
+
+#: api/conversations.py:277
+msgid "Sign in to perform this action."
+msgstr "Vui lòng đăng nhập để thực hiện thao tác này."
+
+#: static/js/chat.js:3259
+msgid "Sign in to search your chat history and projects."
+msgstr "Đăng nhập để tìm kiếm toàn bộ lịch sử trò chuyện và Project của bạn."
+
+#: templates/index.html:393
+msgid "Sign in to see the invitation"
+msgstr "Đăng nhập để xem lời mời"
+
+#: static/js/chat.js:3483 templates/index.html:209
+msgid "Sign in to sync and save your chat history"
+msgstr "Đăng nhập để đồng bộ và lưu trữ lịch sử trò chuyện"
+
+#: api/personalization.py:48
+msgid "Sign in to use personalization."
+msgstr "Vui lòng đăng nhập để sử dụng Personalization."
+
+#: api/chat.py:476
+msgid "Sign in to use project chats."
+msgstr "Đăng nhập để sử dụng chat trong Project."
+
+#: api/auth.py:225 api/auth.py:262
+msgid "Sign in to use this feature."
+msgstr "Bạn cần đăng nhập để thực hiện tính năng này."
+
+#: services/email_service.py:91
+msgid "Sign in with the invited account to accept or decline."
+msgstr "Đăng nhập đúng tài khoản nhận lời mời để chấp nhận hoặc từ chối."
+
+#: static/js/chat.js:1481
+msgid "Sign in with the invited account to view and join the project."
+msgstr "Đăng nhập đúng tài khoản nhận lời mời để xem và tham gia Project."
+
+#: static/js/chat.js:3674
+msgid "Sign out?"
+msgstr "Bạn có chắc chắn muốn đăng xuất không?"
+
+#: templates/index.html:214
+msgid "Sign up"
+msgstr "Đăng ký"
+
+#: api/dependencies.py:202 api/projects.py:73
+msgid "Sign-in required."
+msgstr "Vui lòng đăng nhập."
+
+#: api/auth.py:203
+msgid "Signed out successfully."
+msgstr "Đã đăng xuất thành công."
+
+#: static/js/chat.js:2729
+msgid "Soon"
+msgstr "Sắp ra mắt"
+
+#: static/js/chat.js:529
+msgid ""
+"Speech recognition is not supported in this browser. Please use Chrome or"
+" Edge."
+msgstr ""
+"Trình duyệt này chưa hỗ trợ nhận dạng giọng nói. Hãy dùng Chrome hoặc "
+"Edge."
+
+#: templates/index.html:117
+msgid "Start a new conversation in this project"
+msgstr "Tạo cuộc trò chuyện mới trong Project"
+
+#: templates/admin.html:66
+msgid "Status"
+msgstr "Trạng thái"
+
+#: static/js/chat.js:2406
+msgid "Streaming is not supported by this browser."
+msgstr "Trình duyệt này không hỗ trợ phản hồi trực tuyến."
+
+#: templates/index.html:511
+msgid "Style"
+msgstr "Phong cách"
+
+#: static/js/chat.js:739
+msgid "Suggested prompts"
+msgstr "Câu hỏi gợi ý"
+
+#: templates/index.html:609
+msgid "Summarize again"
+msgstr "Tóm tắt lại"
+
+#: static/js/chat.js:2083
+msgid "Summarize the attached document and highlight its key arguments"
+msgstr "Tóm tắt tài liệu đính kèm và nêu các luận điểm cốt lõi"
+
+#: static/js/chat.js:2083
+msgid "Summarize the attached document..."
+msgstr "Tóm tắt tài liệu đính kèm..."
+
+#: static/js/chat.js:3065
+msgid "Summarizing your memories with AI..."
+msgstr "Đang dùng AI tổng hợp bộ nhớ của bạn..."
+
+#: templates/index.html:612
+msgid "Summarizing your memories..."
+msgstr "Đang tổng hợp bộ nhớ của bạn..."
+
+#: static/js/chat.js:2030 templates/index.html:125 templates/index.html:130
+msgid "Temporary chat"
+msgstr "Trò chuyện tạm thời"
+
+#: api/chat.py:489
+msgid "Temporary chat is unavailable inside a project."
+msgstr "Chat tạm thời không khả dụng trong Project."
+
+#: api/documents.py:119
+msgid "Temporary chats cannot upload project files."
+msgstr "Chat tạm thời không thể tải tệp lên Project."
+
+#: storage/conversations.py:367
+msgid "Temporary conversations cannot be added to projects."
+msgstr "Không thể thêm cuộc trò chuyện tạm thời vào Project."
+
+#: api/chat.py:416
+msgid "The chat response could not be completed."
+msgstr "Không thể hoàn tất câu trả lời."
+
+#: static/js/chat.js:3514 static/js/chat.js:3519
+msgid "The code has expired. Request a new code to continue."
+msgstr "Mã đã hết hạn. Bạn có thể gửi mã mới để tiếp tục."
+
+#: api/conversations.py:122 api/conversations.py:158
+#: storage/conversations.py:361
+msgid "The conversation does not exist."
+msgstr "Cuộc trò chuyện không tồn tại."
+
+#: static/js/chat.js:3762
+msgid "The image exceeds 5 MB. Choose a smaller image."
+msgstr "Kích thước ảnh vượt quá 5MB. Vui lòng chọn ảnh nhỏ hơn."
+
+#: api/auth.py:273
+msgid "The image must be 5 MB or smaller."
+msgstr "Kích thước ảnh không được vượt quá 5MB."
+
+#: static/js/chat.js:1398
+msgid ""
+"The in-app invitation was created, but email delivery failed. You can "
+"copy the link below and send it to the recipient."
+msgstr ""
+"Đã tạo lời mời trong ứng dụng nhưng chưa gửi được email. Bạn có thể sao "
+"chép link bên dưới để gửi cho người nhận."
+
+#: static/js/chat.js:1397
+msgid ""
+"The invitation was sent by email and in the app. You can also copy the "
+"link below."
+msgstr ""
+"Đã gửi lời mời qua email và trong ứng dụng. Bạn cũng có thể sao chép link"
+" bên dưới."
+
+#: storage/users.py:207
+msgid "The last active admin cannot be locked."
+msgstr "Không thể khóa Admin cuối cùng đang hoạt động."
+
+#: storage/users.py:352
+#, python-format
+msgid "The new password must be at least %(count)s characters long."
+msgstr "Mật khẩu mới phải có ít nhất %(count)s ký tự."
+
+#: storage/users.py:67
+#, python-format
+msgid "The password must be at least %(count)s characters long."
+msgstr "Mật khẩu phải có ít nhất %(count)s ký tự."
+
+#: templates/index.html:444
+msgid ""
+"The recipient needs an account and must accept the invitation in the app "
+"to join."
+msgstr ""
+"Người nhận cần có tài khoản và chấp nhận lời mời trong ứng dụng để tham "
+"gia."
+
+#: static/js/admin.js:109 static/js/chat.js:3542
+msgid "The request failed."
+msgstr "Yêu cầu thất bại."
+
+#: api/conversations.py:288
+msgid "The target project ID is required."
+msgstr "Thiếu project_id đích."
+
+#: api/documents.py:93
+msgid "The uploaded file is not a valid JPG, PNG, or WEBP image."
+msgstr "Tệp tải lên phải là ảnh JPG, PNG hoặc WEBP hợp lệ."
+
+#: storage/users.py:61
+#, python-format
+msgid "The username must be at least %(count)s characters long."
+msgstr "Tên đăng nhập phải có ít nhất %(count)s ký tự."
+
+#: api/auth.py:136
+msgid "The verification code expired. Request a new code."
+msgstr "Mã xác minh đã hết hạn. Hãy gửi mã mới."
+
+#: api/auth.py:176
+msgid "The verification request is no longer valid. Sign in again."
+msgstr "Yêu cầu xác minh không còn hiệu lực. Hãy đăng nhập lại."
+
+#: static/js/chat.js:2249
+#, python-format
+msgid "Thinking with %(model)s..."
+msgstr "Đang suy nghĩ với %(model)s..."
+
+#: storage/projects.py:292
+msgid "This account is inactive."
+msgstr "Tài khoản này hiện đã bị vô hiệu hóa."
+
+#: static/js/chat.js:2030
+msgid ""
+"This chat can reference memory, plugins, and custom instructions, but it "
+"will not appear in your history."
+msgstr ""
+"Chat này có thể dùng bộ nhớ, công cụ và hướng dẫn riêng. Nội dung sẽ "
+"không xuất hiện trong lịch sử."
+
+#: services/email_service.py:26
+#, python-format
+msgid "This code expires in %(minutes)s minutes and can be used once."
+msgstr "Mã có hiệu lực trong %(minutes)s phút và chỉ sử dụng được một lần."
+
+#: storage/conversations.py:369
+msgid "This conversation already belongs to a project."
+msgstr "Cuộc trò chuyện này đã thuộc một Project."
+
+#: api/conversations.py:260
+msgid ""
+"This conversation could not be deleted or you do not have permission to "
+"delete it."
+msgstr "Không thể xóa hoặc bạn không có quyền xóa cuộc trò chuyện này."
+
+#: static/js/admin.js:226
+msgid "This conversation has no messages."
+msgstr "Hội thoại chưa có tin nhắn."
+
+#: api/chat.py:482
+msgid "This conversation is not part of that project."
+msgstr "Hội thoại không thuộc Project này."
+
+#: storage/users.py:73
+msgid "This email address is already registered."
+msgstr "Địa chỉ email này đã được đăng ký."
+
+#: storage/users.py:343
+msgid "This email address is used by another account."
+msgstr "Địa chỉ email này đã được sử dụng bởi tài khoản khác."
+
+#: services/email_service.py:55
+msgid "This email was sent automatically. Please do not reply."
+msgstr "Email tự động từ Tit Chatbot. Vui lòng không trả lời email này."
+
+#: static/js/chat.js:1504
+msgid "This invitation could not be opened."
+msgstr "Không thể mở lời mời này."
+
+#: api/personalization.py:161
+msgid "This memory was not found."
+msgstr "Không tìm thấy mục bộ nhớ này."
+
+#: storage/conversations.py:374
+msgid "This project does not exist."
+msgstr "Project không tồn tại."
+
+#: static/js/admin.js:188
+msgid "This user has no conversations."
+msgstr "User này chưa có hội thoại."
+
+#: storage/projects.py:300 storage/projects.py:313
+msgid "This user is already a project member."
+msgstr "Người này đã là thành viên của Project."
+
+#: storage/users.py:71
+msgid "This username is already taken."
+msgstr "Tên đăng nhập này đã được sử dụng."
+
+#: api/auth.py:138
+msgid "This verification code has already been used."
+msgstr "Mã xác minh này đã được sử dụng."
+
+#: templates/admin.html:126
+msgid "Thread"
+msgstr "Hội thoại"
+
+#: static/js/chat.js:2083
+msgid "Tit 3.3 • Intelligent Conversational Agent"
+msgstr "Tit 3.3 • Trợ lý hội thoại AI"
+
+#: templates/admin.html:37
+msgid "Tit Chatbot administration"
+msgstr "Quản trị Tit Chatbot"
+
+#: services/email_service.py:34
+msgid "Tit Chatbot team"
+msgstr "Đội ngũ Tit Chatbot"
+
+#: static/js/chat.js:567 static/js/chat.js:2118 templates/index.html:194
+msgid "Tit can make mistakes. Check important info."
+msgstr "Tit có thể mắc lỗi. Hãy kiểm tra thông tin quan trọng."
+
+#: templates/admin.html:21 templates/index.html:31
+msgid "Tit logo"
+msgstr "Logo Tit"
+
+#: static/js/chat.js:2028
+msgid "Tit logo, click to say hello"
+msgstr "Logo Tit, bấm để chào"
+
+#: static/js/chat.js:3203
+msgid "Today"
+msgstr "Hôm nay"
+
+#: templates/index.html:86
+msgid "Toggle sidebar"
+msgstr "Đóng/Mở thanh bên"
+
+#: templates/index.html:86
+msgid "Toggle sidebar (Ctrl+B)"
+msgstr "Đóng/Mở thanh bên (Ctrl+B)"
+
+#: templates/index.html:125
+msgid "Toggle temporary chat"
+msgstr "Bật/Tắt trò chuyện tạm thời (Temporary chat)"
+
+#: api/auth.py:137
+msgid "Too many incorrect attempts. Request a new code."
+msgstr "Bạn đã nhập sai quá nhiều lần. Hãy gửi mã mới."
+
+#: templates/admin.html:47
+msgid "Total accounts"
+msgstr "Tổng tài khoản"
+
+#: templates/admin.html:51
+msgid "Total documents"
+msgstr "Tổng tài liệu"
+
+#: static/js/chat.js:1242
+msgid "Try again"
+msgstr "Thử lại"
+
+#: static/js/chat.js:2535
+msgid "Try one of the suggested prompts"
+msgstr "Thử bấm vào một thẻ gợi ý xem"
+
+#: templates/admin.html:126
+msgid "Type"
+msgstr "Loại"
+
+#: static/js/admin.js:133 static/js/admin.js:257
+msgid "Unlock"
+msgstr "Mở khóa"
+
+#: static/js/admin.js:255
+msgid "Unlock account"
+msgstr "Mở khóa tài khoản"
+
+#: static/js/admin.js:256
+msgid "Unlock this account?"
+msgstr "Bạn muốn mở khóa tài khoản này?"
+
+#: static/js/chat.js:1635 static/js/chat.js:1636
+msgid "Unpin"
+msgstr "Bỏ ghim"
+
+#: api/auth.py:268
+msgid "Unsupported file format. Upload a PNG, JPG, WEBP, or GIF image."
+msgstr "Định dạng file không hỗ trợ. Vui lòng tải file ảnh (PNG, JPG, WEBP, GIF)."
+
+#: api/documents.py:74
+msgid ""
+"Unsupported file type. Upload PDF, DOCX, TXT, MD, PY, CSV, JPG, PNG, or "
+"WEBP."
+msgstr ""
+"Loại tệp không được hỗ trợ. Hãy tải lên PDF, DOCX, TXT, MD, PY, CSV, JPG,"
+" PNG hoặc WEBP."
+
+#: api/pages.py:35
+msgid "Unsupported interface language."
+msgstr "Ngôn ngữ giao diện chưa được hỗ trợ."
+
+#: templates/index.html:616
+msgid "Update memory with AI"
+msgstr "Cập nhật bộ nhớ bằng AI"
+
+#: templates/index.html:620
+msgid "Update with AI"
+msgstr "Cập nhật bằng AI"
+
+#: static/js/admin.js:14
+#, python-format
+msgid "Updated %(date)s"
+msgstr "Cập nhật %(date)s"
+
+#: static/js/chat.js:1290
+#, python-format
+msgid "Updated the role for %(name)s."
+msgstr "Đã cập nhật quyền của %(name)s."
+
+#: templates/index.html:304
+msgid "Upload a new image"
+msgstr "Tải ảnh mới"
+
+#: templates/index.html:153
+msgid "Upload document or image"
+msgstr "Tải tài liệu hoặc ảnh lên"
+
+#: static/js/chat.js:2212
+msgid "Upload failed."
+msgstr "Tải tệp lên thất bại."
+
+#: templates/admin.html:126
+msgid "Uploaded"
+msgstr "Ngày tải"
+
+#: api/documents.py:167
+#, python-format
+msgid "Uploaded %(filename)s. Chunks created: %(count)s."
+msgstr "Đã tải %(filename)s. Số đoạn đã tạo: %(count)s."
+
+#: api/documents.py:145
+#, python-format
+msgid "Uploaded image %(filename)s. You can now ask questions about it."
+msgstr "Đã tải ảnh %(filename)s. Bạn có thể đặt câu hỏi về ảnh."
+
+#: static/js/chat.js:2195
+msgid "Uploading attachment..."
+msgstr "Đang tải tệp đính kèm..."
+
+#: static/js/chat.js:3772
+msgid "Uploading..."
+msgstr "Đang tải lên..."
+
+#: config.py:224
+msgid "Use project context and the current user's personal memory."
+msgstr "Dùng ngữ cảnh Project và bộ nhớ cá nhân của người đang chat."
+
+#: config.py:220
+msgid "Use recent chats, documents, and memory from this project."
+msgstr "Dùng chat gần đây, tài liệu và bộ nhớ của Project."
+
+#: services/email_service.py:49
+msgid "Use the code below to finish signing in to Tit Chatbot:"
+msgstr "Dùng mã bên dưới để hoàn tất đăng nhập vào tài khoản Tit Chatbot của bạn:"
+
+#: config.py:228
+msgid "Use the conversation and documents in this chat only."
+msgstr "Chỉ dùng cuộc trò chuyện và tài liệu trong chat hiện tại."
+
+#: static/js/chat.js:747
+msgid "Use this prompt"
+msgstr "Dùng câu hỏi này"
+
+#: templates/admin.html:126
+msgid "User ID"
+msgstr "ID người dùng"
+
+#: storage/users.py:324 storage/users.py:377
+msgid "User information not found."
+msgstr "Không tìm thấy thông tin người dùng."
+
+#: storage/users.py:201 storage/users.py:231
+msgid "User not found."
+msgstr "Không tìm thấy người dùng."
+
+#: templates/index.html:237 templates/index.html:315
+msgid "Username"
+msgstr "Tên đăng nhập"
+
+#: templates/index.html:222
+msgid "Username or email"
+msgstr "Tên đăng nhập hoặc Email"
+
+#: storage/users.py:63
+msgid ""
+"Usernames can contain only letters, numbers, underscores, hyphens, and "
+"periods."
+msgstr ""
+"Tên đăng nhập chỉ được chứa chữ cái, chữ số, dấu gạch dưới, gạch ngang và"
+" dấu chấm."
+
+#: templates/admin.html:56
+msgid "Users"
+msgstr "Người dùng"
+
+#: static/js/chat.js:817
+#, python-format
+msgid "Using %(tool)s..."
+msgstr "Đang dùng %(tool)s..."
+
+#: storage/projects.py:112
+msgid "Valid user is required to create a project."
+msgstr "Cần có tài khoản hợp lệ để tạo Project."
+
+#: services/email_service.py:32
+msgid "Verification code | Tit Chatbot"
+msgstr "Mã xác minh email | Tit Chatbot"
+
+#: api/auth.py:139
+msgid "Verification request not found. Sign in again."
+msgstr "Không tìm thấy yêu cầu xác minh. Hãy đăng nhập lại."
+
+#: api/auth.py:151
+msgid "Verification successful."
+msgstr "Xác minh thành công."
+
+#: templates/index.html:265
+msgid "Verify code"
+msgstr "Xác minh mã"
+
+#: static/js/chat.js:3494
+msgid "Verify your email"
+msgstr "Xác minh email"
+
+#: services/email_service.py:45
+msgid "Verify your email address"
+msgstr "Xác minh địa chỉ email"
+
+#: services/email_service.py:103
+msgid "View invitation"
+msgstr "Xem lời mời"
+
+#: static/js/chat.js:2083
+msgid "Vision & Image Analysis"
+msgstr "Phân tích hình ảnh"
+
+#: static/js/chat.js:2055
+msgid "Vision OCR"
+msgstr "OCR hình ảnh"
+
+#: static/js/chat.js:2053
+msgid "Web Search"
+msgstr "Tìm kiếm web"
+
+#: templates/_action_dialog.html:21
+msgid "What are you working on?"
+msgstr "Bạn đang thực hiện dự án gì?"
+
+#: static/js/chat.js:2536
+msgid "What do you want to do today?"
+msgstr "Hôm nay bạn muốn làm gì?"
+
+#: storage/projects.py:295
+msgid "You already own this project."
+msgstr "Bạn đã là chủ sở hữu của Project này."
+
+#: services/email_service.py:92
+msgid "You can also find the invitation in the Projects section of the app."
+msgstr "Bạn cũng có thể xem lời mời trong mục Project của ứng dụng."
+
+#: api/conversations.py:212 api/documents.py:105
+msgid "You cannot access this conversation."
+msgstr "Bạn không có quyền truy cập cuộc trò chuyện này."
+
+#: api/admin.py:109
+msgid "You cannot delete the signed-in admin account."
+msgstr "Bạn không thể xóa tài khoản Admin đang đăng nhập."
+
+#: api/conversations.py:246
+msgid "You do not have permission to delete this conversation."
+msgstr "Bạn không có quyền xóa cuộc trò chuyện này."
+
+#: storage/conversations.py:365
+msgid "You do not have permission to move this conversation."
+msgstr "Bạn không có quyền chuyển cuộc trò chuyện này."
+
+#: api/conversations.py:128
+msgid "You do not have permission to pin this conversation."
+msgstr "Bạn không có quyền ghim cuộc trò chuyện này."
+
+#: api/conversations.py:164
+msgid "You do not have permission to rename this conversation."
+msgstr "Bạn không có quyền đổi tên cuộc trò chuyện này."
+
+#: api/chat.py:461
+msgid "You do not have permission to send messages in this conversation."
+msgstr "Bạn không có quyền gửi tin nhắn trong cuộc trò chuyện này."
+
+#: static/js/chat.js:3511
+msgid "You have reached the resend limit."
+msgstr "Đã hết lượt gửi lại mã."
+
+#: static/js/chat.js:1773
+msgid ""
+"You must own or be able to edit at least one project to add this "
+"conversation."
+msgstr ""
+"Bạn cần là owner hoặc editor của ít nhất một Project để thêm cuộc trò "
+"chuyện."
+
+#: api/auth.py:177
+msgid "You reached the resend limit. Sign in again to start a new request."
+msgstr "Bạn đã đạt giới hạn gửi lại mã. Hãy đăng nhập lại để bắt đầu yêu cầu mới."
+
+#: services/email_service.py:30
+#, python-format
+msgid "Your Tit Chatbot verification code is: %(code)s"
+msgstr "Mã xác minh Tit Chatbot của bạn là: %(code)s"
+
+#: static/js/chat.js:1067 templates/_action_dialog.html:17
+msgid "e.g. Product research"
+msgstr "VD: Nghiên cứu sản phẩm"
+
+#: templates/index.html:458
+msgid "invitations"
+msgstr "lời mời"
+
+#: static/js/chat.js:1326
+msgid "this member"
+msgstr "thành viên này"
+
+#: static/js/chat.js:3495
+msgid "your email address"
+msgstr "email của bạn"
+
+#: api/chat.py:405
+#, python-format
+msgid ""
+"⚠️ Model '%(model)s' has temporarily reached its per-minute rate limit "
+"(TPM). Please try again in 15–30 seconds."
+msgstr ""
+"⚠️ Mô hình '%(model)s' đang tạm thời chạm giới hạn tốc độ theo phút "
+"(TPM). Vui lòng thử lại sau 15–30 giây."
+
+#: api/chat.py:411
+#, python-format
+msgid "⚠️ Model '%(model)s' requires accepting terms of use at console.groq.com."
+msgstr ""
+"⚠️ Mô hình '%(model)s' yêu cầu chấp thuận điều khoản sử dụng tại "
+"console.groq.com."
+
+#: templates/_plugins.html:4 templates/index.html:58
+msgid "Plugins"
+msgstr "Plugin"
+
+#: templates/_plugins.html:8
+msgid "Create a child page or append to a page. Include the destination page link in your message."
+msgstr "Tạo trang con hoặc thêm nội dung vào cuối trang. Hãy gửi liên kết trang đích trong tin nhắn."
+
+#: templates/_plugins.html:11
+msgid "Connect Notion"
+msgstr "Kết nối Notion"
+
+#: templates/_plugins.html:12
+msgid "Disconnect"
+msgstr "Ngắt kết nối"
+
+#: templates/_plugins.html:13
+msgid "Use in this chat"
+msgstr "Dùng trong cuộc chat này"
+
+#: templates/_plugins.html:15
+msgid "You use your own connection. Messages in this project are shared with its members."
+msgstr "Bạn đang dùng kết nối của mình. Các thành viên Project có thể đọc tin nhắn trong cuộc chat."
+
+#: templates/index.html:486
+msgid "Project members can read messages you shared in this chat."
+msgstr "Thành viên Project có thể đọc tin nhắn bạn đã chia sẻ trong cuộc chat này."
+
+#: static/js/plugins.js:60
+msgid "Awaiting approval"
+msgstr "Chờ xác nhận"
+
+#: static/js/plugins.js:61
+msgid "Submitted; check Notion before retrying"
+msgstr "Đã gửi yêu cầu. Hãy kiểm tra Notion trước khi thử lại."
+
+#: static/js/plugins.js:62
+msgid "Saved"
+msgstr "Đã lưu"
+
+#: static/js/plugins.js:63
+msgid "Cancelled"
+msgstr "Đã hủy"
+
+#: static/js/plugins.js:64
+msgid "Check the destination in Notion before retrying"
+msgstr "Hãy kiểm tra trang đích trong Notion trước khi thử lại"
+
+#: static/js/plugins.js:70
+msgid "Create page"
+msgstr "Tạo trang con"
+
+#: static/js/plugins.js:70
+msgid "Append to page"
+msgstr "Thêm vào cuối trang"
+
+#: static/js/plugins.js:75
+msgid "Open in Notion"
+msgstr "Mở trong Notion"
+
+#: static/js/plugins.js:82
+msgid "Confirm write"
+msgstr "Xác nhận ghi"
+
+#: static/js/plugins.js:120
+msgid "Connect your Notion workspace."
+msgstr "Kết nối workspace Notion của bạn."
+
+#: static/js/plugins.js:120
+msgid "Notion is not configured on this server."
+msgstr "Máy chủ chưa cấu hình Notion."
+
+#: static/js/plugins.js:149
+msgid "Invalid Notion address."
+msgstr "Địa chỉ Notion không hợp lệ."
+
+#: static/js/plugins.js:159
+msgid "Disconnected in Tit. Review access in Notion settings."
+msgstr "Đã ngắt kết nối trong Tit. Hãy kiểm tra quyền truy cập trong cài đặt Notion."
+
+#: static/js/plugins.js:183
+msgid "Connection cancelled or expired. Connect again."
+msgstr "Kết nối đã bị hủy hoặc hết hạn. Hãy kết nối lại."
+
+#: services/plugin_actions.py:37
+msgid "This chat or account is no longer available."
+msgstr "Cuộc chat hoặc tài khoản này không còn khả dụng."
+
+#: services/plugin_actions.py:40
+msgid "Project membership required."
+msgstr "Bạn cần là thành viên của Project này."
+
+#: services/plugin_actions.py:42
+msgid "Chat owner required."
+msgstr "Chỉ chủ cuộc chat mới có quyền thực hiện."
+
+#: services/plugin_actions.py:50 services/plugin_actions.py:67
+msgid "Enable your current Notion connection in this chat."
+msgstr "Hãy bật kết nối Notion hiện tại cho cuộc chat này."
+
+#: services/plugin_actions.py:60
+msgid "Your Notion connection offers no supported write tools."
+msgstr "Kết nối Notion của bạn chưa cung cấp công cụ ghi phù hợp."
+
+#: services/plugin_actions.py:132
+msgid "Unknown Notion draft."
+msgstr "Không tìm thấy bản nháp Notion."
+
+#: services/plugin_actions.py:136 services/plugin_actions.py:145
+msgid "Unknown or expired Notion draft."
+msgstr "Bản nháp Notion không tồn tại hoặc đã hết hạn."
+
+#: services/plugin_actions.py:156
+msgid "Tool or draft changed. Prepare a new preview."
+msgstr "Công cụ hoặc bản nháp đã thay đổi. Hãy tạo bản xem trước mới."
+
+#: services/plugin_actions.py:161
+msgid "This draft has already been handled."
+msgstr "Bản nháp này đã được xử lý."
+
+#: services/plugin_actions.py:173
+msgid "This draft is no longer available."
+msgstr "Bản nháp này không còn khả dụng."
+
+#: plugins/notion.py:96
+msgid "Notion could not confirm the request. Check your connection and destination page."
+msgstr "Notion chưa xác nhận yêu cầu. Hãy kiểm tra kết nối và trang đích."
+
+#: plugins/notion.py:43 plugins/notion.py:51
+msgid "Use a Notion page link or page ID."
+msgstr "Hãy cung cấp liên kết hoặc ID trang Notion."
+
+#: plugins/notion.py:57
+msgid "Content must be between 1 and 12000 characters."
+msgstr "Nội dung phải dài từ 1 đến 12.000 ký tự."
+
+#: plugins/notion.py:63
+msgid "Unsupported action or invalid page title."
+msgstr "Thao tác không được hỗ trợ hoặc tiêu đề trang không hợp lệ."
+
+#: plugins/notion.py:72
+msgid "Notion changed the tool format. This action is currently unavailable."
+msgstr "Định dạng công cụ Notion đã thay đổi. Thao tác này tạm thời không khả dụng."
+
+#: services/mcp_auth.py:62 services/mcp_auth.py:165 services/plugin_actions.py:149 api/chat.py:509 api/plugins.py:95
+msgid "Reconnect your Notion account."
+msgstr "Hãy kết nối lại tài khoản Notion của bạn."
+
+#: services/mcp_auth.py:161
+msgid "Notion connection changed or is refreshing. Try again."
+msgstr "Kết nối Notion đã thay đổi hoặc đang làm mới. Hãy thử lại."
+
+#: services/mcp_auth.py:66 services/mcp_auth.py:87
+msgid "Notion could not complete OAuth. Try connecting again."
+msgstr "Notion chưa hoàn tất xác thực. Hãy thử kết nối lại."
+
+#: api/chat.py:506
+msgid "Sign in and enable your Notion connection."
+msgstr "Hãy đăng nhập và bật kết nối Notion."
+
+#: api/plugins.py:26
+msgid "Invalid request origin."
+msgstr "Nguồn gửi yêu cầu không hợp lệ."
+
+#: api/plugins.py:19
+msgid "Use your signed-in session."
+msgstr "Hãy sử dụng phiên đã đăng nhập."
+
+#: services/plugin_actions.py:164
+msgid "Notion reported a tool error."
+msgstr "Notion báo lỗi khi thực thi công cụ."
+
+#: plugins/notion.py:110
+msgid "The Notion tool list is too large."
+msgstr "Danh sách công cụ của Notion quá lớn."
+
+#: services/mcp_auth.py:28
+msgid "Configure NOTION_MCP_REDIRECT_URI on the Tit server."
+msgstr "Cần cấu hình NOTION_MCP_REDIRECT_URI trên máy chủ Tit."
+
+#: services/mcp_auth.py:32
+msgid "Configure a valid PLUGIN_ENCRYPTION_KEY on the Tit server."
+msgstr "Cần cấu hình PLUGIN_ENCRYPTION_KEY hợp lệ trên máy chủ Tit."
+
+#: services/mcp_auth.py:44
+msgid "Cannot unlock this Notion connection. Check the encryption key."
+msgstr "Không thể giải mã kết nối Notion. Hãy kiểm tra khóa mã hóa."
+
+#: services/mcp_auth.py:50
+msgid "Unexpected Notion OAuth endpoint."
+msgstr "Địa chỉ OAuth do Notion cung cấp không hợp lệ."
+
+#: services/mcp_auth.py:79 services/mcp_auth.py:81
+msgid "Cannot verify Notion OAuth metadata."
+msgstr "Không xác minh được thông tin cấu hình OAuth của Notion."
+
+#: services/mcp_auth.py:118
+msgid "Notion did not return an access token."
+msgstr "Notion chưa cấp token truy cập."
+
+#: services/mcp_auth.py:133
+msgid "Connection cancelled, invalid or expired."
+msgstr "Kết nối đã bị hủy, không hợp lệ hoặc đã hết hạn."
+
+#: services/mcp_auth.py:174
+msgid "Notion connection changed. Reopen the plugin."
+msgstr "Kết nối Notion đã thay đổi. Hãy mở lại plugin."
+
+msgid "Request a summary of this file again to continue; you do not need to upload it again."
+msgstr "Hãy yêu cầu tóm tắt lại file này để tiếp tục; bạn không cần tải file lên lại."
+
+#~ msgid "Connection error while renaming the conversation."
+#~ msgstr "Lỗi kết nối khi đổi tên cuộc trò chuyện."
+
+#~ msgid "Enter a new title for the conversation:"
+#~ msgstr "Nhập tên mới cho cuộc trò chuyện:"
+
+#~ msgid "Project name:"
+#~ msgstr "Tên Project:"
+
+#: services/image_generation.py:28
+msgid "Sign in to create or edit images."
+msgstr "Đăng nhập để tạo hoặc chỉnh sửa ảnh."
+
+#: services/image_generation.py:31
+msgid "This conversation is no longer available."
+msgstr "Cuộc trò chuyện này không còn khả dụng."
+
+#: services/image_generation.py:37
+msgid "You do not have permission to create or edit images here."
+msgstr "Bạn không có quyền tạo hoặc chỉnh sửa ảnh ở đây."
+
+#: services/image_generation.py:57
+msgid "Provide a non-empty image description within the configured length limit."
+msgstr "Hãy nhập mô tả ảnh trong giới hạn độ dài đã cấu hình."
+
+#: services/image_generation.py:60
+msgid "The requested image dimensions are outside the configured limits."
+msgstr "Kích thước ảnh yêu cầu nằm ngoài giới hạn đã cấu hình."
+
+#: services/image_generation.py:64
+msgid "Cloudflare image generation is not configured on the server."
+msgstr "Máy chủ chưa được cấu hình tạo ảnh bằng Cloudflare."
+
+#: services/image_generation.py:66
+msgid "The Cloudflare Account ID is invalid."
+msgstr "Cloudflare Account ID không hợp lệ."
+
+#: services/image_generation.py:83
+msgid "Cloudflare rejected the API token or its Workers AI permissions."
+msgstr "Cloudflare từ chối API token hoặc quyền Workers AI của token."
+
+#: services/image_generation.py:85
+msgid "Cloudflare's image rate limit or free allowance has been reached. Try again later."
+msgstr "Đã chạm giới hạn tốc độ hoặc hạn mức ảnh miễn phí của Cloudflare. Hãy thử lại sau."
+
+#: services/image_generation.py:87
+msgid "Cloudflare could not process this image request. It was not retried."
+msgstr "Cloudflare không xử lý được yêu cầu ảnh này. Hệ thống không tự thử lại."
+
+#: services/image_generation.py:77
+msgid "The image request timed out. It was not submitted again automatically."
+msgstr "Yêu cầu tạo/sửa ảnh đã hết thời gian chờ. Hệ thống không tự gửi lại yêu cầu."
+
+#: services/image_generation.py:79
+msgid "Could not connect to the image service. The request was not retried."
+msgstr "Không thể kết nối dịch vụ ảnh. Hệ thống không tự thử lại."
+
+#: services/image_generation.py:103
+msgid "The image service returned an invalid or oversized image."
+msgstr "Dịch vụ trả về ảnh không hợp lệ hoặc vượt giới hạn dung lượng/kích thước."
+
+#: services/image_generation.py:122
+msgid "The generated image exceeds the upload size limit."
+msgstr "Ảnh tạo ra vượt giới hạn dung lượng tải lên."
+
+#: agent_tools/images.py:51
+msgid "Specify which image to edit, or attach the intended image."
+msgstr "Hãy chỉ rõ ảnh cần chỉnh sửa hoặc đính kèm ảnh đó."
+
+#: agent_tools/images.py:54
+msgid "The selected image is no longer available in this scope."
+msgstr "Ảnh đã chọn không còn khả dụng trong phạm vi này."
+
+#: agent_tools/images.py:83
+#: static/js/image-tools.js
+msgid "Edited image"
+msgstr "Ảnh đã chỉnh sửa"
+
+#: agent_tools/images.py:83
+#: static/js/image-tools.js
+msgid "Generated image"
+msgstr "Ảnh đã tạo"
+
+#: agent_tools/images.py:94
+msgid "The image could not be saved or processed. The request was not retried."
+msgstr "Không thể lưu hoặc xử lý ảnh. Hệ thống không tự thử lại."
+
+#: agent_tools/images.py:84
+#: static/js/chat.js
+msgid "Download image"
+msgstr "Tải ảnh xuống"
+
+#: services/image_generation.py
+msgid "This aspect ratio is invalid or cannot fit the supported image dimensions. Use a ratio such as 16:9 or 9:16, or specify width and height."
+msgstr "Tỷ lệ ảnh không hợp lệ hoặc không thể chuyển sang kích thước được hỗ trợ. Hãy dùng tỷ lệ như 16:9, 9:16 hoặc chỉ rõ chiều rộng và chiều cao."
+
+#: services/image_generation.py
+msgid "Specify both width and height between %(min)s and %(max)s pixels."
+msgstr "Hãy chỉ rõ cả chiều rộng và chiều cao trong khoảng %(min)s–%(max)s pixel."
+
+#: agent_tools/images.py:74
+msgid "An image request was already processed in this turn. Send a new message to request another."
+msgstr "Yêu cầu ảnh đã được xử lý trong lượt này. Hãy gửi tin nhắn mới nếu muốn yêu cầu tiếp."
+
+#: api/documents.py:53
+msgid "Sign in to view this image."
+msgstr "Đăng nhập để xem ảnh này."
+
+#: api/documents.py:56
+msgid "Image not found or access denied."
+msgstr "Không tìm thấy ảnh hoặc bạn không có quyền truy cập."
+
+#: static/js/image-tools.js:13
+msgid "Estimated progress"
+msgstr "Tiến độ ước lượng"
+
+#: static/js/image-tools.js:26
+msgid "Saving image"
+msgstr "Đang lưu ảnh"
+
+#: static/js/image-tools.js:27
+msgid "Editing image"
+msgstr "Đang chỉnh sửa ảnh"
+
+#: static/js/image-tools.js:27
+msgid "Creating image"
+msgstr "Đang tạo ảnh"
+
+#: static/js/image-tools.js:49
+msgid "Image saved"
+msgstr "Đã lưu ảnh"
+
+#: static/js/image-tools.js:51
+msgid "Image request stopped"
+msgstr "Yêu cầu ảnh đã dừng"
+
+#: static/js/image-tools.js:51
+msgid "Completed"
+msgstr "Hoàn thành"
+
+#: static/js/chat.js:2414
+msgid "The image stream was interrupted."
+msgstr "Luồng xử lý ảnh đã bị gián đoạn."

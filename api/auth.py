@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.i18n import gettext
+
 import config as cfg
 import json
 import logging
@@ -75,18 +77,18 @@ async def auth_signup(request: Request):
     try:
         data = await request.json()
     except Exception:
-        return JSONResponse({"success": False, "error": "Invalid JSON body."}, status_code=400)
+        return JSONResponse({"success": False, "error": gettext("Invalid JSON body.")}, status_code=400)
     try:
         user = create_user(
             username=data.get("username", ""), email=data.get("email", ""),
             password=data.get("password", ""), full_name=data.get("full_name", ""),
         )
-        return _begin_email_verification(user, request, "Tài khoản đã tạo. Hãy xác minh email để đăng nhập.")
+        return _begin_email_verification(user, request, gettext("Account created. Verify your email to sign in."))
     except ValueError as exc:
         return JSONResponse({"success": False, "error": str(exc)}, status_code=400)
     except Exception as exc:
         logger.exception("Account registration failed")
-        return JSONResponse({"success": False, "error": f"System error: {exc}"}, status_code=500)
+        return JSONResponse({"success": False, "error": gettext("Account registration failed. Please try again.")}, status_code=500)
 
 
 @router.post("/auth/signin")
@@ -94,7 +96,7 @@ async def auth_signin(request: Request):
     try:
         data = await request.json()
     except Exception:
-        return JSONResponse({"success": False, "error": "Invalid JSON body."}, status_code=400)
+        return JSONResponse({"success": False, "error": gettext("Invalid JSON body.")}, status_code=400)
     identifier = (
         data.get("identifier", "") or data.get("username", "")
         or data.get("email", "") or data.get("username_or_email", "")
@@ -103,9 +105,9 @@ async def auth_signin(request: Request):
     if not user:
         return JSONResponse({
             "success": False,
-            "error": "Tên đăng nhập/email hoặc mật khẩu không chính xác.",
+            "error": gettext("Incorrect username, email, or password."),
         }, status_code=401)
-    return _begin_email_verification(user, request, "Mã xác minh đã được gửi đến email của bạn.")
+    return _begin_email_verification(user, request, gettext("A verification code was sent to your email."))
 
 
 
@@ -124,29 +126,29 @@ async def auth_verify(request: Request):
     try:
         data = await request.json()
     except Exception:
-        return JSONResponse({"success": False, "error": "Invalid JSON body."}, status_code=400)
+        return JSONResponse({"success": False, "error": gettext("Invalid JSON body.")}, status_code=400)
     result, user_id = verify_challenge(
         request.cookies.get(AUTH_CHALLENGE_COOKIE), data.get("code", "")
     )
     if result != "valid":
         messages = {
-            "invalid": "Mã xác minh không chính xác.",
-            "expired": "Mã xác minh đã hết hạn. Hãy gửi mã mới.",
-            "locked": "Bạn đã nhập sai quá nhiều lần. Hãy gửi mã mới.",
-            "used": "Mã xác minh này đã được sử dụng.",
-            "missing": "Không tìm thấy yêu cầu xác minh. Hãy đăng nhập lại.",
+            "invalid": gettext("Incorrect verification code."),
+            "expired": gettext("The verification code expired. Request a new code."),
+            "locked": gettext("Too many incorrect attempts. Request a new code."),
+            "used": gettext("This verification code has already been used."),
+            "missing": gettext("Verification request not found. Sign in again."),
         }
         return JSONResponse({
             "success": False, "error": messages[result], "reason": result,
         }, status_code=400)
     user = get_user_by_id(user_id)
     if not user or not user.get("is_active", True):
-        response = JSONResponse({"success": False, "error": "Account is no longer active."}, status_code=401)
+        response = JSONResponse({"success": False, "error": gettext("Account is no longer active.")}, status_code=401)
         _clear_challenge_cookie(response)
         return response
     session_id = create_session(user["id"])
     response = JSONResponse({
-        "success": True, "message": "Verification successful.",
+        "success": True, "message": gettext("Verification successful."),
         "user": _serialize_user(user), "token": session_id,
     })
     response.set_cookie(
@@ -168,12 +170,12 @@ async def auth_resend(request: Request):
         except Exception:
             logger.exception("Could not resend account verification email")
             allow_immediate_resend(secret)
-            return JSONResponse({"success": False, "error": "Không thể gửi email. Vui lòng thử lại."}, status_code=503)
-        return {"success": True, "message": "Mã xác minh mới đã được gửi."}
+            return JSONResponse({"success": False, "error": gettext("Could not send the email. Please try again.")}, status_code=503)
+        return {"success": True, "message": gettext("A new verification code was sent.")}
     messages = {
-        "missing": "Yêu cầu xác minh không còn hiệu lực. Hãy đăng nhập lại.",
-        "limit": "Bạn đã đạt giới hạn gửi lại mã. Hãy đăng nhập lại để bắt đầu yêu cầu mới.",
-        "cooldown": "Vui lòng đợi trước khi gửi mã mới.",
+        "missing": gettext("The verification request is no longer valid. Sign in again."),
+        "limit": gettext("You reached the resend limit. Sign in again to start a new request."),
+        "cooldown": gettext("Please wait before requesting a new code."),
     }
     status = 429 if result in {"limit", "cooldown"} else 400
     return JSONResponse({"success": False, "error": messages[result]}, status_code=status)
@@ -198,7 +200,7 @@ async def auth_signout(request: Request):
     if session_id:
         delete_session(session_id)
     cancel_challenge(request.cookies.get(AUTH_CHALLENGE_COOKIE))
-    response = JSONResponse({"success": True, "message": "Đã đăng xuất thành công."})
+    response = JSONResponse({"success": True, "message": gettext("Signed out successfully.")})
     response.delete_cookie(key=cfg.SESSION_COOKIE, path="/")
     _clear_challenge_cookie(response)
     return response
@@ -220,12 +222,12 @@ async def auth_update_profile(request: Request):
     """Cập nhật thông tin cá nhân (họ tên, email, mật khẩu)."""
     user = get_current_user(request)
     if not user:
-        return JSONResponse({"success": False, "error": "Bạn cần đăng nhập để thực hiện tính năng này."}, status_code=401)
+        return JSONResponse({"success": False, "error": gettext("Sign in to use this feature.")}, status_code=401)
 
     try:
         data = await request.json()
     except Exception:
-        return JSONResponse({"success": False, "error": "Dữ liệu JSON không hợp lệ."}, status_code=400)
+        return JSONResponse({"success": False, "error": gettext("Invalid JSON body.")}, status_code=400)
 
     full_name = data.get("full_name")
     email = data.get("email")
@@ -242,14 +244,14 @@ async def auth_update_profile(request: Request):
         )
         return JSONResponse({
             "success": True,
-            "message": "Cập nhật thông tin cá nhân thành công!",
+            "message": gettext("Profile updated successfully!"),
             "user": _serialize_user(updated_user),
         })
     except ValueError as ve:
         return JSONResponse({"success": False, "error": str(ve)}, status_code=400)
     except Exception as exc:
         logger.exception("Lỗi cập nhật thông tin cá nhân:")
-        return JSONResponse({"success": False, "error": f"Lỗi hệ thống: {str(exc)}"}, status_code=500)
+        return JSONResponse({"success": False, "error": gettext("Could not update the profile.")}, status_code=500)
 
 
 @router.post("/auth/avatar")
@@ -257,18 +259,18 @@ async def auth_avatar(request: Request, file: UploadFile = File(...)):
     """Upload và cập nhật ảnh đại diện người dùng."""
     user = get_current_user(request)
     if not user:
-        return JSONResponse({"success": False, "error": "Bạn cần đăng nhập để thực hiện tính năng này."}, status_code=401)
+        return JSONResponse({"success": False, "error": gettext("Sign in to use this feature.")}, status_code=401)
 
     ext = Path(file.filename or "").suffix.lower()
     if ext not in cfg.AVATAR_TYPES:
         return JSONResponse({
             "success": False,
-            "error": "Định dạng file không hỗ trợ. Vui lòng tải file ảnh (PNG, JPG, WEBP, GIF)."
+            "error": gettext("Unsupported file format. Upload a PNG, JPG, WEBP, or GIF image.")
         }, status_code=400)
 
     content = await file.read()
     if len(content) > cfg.MAX_AVATAR_BYTES:
-        return JSONResponse({"success": False, "error": "Kích thước ảnh không được vượt quá 5MB."}, status_code=400)
+        return JSONResponse({"success": False, "error": gettext("The image must be 5 MB or smaller.")}, status_code=400)
 
     avatar_dir = Path(cfg.AVATAR_DIR)
     avatar_dir.mkdir(exist_ok=True, parents=True)
@@ -282,7 +284,7 @@ async def auth_avatar(request: Request, file: UploadFile = File(...)):
 
     return JSONResponse({
         "success": True,
-        "message": "Cập nhật ảnh đại diện thành công!",
+        "message": gettext("Avatar updated successfully!"),
         "avatar_url": avatar_url,
         "user": _serialize_user(updated_user),
     })
@@ -294,7 +296,7 @@ async def get_avatar_file(filename: str):
     safe_name = Path(filename).name
     file_path = Path(cfg.AVATAR_DIR) / safe_name
     if not file_path.exists() or not file_path.is_file():
-        return JSONResponse({"error": "Không tìm thấy ảnh đại diện."}, status_code=404)
+        return JSONResponse({"error": gettext("Avatar not found.")}, status_code=404)
     suffix = file_path.suffix.lower()
     media_type = cfg.AVATAR_TYPES.get(suffix, "application/octet-stream")
     return FileResponse(file_path, media_type=media_type)

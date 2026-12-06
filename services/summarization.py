@@ -60,7 +60,7 @@ def _invoke_groups_parallel(
                 continue
             done, _ = wait(running, timeout=delay, return_when=FIRST_COMPLETED)
             for future in done:
-                group = running.pop(future)
+                group = running.pop(future) # chỉ ghi kết quả khi hoàn thành, không ghi khi lỗi để có thể retry
                 try:
                     text = future.result()
                     results[group] = job_store.save_result(stage, group, text) if job_store else text
@@ -148,6 +148,7 @@ def summarize_documents(
     input_token_budget: int | None = None, target_language: str = cfg.SUMMARY_LANGUAGE,
     job_context: dict[str, str] | None = None,
 ) -> SummaryResult:
+    """Use the same single/map-reduce pipeline for uploads and user requests."""
     language = normalize_summary_language(target_language)
     store = None
     if job_context:

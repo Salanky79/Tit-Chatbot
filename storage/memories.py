@@ -21,11 +21,11 @@ get_conversation = database_callable("get_conversation", _get_conversation_impl)
 # =============================================================================
 
 def _generate_embedding(text: str) -> list[float]:
-    """Tạo vector nhúng 384 chiều đa ngữ (MiniLM-L12-v2) không dùng regex."""
+    """Tạo vector BGE-M3 1.024 chiều bằng encoder dùng chung với RAG."""
     if not text or not text.strip():
         return []
     try:
-        from services.rag import get_embeddings
+        from services.rag_embeddings import get_embeddings
         emb = get_embeddings()
         return emb.embed_query(text.strip())
     except Exception as exc:
@@ -202,7 +202,7 @@ def get_user_memories(
             doc_vec = _generate_embedding(doc.get("memory", ""))
             if doc_vec:
                 coll.update_one({"_id": doc["_id"]}, {"$set": {"embedding": doc_vec}})
-        score = _cosine_similarity(query_vec, doc_vec) #chorma
+        score = _cosine_similarity(query_vec, doc_vec)
         if score >= SIMILARITY_THRESHOLD:
             scored_docs.append((score, doc))
 
