@@ -324,6 +324,7 @@ def _chat_event_generator(
     )
 
     final_answer = "" #tích lũy câu trả lời cuối cùng để lưu vào DB, reasoning sẽ không lưu vào DB
+    image_results = []
     reasoning_splitter = _ReasoningTagSplitter() # tách thẻ <think>...</think> nếu model trả reasoning lẫn vào chunk.content
     stream_sentinel = object() # Một object đánh dấu "hết iterator" dùng làm giá trị fallback cho hàm next(stream_iter, stream_sentinel)
 
@@ -336,13 +337,23 @@ def _chat_event_generator(
 
         # Khởi tạo iterator stream
         stream_iter = stream_ctx.run(
-            lambda: iter(agent.stream(inputs, config=config, stream_mode="messages")) #sử dụng stream_mode="messages" để nhận từng chunk message thay vì toàn bộ message
+            lambda: iter(agent.stream(inputs, config=config, stream_mode=["messages", "custom"]))
         )
         while True:
             item = stream_ctx.run(next, stream_iter, stream_sentinel) #trả về stream_sentinel nếu iterator hết, tránh StopIteration exception
             if item is stream_sentinel:
                 break
-            chunk, metadata = item
+            mode, payload = item
+            if mode == "custom":
+                if isinstance(payload, dict):
+                    for event in ("image_progress", "image_complete", "image_error"):
+                        if event in payload:
+                            if event == "image_complete":
+                                image_results.append(payload[event])
+                            yield sse_data({event: payload[event]})
+                continue
+            # Keep compatibility with message-only iterators used by integrations.
+            chunk, metadata = payload if mode == "messages" else item
             if plugin_runtime and isinstance(chunk, ToolMessage) and isinstance(chunk.artifact, dict):
                 if chunk.artifact.get("notion_draft"):
                     yield sse_data({"plugin_event": {"plugin": "notion", "status": "pending",
@@ -371,6 +382,13 @@ def _chat_event_generator(
             final_answer += rem_token
             yield sse_data({"token": rem_token})
 
+        # LLM streams in mixed tool batches may omit an image. Preserve its trusted
+        # links both live and in chat history, without streaming the image twice.
+        for result in image_results:
+            if result.get("url") and result["url"] not in final_answer:
+                suffix = "\n\n" + result["content"]
+                final_answer += suffix
+                yield sse_data({"token": suffix})
         if final_answer.strip():
             save_chat_message(thread_id, "assistant", final_answer, user_id=user_id)
     except Exception as e:

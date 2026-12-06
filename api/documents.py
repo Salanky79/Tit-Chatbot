@@ -28,8 +28,8 @@ from api.dependencies import (
     SUPPORTED_IMAGE_TYPES,
     _can_access_conversation,
 )
-from services.image_analysis import detect_image_format
-from services.rag import RagCleanupError, discard_document_records, publish_document
+from services.image_analysis import detect_image_format, read_image_file
+from services.rag import RagCleanupError, discard_document_records, publish_document, get_image_record
 from services.summary_jobs import delete_summary_jobs
 from storage.projects import (
     can_edit_project, delete_project_file_record, get_membership, get_project, register_project_file,
@@ -43,6 +43,34 @@ create_or_update_conversation = app_callable('create_or_update_conversation', cr
 add_image_to_rag = app_callable('add_image_to_rag', add_image_to_rag)
 add_document_to_rag = app_callable('add_document_to_rag', add_document_to_rag)
 logger = AppValueProxy("logger", logging.getLogger("app"))
+
+
+@router.get("/threads/{thread_id}/images/{document_id}")
+async def get_image_file(thread_id: str, document_id: str, request: Request, download: bool = False):
+    """Serve an image only after checking its owning chat and the current user."""
+    user = get_current_user(request)
+    if not user:
+        return JSONResponse({"error": gettext("Sign in to view this image.")}, status_code=401)
+    conversation = get_conversation(thread_id)
+    if not conversation or not _can_access_conversation(conversation, user):
+        return JSONResponse({"error": gettext("Image not found or access denied.")}, status_code=404)
+    # Unowned guest chats do not become accessible through this authenticated media route.
+    project_id = str(conversation.get("project_id") or "")
+    if not project_id and str(conversation.get("user_id") or "") != str(user["id"]):
+        return JSONResponse({"error": gettext("Image not found or access denied.")}, status_code=404)
+    image = await run_in_threadpool(get_image_record, document_id, thread_id,
+                                    str(user["id"]), project_id or None, True)
+    if not image or image.get("thread_id") != thread_id:
+        return JSONResponse({"error": gettext("Image not found or access denied.")}, status_code=404)
+    try:
+        _, mime = await run_in_threadpool(read_image_file, image["file_path"])
+    except (ValueError, OSError):
+        return JSONResponse({"error": gettext("Image not found or access denied.")}, status_code=404)
+    return FileResponse(
+        image["file_path"], media_type=mime,
+        filename=Path(image["file_path"]).name if download else None,
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 # =============================================================================

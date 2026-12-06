@@ -124,6 +124,15 @@ def _summary_status(message: ToolMessage) -> str | None:
 
 
 def route_after_tools(state: AgentState) -> str:
+    images = _image_tool_results(state)
+    if images:
+        # A mixed batch still needs the agent to answer its other tool results.
+        recent = []
+        for message in reversed(state.get("messages", [])):
+            if not isinstance(message, ToolMessage):
+                break
+            recent.append(message)
+        return "emit_image" if len(images) == len(recent) else "chatbot"
     results = _summary_tool_results(state)
     # Failures and clarification must not start an automatic retry loop.
     if any(_summary_status(message) in {"error", "clarification"} for message in results):
@@ -139,6 +148,24 @@ def emit_summary_node(state: AgentState) -> dict[str, list[AIMessage]]:
     """Deliver tool outcomes verbatim and keep them available for follow-up turns."""
     results = _summary_tool_results(state)
     return {"messages": [AIMessage(content="\n\n".join(str(message.content) for message in results))]}
+
+
+def _image_tool_results(state: AgentState) -> list[ToolMessage]:
+    """Read image outcomes from the latest batch, never from an earlier turn."""
+    results = []
+    for message in reversed(state.get("messages", [])):
+        if not isinstance(message, ToolMessage):
+            break
+        if message.name in cfg.IMAGE_TOOL_NAMES:
+            results.append(message)
+    return list(reversed(results))
+
+
+def emit_image_node(state: AgentState) -> dict[str, list[AIMessage]]:
+    """Return the server's image links or terminal notice without another LLM call."""
+    return {"messages": [AIMessage(content="\n\n".join(
+        str(message.content) for message in _image_tool_results(state)
+    ))]}
 
 
 # =============================================================================
@@ -279,6 +306,14 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
         task_desc = "Tool Call Request" if getattr(response, "tool_calls", None) else "Chatbot Answer"
         log_token_usage(selected_model, task_desc, response)
 
+        # Mixed batches can include search/summary results. Preserve their answer
+        # while ensuring the server-confirmed image links are not omitted.
+        if not getattr(response, "tool_calls", None) and isinstance(response.content, str):
+            for message in _image_tool_results(state):
+                artifact = message.artifact or {}
+                if artifact.get("status") == "completed" and artifact.get("url") not in response.content:
+                    response.content += "\n\n" + str(message.content)
+
         return {
             "messages": [response],
             "conversation_summary": updated_summary,
@@ -294,6 +329,7 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
     workflow.add_node("chatbot", chatbot_node)
     workflow.add_node("tools", tool_node)
     workflow.add_node("emit_summary", emit_summary_node)
+    workflow.add_node("emit_image", emit_image_node)
 
     # Thiết lập luồng di chuyển giữa các node:
     # 1. Bắt đầu từ START -> đi vào node 'chatbot'
@@ -303,9 +339,11 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
     # 3. Sau khi node 'tools' chạy xong -> trả kết quả về lại node 'chatbot' để LLM đọc và trả lời người dùng.
     #    Riêng tool tóm tắt tài liệu: trả thẳng bản tóm tắt (emit_summary -> END), khỏi gọi LLM lần nữa.
     workflow.add_conditional_edges(
-        "tools", route_after_tools, {"chatbot": "chatbot", "emit_summary": "emit_summary"}
+        "tools", route_after_tools,
+        {"chatbot": "chatbot", "emit_summary": "emit_summary", "emit_image": "emit_image"}
     )
     workflow.add_edge("emit_summary", END)
+    workflow.add_edge("emit_image", END)
 
     # Lấy MongoDB client singleton từ mongo_client để tái sử dụng kết nối
     mongo_client = get_client()

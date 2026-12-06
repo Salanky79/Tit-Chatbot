@@ -155,6 +155,25 @@ VISION_OUTPUT_TOKENS = 800
 VISION_TEMPERATURE = 0.2
 VISION_RATE_LIMIT_MAX_RETRIES = _env_int("VISION_RATE_LIMIT_MAX_RETRIES", 3, 0, clamp=True)
 
+# Tạo/sửa ảnh: chỉ thông tin xác thực nằm trong .env.
+IMAGE_MODEL = "@cf/black-forest-labs/flux-2-klein-4b"
+IMAGE_DEFAULT_WIDTH = 1024
+IMAGE_DEFAULT_HEIGHT = 1024
+IMAGE_MIN_EDGE = 256
+IMAGE_MAX_EDGE = 1920
+IMAGE_RATIO_PIXEL_STEP = 16  # Lưới ứng dụng dùng khi chuyển tỷ lệ thành pixel.
+IMAGE_RATIO_MAX_CHARS = 32
+IMAGE_REFERENCE_MAX_EDGE = 496
+IMAGE_TIMEOUT_SECONDS = 300
+IMAGE_MAX_PROMPT_CHARS = 8000
+IMAGE_PROGRESS_INTERVAL_MS = 500
+IMAGE_PROGRESS_TIME_SECONDS = 45
+IMAGE_PROGRESS_PREPARING = 5
+IMAGE_PROGRESS_PROCESSING = 15
+IMAGE_PROGRESS_WAIT_MAX = 85
+IMAGE_PROGRESS_SAVING = 90
+IMAGE_TOOL_NAMES = frozenset({"generate_image", "edit_uploaded_image"})
+
 
 # Gợi ý sau câu trả lời
 FOLLOWUPS_ENABLED = os.getenv("FOLLOWUPS_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}

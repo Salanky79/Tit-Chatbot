@@ -246,6 +246,10 @@
             }
 
             el.innerHTML = html;
+            // Image links in old messages may carry the locale used when they were saved.
+            el.querySelectorAll('a[href^="/api/threads/"][href*="/images/"][href$="?download=true"]').forEach(link => {
+                link.textContent = gettext("Download image");
+            });
         } catch (e) {
             console.warn("renderMarkdown error:", e);
             el.textContent = text || "";
@@ -695,7 +699,10 @@
             .slice(0, 2);
         if (cleanQuestions.length !== 2) return false;
 
-        const oldSuggestions = assistantMessage.parentElement.nextElementSibling;
+        // Image replies wrap their content: anchor to the chat row, not its inner body.
+        const messageRow = assistantMessage.closest(".message");
+        if (!messageRow) return false;
+        const oldSuggestions = messageRow.nextElementSibling;
         if (oldSuggestions && oldSuggestions.classList.contains("followup-suggestions")) {
             oldSuggestions.remove();
         }
@@ -722,7 +729,7 @@
             container.appendChild(button);
         }
 
-        assistantMessage.parentElement.insertAdjacentElement("afterend", container);
+        messageRow.insertAdjacentElement("afterend", container);
         chatContainer.scrollTop = chatContainer.scrollHeight;
         return true;
     }
@@ -2191,6 +2198,7 @@
         statusText.textContent = gettext("Thinking with %(model)s...", {model: selectedModel});
 
         const botElement = addMessage("assistant", "");
+        const imageProgress = new Map();
 
         let firstTokenReceived = false;
         let thinkingCard = null;
@@ -2235,8 +2243,9 @@
             thinkingCard.appendChild(thinkingBody);
             wrapper.appendChild(thinkingCard);
 
-            if (botElement && botElement.parentElement) {
-                botElement.parentElement.insertAdjacentElement("beforebegin", wrapper);
+            const messageRow = botElement?.closest(".message");
+            if (messageRow) {
+                messageRow.insertAdjacentElement("beforebegin", wrapper);
             }
 
             thinkingStartedAt = performance.now();
@@ -2267,6 +2276,18 @@
 
         function handleStreamData(data) {
             if (!data) return;
+            const imageEvent = data.image_progress || data.image_complete || data.image_error;
+            if (imageEvent) {
+                finalizeThinkingBox();
+                let progress = imageProgress.get(imageEvent.operation_id);
+                if (!progress) {
+                    progress = imageTools.createImageProgress(botElement, imageEvent);
+                    imageProgress.set(imageEvent.operation_id, progress);
+                }
+                if (data.image_progress) imageTools.updateImageProgress(progress, imageEvent);
+                else imageTools.finishImageProgress(progress, data.image_error ? imageEvent.message : "");
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            }
             if (data.plugin_event?.status === "pending" && threadId === targetThreadId &&
                 targetProjectId === activeProjectId && notionVersion === notionPanel.version()) {
                 void notionPanel.open();
@@ -2397,6 +2418,9 @@
 
         } finally {
             finalizeThinkingBox();
+            for (const progress of imageProgress.values()) {
+                if (!progress.finished) imageTools.finishImageProgress(progress, gettext("The image stream was interrupted."));
+            }
             sendBtn.disabled = false;
             statusText.textContent = gettext("Ready");
             messageInput.focus();

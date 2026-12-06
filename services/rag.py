@@ -637,6 +637,24 @@ def migrate_thread_documents_to_project(
     return list(files_by_doc_id.values())
 
 
+def get_image_record(
+    document_id: str, thread_id: str, user_id: str | None = None,
+    project_id: str | None = None, current_chat_only: bool = False,
+) -> dict | None:
+    """Resolve an image ID only inside the caller's authorized retrieval scopes."""
+    for scope, _ in _scope_candidates(thread_id, user_id, project_id, current_chat_only):
+        rows = get_vectorstore()._collection.get(
+            where=where_all(scope, {"record_type": "image"}, {"document_id": document_id}),
+            include=["metadatas"],
+        )
+        metadata = rows.get("metadatas") or []
+        if len(metadata) > 1:
+            raise ValueError("Multiple image records have the same document ID.")
+        if metadata:
+            return metadata[0]
+    return None
+
+
 def list_uploaded_images(
     thread_id: str,
     user_id: str | None = None,
@@ -678,5 +696,7 @@ def list_uploaded_images(
             images[(metadata["source"], metadata["file_path"])] = {
                 "source": metadata["source"],
                 "image_path": metadata["file_path"],
+                "document_id": metadata.get("document_id", ""),
+                "thread_id": metadata.get("thread_id", ""),
             }
     return sorted(images.values(), key=lambda item: item["source"].casefold())

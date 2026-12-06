@@ -2637,3 +2637,137 @@ msgstr "Hãy yêu cầu tóm tắt lại file này để tiếp tục; bạn kh�
 #~ msgid "Project name:"
 #~ msgstr "Tên Project:"
 
+#: services/image_generation.py:28
+msgid "Sign in to create or edit images."
+msgstr "Đăng nhập để tạo hoặc chỉnh sửa ảnh."
+
+#: services/image_generation.py:31
+msgid "This conversation is no longer available."
+msgstr "Cuộc trò chuyện này không còn khả dụng."
+
+#: services/image_generation.py:37
+msgid "You do not have permission to create or edit images here."
+msgstr "Bạn không có quyền tạo hoặc chỉnh sửa ảnh ở đây."
+
+#: services/image_generation.py:57
+msgid "Provide a non-empty image description within the configured length limit."
+msgstr "Hãy nhập mô tả ảnh trong giới hạn độ dài đã cấu hình."
+
+#: services/image_generation.py:60
+msgid "The requested image dimensions are outside the configured limits."
+msgstr "Kích thước ảnh yêu cầu nằm ngoài giới hạn đã cấu hình."
+
+#: services/image_generation.py:64
+msgid "Cloudflare image generation is not configured on the server."
+msgstr "Máy chủ chưa được cấu hình tạo ảnh bằng Cloudflare."
+
+#: services/image_generation.py:66
+msgid "The Cloudflare Account ID is invalid."
+msgstr "Cloudflare Account ID không hợp lệ."
+
+#: services/image_generation.py:83
+msgid "Cloudflare rejected the API token or its Workers AI permissions."
+msgstr "Cloudflare từ chối API token hoặc quyền Workers AI của token."
+
+#: services/image_generation.py:85
+msgid "Cloudflare's image rate limit or free allowance has been reached. Try again later."
+msgstr "Đã chạm giới hạn tốc độ hoặc hạn mức ảnh miễn phí của Cloudflare. Hãy thử lại sau."
+
+#: services/image_generation.py:87
+msgid "Cloudflare could not process this image request. It was not retried."
+msgstr "Cloudflare không xử lý được yêu cầu ảnh này. Hệ thống không tự thử lại."
+
+#: services/image_generation.py:77
+msgid "The image request timed out. It was not submitted again automatically."
+msgstr "Yêu cầu tạo/sửa ảnh đã hết thời gian chờ. Hệ thống không tự gửi lại yêu cầu."
+
+#: services/image_generation.py:79
+msgid "Could not connect to the image service. The request was not retried."
+msgstr "Không thể kết nối dịch vụ ảnh. Hệ thống không tự thử lại."
+
+#: services/image_generation.py:103
+msgid "The image service returned an invalid or oversized image."
+msgstr "Dịch vụ trả về ảnh không hợp lệ hoặc vượt giới hạn dung lượng/kích thước."
+
+#: services/image_generation.py:122
+msgid "The generated image exceeds the upload size limit."
+msgstr "Ảnh tạo ra vượt giới hạn dung lượng tải lên."
+
+#: agent_tools/images.py:51
+msgid "Specify which image to edit, or attach the intended image."
+msgstr "Hãy chỉ rõ ảnh cần chỉnh sửa hoặc đính kèm ảnh đó."
+
+#: agent_tools/images.py:54
+msgid "The selected image is no longer available in this scope."
+msgstr "Ảnh đã chọn không còn khả dụng trong phạm vi này."
+
+#: agent_tools/images.py:83
+#: static/js/image-tools.js
+msgid "Edited image"
+msgstr "Ảnh đã chỉnh sửa"
+
+#: agent_tools/images.py:83
+#: static/js/image-tools.js
+msgid "Generated image"
+msgstr "Ảnh đã tạo"
+
+#: agent_tools/images.py:94
+msgid "The image could not be saved or processed. The request was not retried."
+msgstr "Không thể lưu hoặc xử lý ảnh. Hệ thống không tự thử lại."
+
+#: agent_tools/images.py:84
+#: static/js/chat.js
+msgid "Download image"
+msgstr "Tải ảnh xuống"
+
+#: services/image_generation.py
+msgid "This aspect ratio is invalid or cannot fit the supported image dimensions. Use a ratio such as 16:9 or 9:16, or specify width and height."
+msgstr "Tỷ lệ ảnh không hợp lệ hoặc không thể chuyển sang kích thước được hỗ trợ. Hãy dùng tỷ lệ như 16:9, 9:16 hoặc chỉ rõ chiều rộng và chiều cao."
+
+#: services/image_generation.py
+msgid "Specify both width and height between %(min)s and %(max)s pixels."
+msgstr "Hãy chỉ rõ cả chiều rộng và chiều cao trong khoảng %(min)s–%(max)s pixel."
+
+#: agent_tools/images.py:74
+msgid "An image request was already processed in this turn. Send a new message to request another."
+msgstr "Yêu cầu ảnh đã được xử lý trong lượt này. Hãy gửi tin nhắn mới nếu muốn yêu cầu tiếp."
+
+#: api/documents.py:53
+msgid "Sign in to view this image."
+msgstr "Đăng nhập để xem ảnh này."
+
+#: api/documents.py:56
+msgid "Image not found or access denied."
+msgstr "Không tìm thấy ảnh hoặc bạn không có quyền truy cập."
+
+#: static/js/image-tools.js:13
+msgid "Estimated progress"
+msgstr "Tiến độ ước lượng"
+
+#: static/js/image-tools.js:26
+msgid "Saving image"
+msgstr "Đang lưu ảnh"
+
+#: static/js/image-tools.js:27
+msgid "Editing image"
+msgstr "Đang chỉnh sửa ảnh"
+
+#: static/js/image-tools.js:27
+msgid "Creating image"
+msgstr "Đang tạo ảnh"
+
+#: static/js/image-tools.js:49
+msgid "Image saved"
+msgstr "Đã lưu ảnh"
+
+#: static/js/image-tools.js:51
+msgid "Image request stopped"
+msgstr "Yêu cầu ảnh đã dừng"
+
+#: static/js/image-tools.js:51
+msgid "Completed"
+msgstr "Hoàn thành"
+
+#: static/js/chat.js:2414
+msgid "The image stream was interrupted."
+msgstr "Luồng xử lý ảnh đã bị gián đoạn."

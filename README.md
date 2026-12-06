@@ -1,5 +1,10 @@
 # Tit Chatbot 3.0 — Agentic AI Chatbot with RAG & Context Optimization
 
+Tạo và chỉnh sửa ảnh qua chat dùng **Cloudflare Workers AI / FLUX.2 klein 4B**.
+Thêm `CLOUDFLARE_ACCOUNT_ID` và `CLOUDFLARE_API_TOKEN` phía server; các giá trị số/model
+đặt trong `config.py`. Hai tool `generate_image` và `edit_uploaded_image` dùng chung service,
+hiển thị tiến độ ước lượng và lưu phiên bản ảnh mới. Xem [luồng, cấu hình, quyền, DB và kiểm tra](research/image-generation-editing.md).
+
 Tit Chatbot là một hệ thống chatbot AI toàn diện, đa phương thức (Multimodal Agentic AI) được phát triển bằng **Python 3.11+**, **FastAPI**, **LangGraph**, **Groq LLM**, **ChromaDB**, và **MongoDB**. 
 
 Hệ thống được thiết kế hướng tới khả năng tự chủ của Agent: tự động lập luận và gọi công cụ (Function Calling), hỏi đáp thông minh trên tài liệu cá nhân (RAG), tóm tắt văn bản dài đệ quy (Recursive Map-Reduce Summarization), phân tích hình ảnh (Vision AI), ghi nhớ ngữ cảnh dài hạn (Long-term Memory), và stream phản hồi theo thời gian thực (Server-Sent Events — SSE).

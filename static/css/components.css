@@ -322,3 +322,61 @@
 @media (prefers-reduced-motion: reduce) {
     .notion-button, .notion-switch, .notion-switch::before { transition: none; }
 }
+/* Generated image progress: percentages are estimates until persistence succeeds. */
+.image-message-body { flex: 1; min-width: 0; max-width: 480px; align-self: flex-start; }
+.message.assistant .image-message-body .message-content { max-width: 100%; padding: 0; }
+.message.assistant .image-message-body .message-content:empty { display: none; }
+.image-progress {
+    box-sizing: border-box; display: grid; align-content: start; gap: 10px;
+    width: 100%; margin: 0 0 12px; padding: 14px 16px;
+    border: 1px solid var(--border-strong); border-radius: 14px;
+    background: var(--bg-card); color: var(--text-main); font-size: 13px; line-height: 1.5;
+}
+.image-progress-header { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.image-progress-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.image-progress-percent { color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.image-progress-icon {
+    box-sizing: border-box; flex: 0 0 16px; width: 16px; height: 16px;
+    border: 2px solid var(--border-strong); border-top-color: var(--accent-soft);
+    border-radius: 50%; animation: image-progress-spin 1s linear infinite;
+}
+.image-progress progress {
+    appearance: none; display: block; width: 100%; height: 4px; border: 0;
+    border-radius: 4px; overflow: hidden; background: var(--border-color); accent-color: var(--accent-soft);
+}
+.image-progress progress::-webkit-progress-bar { background: var(--border-color); border-radius: 4px; }
+.image-progress progress::-webkit-progress-value { background: var(--accent-soft); border-radius: 4px; }
+.image-progress progress::-moz-progress-bar { background: var(--accent-soft); border-radius: 4px; }
+.image-progress small { color: var(--text-muted); font-size: 11px; }
+.image-progress.done, .image-progress.failed { padding: 2px 0; border: 0; background: transparent; }
+.image-progress.done { color: var(--text-secondary); }
+.image-progress.done .image-progress-icon,
+.image-progress.failed .image-progress-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    animation: none; border: 0; color: #65c9a5; font-size: 15px; font-weight: 600;
+}
+.image-progress.failed { color: #ef7d7d; }
+.image-progress.failed .image-progress-icon { color: inherit; }
+.image-progress [hidden] { display: none; }
+.message-content img[src^="/api/threads/"] {
+    display: block; box-sizing: border-box; width: auto; height: auto;
+    max-width: min(100%, 480px); max-height: 560px; object-fit: contain;
+    border: 1px solid var(--border-strong); border-radius: 14px;
+}
+.message-content a[href^="/api/threads/"][href$="download=true"] {
+    display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px;
+    border: 1px solid var(--border-strong); border-radius: 9px;
+    background: var(--bg-card); color: var(--text-secondary); font-size: 12px; text-decoration: none;
+}
+.message-content a[href^="/api/threads/"][href$="download=true"]::before { content: "↓"; font-size: 16px; }
+.message-content a[href^="/api/threads/"][href$="download=true"]:hover {
+    background: var(--bg-card-hover); color: var(--text-main); border-color: var(--border-hover);
+}
+@keyframes image-progress-spin { to { transform: rotate(360deg); } }
+@media (max-width: 600px) {
+    .image-message-body { max-width: calc(100% - 50px); }
+    .image-progress { padding: 12px; }
+    .image-progress.done, .image-progress.failed { padding: 2px 0; }
+    .message-content img[src^="/api/threads/"] { max-height: 65vh; }
+}
+@media (prefers-reduced-motion: reduce) { .image-progress-icon { animation: none; } }

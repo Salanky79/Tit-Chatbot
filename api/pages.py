@@ -64,6 +64,12 @@ async def home(request: Request):
             "conversation_title_chars": cfg.MAX_TITLE_CHARS,
             "project_description_chars": cfg.PROJECT_DESCRIPTION_CHARS,
             "project_instruction_chars": cfg.PROJECT_INSTRUCTION_CHARS,
+            "image_tool_settings": {
+                "intervalMs": cfg.IMAGE_PROGRESS_INTERVAL_MS,
+                "timeSeconds": cfg.IMAGE_PROGRESS_TIME_SECONDS,
+                "processing": cfg.IMAGE_PROGRESS_PROCESSING,
+                "waitMax": cfg.IMAGE_PROGRESS_WAIT_MAX,
+            },
         } # gán các biến config, hằng số để JS frontend dùng
     )
 
