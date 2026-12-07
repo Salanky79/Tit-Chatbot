@@ -75,7 +75,7 @@ node --check static/js/admin.js
   - [6.1. Web Server & API Gateway (`app.py`)](#61-web-server--api-gateway-apppy)
   - [6.2. LangGraph Agent Orchestrator (`agent.py`)](#62-langgraph-agent-orchestrator-agentpy)
   - [6.3. Quản lý Ngữ cảnh & Token (`context_manager.py`)](#63-quản-lý-ngữ-cảnh--token-context_managerpy)
-  - [6.4. Hệ thống 7 Công cụ Agent (`tools.py`)](#64-hệ-thống-7-công-cụ-agent-toolspy)
+  - [6.4. Hệ thống Công cụ Agent (`tools.py`)](#64-hệ-thống-công-cụ-agent-toolspy)
   - [6.5. Xử lý Tài liệu, OCR & Vector Store (`rag.py`)](#65-xử-lý-tài-liệu-ocr--vector-store-ragpy)
   - [6.6. Tóm tắt đệ quy thích ứng & đa luồng (`summarization.py`)](#66-tóm-tắt-đệ-quy-thích-ứng--đa-luồng-summarizationpy)
   - [6.7. Thị giác máy tính (`image_analysis.py`)](#67-thị-giác-máy-tính-image_analysispy)
@@ -127,11 +127,10 @@ flowchart TD
     end
 
     subgraph ToolsLayer ["Execution Engines & Tools"]
-        T1["calculator"]
         T2["search_uploaded_documents (RAG)"]
         T3["summarize_uploaded_document (Map-Reduce & Auto-Language)"]
         T4["analyze_uploaded_image (Vision AI)"]
-        T5["remember_this & recall_memory (Cross-Chat User Memory)"]
+        T5["remember_this & get_user_memories (Cross-Chat User Memory)"]
         T6["web_search (Tavily Search)"]
     end
 
@@ -606,7 +605,7 @@ Hệ thống đã được tái cấu trúc theo mô hình **Lazy Singleton (PEP
       messages: Annotated[list[BaseMessage], add_messages]
       conversation_summary: str
   ```
-- Node `chatbot_node`: Gọi `prepare_context_for_llm` trước khi gọi mô hình ChatGroq đã được gắn 7 tools bằng `bind_tools`. Tích hợp `log_token_usage` cho cả câu trả lời và yêu cầu gọi công cụ.
+- Node `chatbot_node`: Gọi `prepare_context_for_llm` trước khi gọi mô hình ChatGroq đã được gắn danh sách công cụ từ `tools.py` bằng `bind_tools`. Tích hợp `log_token_usage` cho cả câu trả lời và yêu cầu gọi công cụ.
 - Cơ chế Định tuyến Sau Công cụ (`route_after_tools` & `emit_summary_node`):
   * Nếu vừa thực thi thành công tool tóm tắt tài liệu (`summarize_uploaded_document`), rẽ nhánh sang `emit_summary_node` để đóng gói `AIMessage` và kết thúc graph ngay (`END`), hoàn toàn bỏ qua lượt gọi LLM thứ 2.
 - Cấu hình `MongoDBSaver`: Lưu checkpoint của graph vào database MongoDB Atlas (`tit_chatbot_checkpoints`), duy trì bộ nhớ đa phiên.
@@ -620,16 +619,24 @@ Hệ thống đã được tái cấu trúc theo mô hình **Lazy Singleton (PEP
   * `get_model_token_budget` & `enforce_token_budget`: Giới hạn ngân sách token động theo model (ngăn chặn triệt để 8.000 TPM limit của model 120B).
 - Hệ thống Giám sát Token Thời gian thực: `extract_token_usage`, `log_token_usage`, `_SESSION_TOKEN_STATS`.
 
-### 6.4. Hệ thống 7 Công cụ Agent (`tools.py`)
+### 6.4. Hệ thống Công cụ Agent (`tools.py`)
 - Quản lý biến ngữ cảnh `CURRENT_THREAD_ID` và `CURRENT_USER_ID` cùng các hàm setter.
-- Danh sách 7 công cụ được trang bị docstring chi tiết hỗ trợ Function Calling với User Isolation:
-  1. `calculator(expression: str)`: Đánh giá biểu thức toán học an toàn qua thư viện `math`.
-  2. `search_uploaded_documents(query: str)`: Truy vấn RAG tài liệu theo thread và cô lập theo `user_id`.
-  3. `summarize_uploaded_document(filename: str = "", target_language: str = "auto")`: Tóm tắt trọn vẹn tài liệu đã tải lên bằng Map-Reduce, hỗ trợ tự động giữ nguyên ngôn ngữ gốc hoặc chỉ định ngôn ngữ.
-  4. `analyze_uploaded_image(question: str, filename: str)`: Phân tích ảnh tải lên bằng Vision model theo `user_id`.
-  5. `remember_this(memory: str)`: Lưu thông tin vào bộ nhớ dài hạn vĩnh viễn của người dùng trên **mọi cuộc trò chuyện** (Cross-Chat).
-  6. `recall_memory(query: str = "")`: Tìm kiếm và truy xuất thông tin đã lưu của chính người dùng từ **tất cả các cuộc trò chuyện**.
-  7. `web_search`: Công cụ tìm kiếm web thời gian thực qua Tavily Search API.
+- Danh sách 14 công cụ mặc định hỗ trợ Function Calling:
+  1. `search_uploaded_documents`: Truy vấn RAG tài liệu trong scope của người dùng/project.
+  2. `summarize_uploaded_document`: Tóm tắt trọn vẹn một tài liệu đã tải lên.
+  3. `analyze_uploaded_image`: Phân tích ảnh tải lên bằng Vision model.
+  4. `generate_image`: Tạo ảnh mới.
+  5. `edit_uploaded_image`: Chỉnh sửa ảnh tải lên hoặc ảnh đã tạo.
+  6. `remember_this`: Lưu thông tin vào bộ nhớ cá nhân dài hạn.
+  7. `get_user_memories`: Truy xuất bộ nhớ cá nhân.
+  8. `update_memory_entry`: Cập nhật bộ nhớ cá nhân theo ID và version.
+  9. `forget_memory_entry`: Xóa mềm bộ nhớ cá nhân theo ID và version.
+  10. `forget_project_fact`: Xóa mềm fact của project.
+  11. `remember_project_fact`: Lưu fact dùng chung của project.
+  12. `search_project_facts`: Truy xuất fact của project.
+  13. `update_project_fact`: Cập nhật fact của project.
+  14. `web_search`: Tìm kiếm web thời gian thực qua Tavily Search API.
+- Notion bổ sung tool chuẩn bị bản nháp theo kết nối của người gửi. Chi tiết đăng ký, phân quyền và kiểm tra: [Công cụ Agent](research/agent-tools.md).
 
 ### 6.5. Xử lý Tài liệu, OCR & Vector Store (`rag.py`)
 - Khởi tạo BGE-M3 chạy trên CPU theo cơ chế lazy singleton, ưu tiên cache local; mỗi vector có 1.024 chiều và đầu vào được kiểm tra bằng tokenizer thật.

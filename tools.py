@@ -8,7 +8,6 @@
 from contextvars import ContextVar
 from typing import Annotated, Any
 import json
-import math
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, ToolMessage
@@ -56,7 +55,7 @@ from agent_tools.context import (
     set_current_thread_id,
     set_current_user_id,
 )
-from agent_tools.general import calculator, web_search
+from agent_tools.general import web_search
 from agent_tools.documents import (
     _clean_source_name,
     _select_uploaded_name,
@@ -80,7 +79,6 @@ from agent_tools.project_memory import (
 )
 
 tools = [
-    calculator,
     search_uploaded_documents,
     summarize_uploaded_document,
     analyze_uploaded_image,
