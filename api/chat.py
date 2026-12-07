@@ -337,12 +337,14 @@ def _chat_event_generator(
 
         # Khởi tạo iterator stream
         stream_iter = stream_ctx.run(
+            # từng phần output LLM + sự kiện tiến trình do tool phát bằng write_stream_event()
             lambda: iter(agent.stream(inputs, config=config, stream_mode=["messages", "custom"]))
         )
         while True:
             item = stream_ctx.run(next, stream_iter, stream_sentinel) #trả về stream_sentinel nếu iterator hết, tránh StopIteration exception
             if item is stream_sentinel:
                 break
+            # loại sự kiện VD: ("custom", {"image_progress": {...}}) hoặc ("messages", (chunk, metadata))
             mode, payload = item
             if mode == "custom":
                 if isinstance(payload, dict):
