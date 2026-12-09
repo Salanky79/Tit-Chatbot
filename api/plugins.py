@@ -15,7 +15,7 @@ router = APIRouter(prefix="/plugins")
 
 
 def actor(request: Request):
-    if "session_id" in request.query_params: # chặn các request có session_id trong query param để tránh bị lộ session_id qua referrer.
+    if "session_id" in request.query_params: # chặn các request có session_id trong URL để tránh bị lộ session_id
         raise HTTPException(400, gettext("Use your signed-in session."))
     user = get_current_user(request)
     if not user:
@@ -90,8 +90,8 @@ class Selection(BaseModel):
 
 @router.put("/notion/chats/{thread_id}")
 def select(thread_id: str, body: Selection, user_id: str = Depends(actor)):
-    conv = authorized_chat(user_id, thread_id)
-    conn = store.connection(user_id)
+    conv = authorized_chat(user_id, thread_id) 
+    conn = store.connection(user_id) 
     if body.enabled and (not conn or conn["status"] != "connected" or conn["connection_version"] != body.version):
         raise PluginError(N_("Reconnect your Notion account."))
     if conv:

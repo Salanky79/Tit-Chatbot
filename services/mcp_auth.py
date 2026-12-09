@@ -96,13 +96,14 @@ def _trusted(url):
     return url
 
 
+# hàm giao tiếp HTTP với Notion OAuth, bọc chung cho GET / POST và trả về dict JSON
 def _request(method, url, **kwargs):
     """Hàm bọc chung để gửi HTTP (GET / POST) sang Notion OAuth và trả về dict JSON.
 
     Được gọi ở: _client(), finish(), access_token(), disconnect() trong file này.
     """
     safe_url = _trusted(url)
-    try:
+    try: # httpx: thư viện Python để gửi request và nhận response qua mạng. Nó có cả cách gọi đồng bộ và bất đồng bộ.
         response = httpx.request(method, safe_url, timeout=15, **kwargs)
 
         # Nếu Notion báo invalid_grant -> token hết hạn hẳn hoặc đã bị thu hồi
@@ -133,7 +134,10 @@ def _client(redirect):
         return cached
 
     # Bước 2: Hỏi Notion 2 file cấu hình OAuth công khai (.well-known)
+
+    # dịch vụ MCP này dùng sever nào để cấp quyền
     resource = _request("GET", ORIGIN + "/.well-known/oauth-protected-resource/mcp")
+    # Sever cấp quyền hỗ trợ gì, và các API OAuth nằm ở đâu
     metadata = _request("GET", ORIGIN + "/.well-known/oauth-authorization-server")
 
     # Bước 3: Kiểm tra metadata trả về có đúng của Notion và có hỗ trợ PKCE (S256) không
@@ -150,7 +154,7 @@ def _client(redirect):
     registration = _request("POST", metadata["registration_endpoint"], json={
         "client_name": "Tit Chatbot",
         "redirect_uris": [redirect],
-        "response_types": ["code"],
+        "response_types": ["code"], # trả authorization code để đổi access_token + refresh_token
         "grant_types": ["authorization_code", "refresh_token"],
         "token_endpoint_auth_method": "none",
     })
@@ -198,6 +202,8 @@ def begin(user_id):
     verifier_sha256 = hashlib.sha256(verifier.encode()).digest()
     challenge = base64.urlsafe_b64encode(verifier_sha256).decode().rstrip("=")
 
+    # verifier ngẫu nhiên → SHA256 → Base64URL → code_challenge
+
     # Ghép thành URL trang cấp quyền Notion hoàn chỉnh
     params = {
         "client_id": client["client_id"],
@@ -211,6 +217,7 @@ def begin(user_id):
         "prompt": "consent",
     }
     return client["authorize"] + "?" + urlencode(params)
+# VD: https://mcp.notion.com/oauth/authorize?client_id=...&redirect_uri=...&response_type=code&scope=default&resource=https%3A%2F%2Fmcp.notion.com&state=...&code_challenge=...&code_challenge_method=S256&prompt=consent
 
 
 def _credentials(tokens, previous_refresh=None):
@@ -231,6 +238,12 @@ def _credentials(tokens, previous_refresh=None):
         "token_expires_at": expires_at,
     }
 
+"""
+Lúc Notion trả user về /api/plugins/notion/callback?state=...&code=..., 
+hàm finish() tìm và xóa ngay bản ghi khớp cả sha256(state) lẫn user_id đang đăng nhập.
+Nhờ đó: kẻ xấu không thể tự tạo link callback của họ rồi lừa bạn bấm vào để gắn nhầm tài khoản Notion của kẻ xấu vào nick Tit của bạn; 
+và link callback không thể dùng lại lần thứ 2.
+"""
 
 def finish(user_id, state, code, issuer):
     """Đón user từ Notion quay về: kiểm tra state, đổi code lấy token thật và lưu vào DB.
@@ -240,9 +253,9 @@ def finish(user_id, state, code, issuer):
     # Tìm và xóa ngay phiếu chờ (mỗi link callback chỉ dùng được đúng 1 lần)
     state_hash = hashlib.sha256(state.encode()).hexdigest()
     challenge = get_collection("plugin_oauth_states").find_one_and_delete({
-        "_id": state_hash,
-        **store.user_key(user_id),
-        "expires_at": {"$gt": store.now()},
+        "_id": state_hash, # check đúg state
+        **store.user_key(user_id), # check đúng user_id đang đăng nhập
+        "expires_at": {"$gt": store.now()}, # check chưa hết hạn 10 phút
     })
     if not challenge or not code or issuer != ORIGIN:
         raise PluginError(N_("Connection cancelled, invalid or expired."))
@@ -272,7 +285,7 @@ def finish(user_id, state, code, issuer):
     get_collection("plugin_connections").update_one(
         store.user_key(user_id),
         {"$set": fields, "$unset": {"refresh_lease": ""}, "$setOnInsert": {"created_at": store.now()}},
-        upsert=True,
+        upsert=True,   # chưa thấy thì tạo mới             # xóa trường refresh cũ nếu nó tồn tại
     )
 
 
@@ -293,16 +306,26 @@ def access_token(conn):
         return secret["access_token"]
 
     # Xin khóa tạm 45 giây trên MongoDB để tránh 2 request chạy song song cùng refresh làm hỏng token
+
+    # 1. chọn collection và mô tả đúng bản ghi cần cập nhật
     coll = get_collection("plugin_connections")
     query = {
         "_id": conn["_id"],
         "connection_version": conn["connection_version"],
         "status": "connected",
         "encrypted_credentials": conn["encrypted_credentials"],
+        # một request khác có thể đã refresh và lưu bộ token mới. 
+        # Khi đó, request đang giữ bộ token cũ không nên tiếp tục refresh bằng dữ liệu cũ.
+        # => tránh race condition 
     }
+
+    # 2. tạo mã nhận diện cho lần giữ khóa này
     lease = uuid4().hex
+
+    # 3. Chỉ cho lấy khóa nếu chưa có người giữ, hoặc khóa cũ đã hết hạn.
     no_active_lease = [{"refresh_lease": {"$exists": False}}, {"lease_until": {"$lt": store.now()}}]
     locked = coll.update_one(
+        # nếu bản ghi khớp query và không có refresh_lease hoặc lease_until đã hết hạn
         {**query, "$or": no_active_lease},
         {"$set": {"refresh_lease": lease, "lease_until": store.now() + timedelta(seconds=45)}},
     )
@@ -315,6 +338,8 @@ def access_token(conn):
             raise GrantExpired(N_("Reconnect your Notion account."))
 
         client = get_collection("plugin_oauth_clients").find_one({"_id": conn["client"]})
+        
+        # URL TOKEN ENDPOINT của Notion MCP, ví dụ: https://mcp.notion.com/oauth/token
         tokens = _request("POST", client["token"], data={
             "grant_type": "refresh_token",
             "resource": SERVER,

@@ -73,8 +73,8 @@ def write_arguments(name, schema, target, content, title=""):
 
 
 @asynccontextmanager 
-# async with notion.session(token) as active
-# Đầu vào token là OAuth access token của người dùng.
+# async with notion.session(token) as active => mở sẵn kết nối MCP Notion với token của người dùng,
+# trả về active là ClientSession để gọi các tool Notion (đối tượng giao tiếp)
 async def session(token):
     from mcp import ClientSession
     from mcp.client.streamable_http import streamable_http_client
@@ -82,13 +82,15 @@ async def session(token):
     local_error = None
     try:
         async with asyncio.timeout(35):
+            #Tạo HTTP client, gắn access token vào header / Authorization: Bearer <token>
             async with httpx.AsyncClient(headers={"Authorization": "Bearer " + token}, timeout=20) as client:
+                # Thiết lập đường truyền tới: https://mcp.notion.com/mcp
                 async with streamable_http_client(SERVER, http_client=client) as (reader, writer, _):
                     async with ClientSession(reader, writer) as active:
-                        await active.initialize()
+                        await active.initialize() # khởi tạo phiên
                         # Let SDK task groups close normally to preserve our own actionable errors.
                         try:
-                            yield active
+                            yield active # Đưa đối tượng phiên đó ra ngoài qua biến active
                         except PluginError as exc:
                             local_error = exc
     except PluginError:
@@ -101,9 +103,10 @@ async def session(token):
 
 
 async def schemas(active):
+    # trả về dict {tool_name: tool_schema} của các tool Notion được MCP hỗ trợ, chỉ lấy các tool trong SUPPORTED
     result = {}
     cursor = None
-    for _ in range(20):
+    for _ in range(20): # tối đa 20 trang tool
         page = await active.list_tools(cursor=cursor)
         result.update({tool.name: tool.inputSchema for tool in page.tools if tool.name in SUPPORTED})
         cursor = page.nextCursor

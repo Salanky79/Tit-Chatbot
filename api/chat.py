@@ -520,7 +520,7 @@ async def chat_stream(request: Request):
     if not is_temporary and conv and conv.get("is_temporary"):
         is_temporary = True
 
-    notion_version = data.get("notion_version")
+    notion_version = data.get("notion_version") # FE gửi notion_version khi chọn dùng Notion.
     if notion_version is not None:
         if not isinstance(notion_version, str) or not user_id:
             raise PluginError(N_("Sign in and enable your Notion connection."))

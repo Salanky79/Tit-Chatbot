@@ -60,8 +60,11 @@ async def load_runtime(user_id, thread_id, project_id, version):
     Được gọi ở: api/chat.py:chat_stream() khi bắt đầu lượt chat có bật Notion."""
     conn = checked_connection(user_id, thread_id, project_id, version)
     token = await run_in_threadpool(mcp_auth.access_token, conn)
+
+    # Mở phiên giao tiếp với Notion bằng token này, rồi dùng biến active để gửi các yêu cầu MCP.
     async with notion.session(token) as active:
         schemas = await notion.schemas(active)
+        # → Hỏi danh sách tool và lấy cấu trúc đầu vào của những tool Tit hỗ trợ.
     if not schemas:
         raise notion.PluginError(N_("Your Notion connection offers no supported write tools."))
     return Runtime(user_id, thread_id, project_id, version, schemas)
@@ -70,7 +73,7 @@ async def load_runtime(user_id, thread_id, project_id, version):
 def draft(name, page, content, title=""):
     """Validate trang đích + tham số tool, băm schema_hash/arguments_hash và lưu draft pending (hạn 24h) vào DB.
     Được gọi ở: agent_tools/notion.py:_prepare() (qua prepare_notion_page và prepare_notion_append)."""
-    ctx = current_runtime.get()
+    ctx = current_runtime.get()  # hàm lấy runtime từ ContextVar để xác nhận user/chat/project/connection_version và schemas hợp lệ, nếu không có thì ném lỗi.
     if not ctx or name not in ctx.schemas:
         raise notion.PluginError(N_("Enable your current Notion connection in this chat."))
     conn = checked_connection(ctx.user_id, ctx.thread_id, ctx.project_id, ctx.connection_version)
@@ -147,7 +150,7 @@ async def decide(user_id, action_id, approve):
     if not ObjectId.is_valid(action_id):
         raise notion.PluginError(N_("Unknown Notion draft."))
     key = {"_id": ObjectId(action_id), **store.user_key(user_id)}
-    row = coll.find_one({**key, "expires_at": {"$gt": store.now()}})
+    row = coll.find_one({**key, "expires_at": {"$gt": store.now()}}) #gt lấy các draft chưa hết hạn, nếu hết hạn thì không cho duyệt nữa
     if row is None:
         raise notion.PluginError(N_("Unknown or expired Notion draft."))
     project_id = str(row["project_id"] or "")
@@ -166,15 +169,22 @@ async def decide(user_id, action_id, approve):
     token = await run_in_threadpool(mcp_auth.access_token, conn)
     claimed = False
     try:
+        # active chính là đối tượng ClientSession của MCP, dùng để gọi call_tool() thực hiện tool Notion với các arguments đã được validate trước đó.
         async with notion.session(token) as active:
             schema = (await notion.schemas(active)).get(row["tool_name"])
+        
+        # kiểm tra schema và arguments có khớp với hash lưu trong row hay không, nếu không khớp thì ném lỗi, nếu khớp thì gọi call_tool để thực hiện tool
             if not schema or notion.fingerprint(schema) != row["schema_hash"] or notion.fingerprint(row["arguments"]) != row["arguments_hash"]:
                 raise notion.PluginError(N_("Tool or draft changed. Prepare a new preview."))
             checked_connection(user_id, row["thread_id"], project_id, row["connection_version"])
             pending = {**key, "status": "pending", "expires_at": {"$gt": store.now()}}
             claimed = coll.update_one(pending, {"$set": {"status": "running"}}).modified_count == 1
+        
+        # chuyển sang trang thái running để tránh các lượt chat khác cùng thực hiện tool này, nếu đã có lượt chat khác claim trước thì ném lỗi
             if not claimed:
                 raise notion.PluginError(N_("This draft has already been handled."))
+
+        # gửi lệnh ghi thật
             result = await active.call_tool(row["tool_name"], row["arguments"])
             if result.isError:
                 raise notion.PluginError(N_("Notion reported a tool error."))
