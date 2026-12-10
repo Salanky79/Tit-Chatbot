@@ -17,7 +17,7 @@
 | **Service RAG** | [`services/rag.py`](../services/rag.py#L263-L897) | Filter RAG/Image theo `project_id`; API ảnh có thể giới hạn đúng thread, xóa file Project, migrate chunks từ chat cá nhân sang Project. |
 | **Service Email** | [`services/email_service.py`](../services/email_service.py#L67-L121) | Gửi email HTML + text lời mời Project qua SMTP với link `#project-invite=...`. |
 | **Service Summary** | [`services/summary_jobs.py`](../services/summary_jobs.py#L54) | Lưu `project_id` vào context của các tác vụ tóm tắt tài liệu dài (`summary_jobs`). |
-| **Agent & Tools** | [`agent.py`](../agent.py#L200-L285) | Inject `[Instructions for this project]` + `[Relevant context from this project only]`, tắt Personalization cá nhân. |
+| **Agent & Tools** | [`agent.py`](../agent.py) | Tách Project preferences/context khỏi system prompt, tắt Personalization cá nhân; chọn và kiểm tra tool theo request. Xem [prompt injection](prompt-injection.md). |
 | **Agent Context & Tools** | [`agent_tools/context.py`](../agent_tools/context.py#L1-L113)<br>[`agent_tools/project_memory.py`](../agent_tools/project_memory.py#L1-L155)<br>[`agent_tools/memory.py`](../agent_tools/memory.py#L33-L34)<br>[`agent_tools/documents.py`](../agent_tools/documents.py#L55-L239) | Truyền `ContextVar` xuống tools; cung cấp `remember_project_fact`, `search_project_facts`, `update_project_fact`, `forget_project_fact`; chặn personal memory trong mọi chat Project. |
 | **Frontend UI** | [`templates/index.html`](../templates/index.html) | Sidebar Project, Workspace bar, Files panel, Socket.IO client, chuông Thông báo, Invitation modal, Members modal, Add-to-Project modal. |
 
@@ -438,7 +438,8 @@ flowchart TD
     BuildCtx --> SaveDB
     SaveDB --> ApplyCtx["_apply_chat_context() thiết lập 10 ContextVars"]
     ApplyCtx --> CopyCtx["stream_ctx = contextvars.copy_context()"]
-    CopyCtx --> RunAgent["agent.stream() chạy trong stream_ctx -> chatbot_node()"]
+    CopyCtx --> SelectTools["select_tools: lọc quyền + selector một lần"]
+    SelectTools --> RunAgent["agent.stream() chạy trong stream_ctx -> chatbot_node()"]
 ```
 
 ### 7.2. Hành vi cố định của mọi chat Project
@@ -462,7 +463,7 @@ Không còn lựa chọn chế độ, trường DB, cấu hình hoặc ContextVa
 
 2. **Cách ly Personalization trong [`agent.py`](../agent.py#L200-L285)**:
    - Hàm `chatbot_node()` kiểm tra `if is_project_chat():` (dựa vào `get_current_project_chat_enabled()` & `get_current_project_id()`):
-     - **Trong Project**: chỉ ghép `[Instructions for this project]` và `[Relevant context from this project only]`, tuyệt đối không gọi `build_personalization_prompt_suffix`.
+     - **Trong Project**: dựng packet `project_preferences` và `project_context` riêng trong input model, không nối dữ liệu này vào system prompt; không gọi `build_personalization_prompt_suffix`.
      - **Chat cá nhân**: mới áp dụng style và custom instructions từ `user.personalization`.
 
 3. **Turn Guard cho Project Memory Tools ([`agent_tools/project_memory.py#L35-L155`](../agent_tools/project_memory.py#L35-L155))**:

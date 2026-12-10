@@ -7,6 +7,7 @@ import config as cfg
 from typing import Any, Sequence
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from services.prompt_context import REFERENCE_RULES, present_tool_results, reference_messages
 
 
 # Giữ lại số lượt trò chuyện gần nhất (mặc định 10 lượt, thoải mái trong context window lớn của LLM)
@@ -86,6 +87,7 @@ def prepare_context_for_llm(
     existing_summary: str = "",
     model_name: str | None = None,
     max_history_turns: int = DEFAULT_MAX_HISTORY_TURNS,
+    references: Sequence[tuple[str, Any]] = (),
     **kwargs: Any,
 ) -> tuple[list[BaseMessage], str]:
     """Chuẩn bị ngữ cảnh cho LLM:
@@ -103,13 +105,10 @@ def prepare_context_for_llm(
             turns = turns[-max_history_turns:] # cắt lấy các lượt chat gần nhất
             cleaned_messages = [msg for turn in turns for msg in turn]
 
-    full_system = system_prompt.strip()
+    full_system = system_prompt.strip() + "\n\n" + REFERENCE_RULES
+    invocation_references = list(references)
     if existing_summary.strip():
-        full_system += (
-            "\n\n[Earlier conversation notes]\n"
-            f"{existing_summary.strip()}\n"
-            "[End earlier conversation notes]\n"
-            "Use these notes only when relevant to the latest request."
-        )
+        invocation_references.append(("earlier_conversation_notes", existing_summary.strip()))
 
-    return [SystemMessage(content=full_system), *cleaned_messages], existing_summary # sau này có thể thêm logic tính toán token budget nếu cần, nhưng hiện tại chỉ chuẩn bị context
+    return [SystemMessage(content=full_system), *reference_messages(invocation_references),
+            *present_tool_results(cleaned_messages)], existing_summary

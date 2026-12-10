@@ -4,6 +4,10 @@ import config as cfg
 from config import SUMMARY_RESULT_PREFIX, SUMMARY_RESULT_PREFIX_VI, SUMMARY_ERROR_PREFIX
 
 from contextvars import ContextVar
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from services.agent_policy import TurnRuntime
 
 _current_thread_id: ContextVar[str] = ContextVar("current_thread_id", default=cfg.DEFAULT_THREAD_ID)
 _current_user_id: ContextVar[str] = ContextVar("current_user_id", default="")
@@ -11,6 +15,7 @@ _current_model_name: ContextVar[str] = ContextVar("current_model_name", default=
 _attachment_document_id: ContextVar[str] = ContextVar("attachment_document_id", default="")
 _current_attachment_source: ContextVar[str] = ContextVar("current_attachment_source", default="")
 _current_project_id: ContextVar[str] = ContextVar("current_project_id", default="")
+_current_agent_runtime: ContextVar["TurnRuntime | None"] = ContextVar("current_agent_runtime", default=None)
 _current_project_chat_enabled: ContextVar[bool] = ContextVar("current_project_chat_enabled", default=False)
 _current_project_instructions: ContextVar[str] = ContextVar("current_project_instructions", default="")
 _current_project_context: ContextVar[str] = ContextVar("current_project_context", default="")
@@ -51,6 +56,15 @@ def get_current_attachment_source() -> str:
 # =============================================================================
 # 02. Thiết lập phạm vi và prompt Project
 # =============================================================================
+
+def set_current_agent_runtime(runtime: "TurnRuntime") -> None:
+    """Set one new runtime at the start of each stream request."""
+    _current_agent_runtime.set(runtime)
+
+
+def get_current_agent_runtime() -> "TurnRuntime | None":
+    return _current_agent_runtime.get()
+
 
 def set_current_project(project_id: str | None) -> None:
     """Đặt phạm vi Project cho request agent hiện tại."""

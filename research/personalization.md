@@ -46,7 +46,7 @@ flowchart TD
 ## 2. Cấu trúc Dữ liệu, Cách ly Project & Chi phí Token
 
 ### 2.1. Schema lưu trên MongoDB (`users` collection)
-Mỗi user document bổ sung trường `personalization` được chuẩn hóa qua `normalize_personalization()` tại [\_helpers.py](file:///d:/Tit-Chatbot/storage/_helpers.py#L74-L106):
+Mỗi user document bổ sung trường `personalization` được chuẩn hóa qua `normalize_personalization()` tại [\_helpers.py](../storage/_helpers.py#L74-L106):
 - `VALID_BASE_STYLES = ("default", "professional", "friendly", "efficient", "creative")`
 - `MAX_CUSTOM_INSTRUCTIONS_LEN = 1500`
 - Cấu trúc mặc định:
@@ -59,10 +59,10 @@ Mỗi user document bổ sung trường `personalization` được chuẩn hóa 
 - `_public_user()` luôn trả kèm field `"personalization"` đã chuẩn hóa cho `/api/auth/me` và `/api/personalization`.
 
 ### 2.2. Cơ chế cách ly nghiêm ngặt khỏi Project (`agent.py` & `api/chat.py`)
-1. Tại [chat.py](file:///d:/Tit-Chatbot/api/chat.py#L258), đầu mỗi request chat, `set_current_personalization(pers.get("base_style"), pers.get("custom_instructions"))` lưu cấu hình cá nhân của user vào `ContextVar` riêng của request ([context.py](file:///d:/Tit-Chatbot/agent_tools/context.py#L82-L92)).
-2. Trong `chatbot_node()` của [agent.py](file:///d:/Tit-Chatbot/agent.py#L218-L245):
+1. Tại [chat.py](../api/chat.py#L258), đầu mỗi request chat, `set_current_personalization(pers.get("base_style"), pers.get("custom_instructions"))` lưu cấu hình cá nhân của user vào `ContextVar` riêng của request ([context.py](../agent_tools/context.py#L82-L92)).
+2. Trong `chatbot_node()` của [agent.py](../agent.py#L218-L245):
    - Nhánh `if is_project_chat():` chỉ đọc `get_current_project_instructions()`, `get_current_project_context()` và `get_project_memories()`. **Không đọc** `get_current_personalization()`.
-   - Nhánh `else:` (chat cá nhân) mới đọc `get_current_personalization()`, tra cứu `BASE_STYLE_PROMPTS` ([agent.py](file:///d:/Tit-Chatbot/agent.py#L172)), và gắn thêm `custom_instructions` nếu khác rỗng.
+   - Nhánh `else:` (chat cá nhân) mới đọc `get_current_personalization()`, dùng style cố định từ code và đưa `custom_instructions` vào packet `bounded_preferences` riêng, không nối custom text vào system prompt. Xem [phân tách nguồn và policy tool](prompt-injection.md).
    - Do đó, khi chat trong bất kỳ Project nào (kể cả owner hay thành viên), phong cách riêng và Custom Instructions cá nhân của từng user **không bao giờ rò rỉ hoặc ghi đè** `Project Instructions` chung của nhóm.
 
 ### 2.3. Kiểm soát chi phí Token cho từng Base Style
@@ -74,12 +74,12 @@ Mỗi user document bổ sung trường `personalization` được chuẩn hóa 
 ## 3. Code triển khai chi tiết theo từng tầng
 
 ### 3.1. Tầng Storage & Context
-- [\_helpers.py](file:///d:/Tit-Chatbot/storage/_helpers.py#L74-L106): Định nghĩa `VALID_BASE_STYLES`, `MAX_CUSTOM_INSTRUCTIONS_LEN`, `normalize_personalization()`, và nhúng `"personalization"` vào `_public_user()`.
-- [users.py](file:///d:/Tit-Chatbot/storage/users.py#L342-L375): Hàm `update_user_personalization(user_id, *, base_style=None, custom_instructions=None)` kiểm tra hợp lệ `base_style` (trả `ValueError` nếu sai), cắt gọn `custom_instructions` tối đa `1500` ký tự, cập nhật `users.update_one(...)` và trả về user mới nhất.
-- [memories.py](file:///d:/Tit-Chatbot/storage/memories.py#L320-L347): Bổ sung `delete_user_memory_by_id_for_settings(user_id, memory_id)` và `delete_all_personal_memories(user_id)` để xóa mềm (`is_deleted: True`) đúng bản ghi có `user_id` tương ứng (không chạm tới project memory vì project memory không mang `user_id`).
-- [context.py](file:///d:/Tit-Chatbot/agent_tools/context.py#L82-L92): Bổ sung `set_current_personalization()` và `get_current_personalization()`, re-export qua [tools.py](file:///d:/Tit-Chatbot/tools.py) và [dependencies.py](file:///d:/Tit-Chatbot/api/dependencies.py).
+- [\_helpers.py](../storage/_helpers.py#L74-L106): Định nghĩa `VALID_BASE_STYLES`, `MAX_CUSTOM_INSTRUCTIONS_LEN`, `normalize_personalization()`, và nhúng `"personalization"` vào `_public_user()`.
+- [users.py](../storage/users.py#L342-L375): Hàm `update_user_personalization(user_id, *, base_style=None, custom_instructions=None)` kiểm tra hợp lệ `base_style` (trả `ValueError` nếu sai), cắt gọn `custom_instructions` tối đa `1500` ký tự, cập nhật `users.update_one(...)` và trả về user mới nhất.
+- [memories.py](../storage/memories.py#L320-L347): Bổ sung `delete_user_memory_by_id_for_settings(user_id, memory_id)` và `delete_all_personal_memories(user_id)` để xóa mềm (`is_deleted: True`) đúng bản ghi có `user_id` tương ứng (không chạm tới project memory vì project memory không mang `user_id`).
+- [context.py](../agent_tools/context.py#L82-L92): Bổ sung `set_current_personalization()` và `get_current_personalization()`, re-export qua [tools.py](../tools.py) và [dependencies.py](../api/dependencies.py).
 
-### 3.2. Tầng Service: Memory Summary & AI Update ([personalization_memory.py](file:///d:/Tit-Chatbot/services/personalization_memory.py))
+### 3.2. Tầng Service: Memory Summary & AI Update ([personalization_memory.py](../services/personalization_memory.py))
 
 ```python
 def summarize_user_memories(
@@ -216,7 +216,7 @@ def apply_llm_memory_instruction(
     }
 ```
 
-### 3.3. Tầng API Endpoints ([personalization.py](file:///d:/Tit-Chatbot/api/personalization.py), mount tại [app.py](file:///d:/Tit-Chatbot/app.py#L91-L118))
+### 3.3. Tầng API Endpoints ([personalization.py](../api/personalization.py), mount tại [app.py](../app.py#L91-L118))
 
 | Method | Path | Mục đích |
 |---|---|---|
@@ -312,13 +312,13 @@ async def ai_update_memory(request: Request):
         return JSONResponse({"success": False, "error": f"Không thể cập nhật bộ nhớ: {exc}"}, status_code=500)
 ```
 
-### 3.4. Tầng Frontend ([index.html](file:///d:/Tit-Chatbot/templates/index.html))
+### 3.4. Tầng Frontend ([index.html](../templates/index.html))
 - **CSS**:
-  - `.user-account-menu` & `.user-menu-item`: [lines 1659-1718](file:///d:/Tit-Chatbot/templates/index.html#L1659-L1718)
-  - `.pers-modal-container`, `.pers-tone-grid`, `.pers-tone-card`, `.pers-preset-chip`, `.pers-summary-card`, `.pers-ai-update-box`, `.pers-facts-list`: [lines 2109-2292](file:///d:/Tit-Chatbot/templates/index.html#L2109-L2292)
-- **Popover Menu trong `renderUserUI()`**: [lines 4940-5003](file:///d:/Tit-Chatbot/templates/index.html#L4940-L5003)
-- **JavaScript xử lý menu, modal, tone cards, preset chips & API Memory**: [lines 5030-5355](file:///d:/Tit-Chatbot/templates/index.html#L5030-L5355)
-- **HTML Modal 2 cột (`#personalizationModal`)**: [lines 6179-6305](file:///d:/Tit-Chatbot/templates/index.html#L6179-L6305)
+  - `.user-account-menu` & `.user-menu-item`: [lines 1659-1718](../templates/index.html#L1659-L1718)
+  - `.pers-modal-container`, `.pers-tone-grid`, `.pers-tone-card`, `.pers-preset-chip`, `.pers-summary-card`, `.pers-ai-update-box`, `.pers-facts-list`: [lines 2109-2292](../templates/index.html#L2109-L2292)
+- **Popover Menu trong `renderUserUI()`**: [lines 4940-5003](../templates/index.html#L4940-L5003)
+- **JavaScript xử lý menu, modal, tone cards, preset chips & API Memory**: [lines 5030-5355](../templates/index.html#L5030-L5355)
+- **HTML Modal 2 cột (`#personalizationModal`)**: [lines 6179-6305](../templates/index.html#L6179-L6305)
 
 ```javascript
 async function savePersonalizationSettings() {
@@ -359,11 +359,11 @@ async function savePersonalizationSettings() {
 
 ## 4. Kết quả kiểm thử (Mocked Unit & Integration Tests)
 
-Đã xác minh bằng `python -B -m py_compile` (toàn bộ 11 file Python biên dịch thành công) và chạy script kiểm thử [verify_personalization.py](file:///C:/Users/Admin/.gemini/antigravity/brain/9e109677-3f82-493d-aa4e-b53019e4ba9d/scratch/verify_personalization.py) với MongoDB, LLM (`ChatGroq` / `_FakeLLM`) và `sentence_transformers` được mock cục bộ:
+Danh sách dưới là ghi chú kiểm thử của phiên bản personalization ban đầu; script tạm khi đó không nằm trong repo. Kiểm thử hồi quy hiện có: [MemoryEmbeddingFlowTests](../tests/test_memory_embeddings.py), [ProjectSharedContextTests](../tests/test_project_shared_context.py) và [PromptReferenceTests/ToolPolicyTests](../tests/test_prompt_injection.py). Các thay đổi phân tách prompt và chọn tool của đợt hiện tại được ghi ở [prompt-injection.md](prompt-injection.md).
 1. `test_storage_helpers_and_users`: Kiểm tra `VALID_BASE_STYLES`, chuẩn hóa giá trị không hợp lệ, cắt 1500 ký tự, `_public_user()`, `update_user_personalization()`.
 2. `test_storage_memories_settings_delete`: Kiểm tra xóa mềm 1 mục và xóa toàn bộ theo `user_id` + `is_deleted=False`.
 3. `test_context_and_agent_isolation`: Kiểm tra `build_agent` + `chatbot_node` qua `MemorySaver`:
-   - Chat cá nhân với `creative` + custom instructions: có đủ `[Preferred tone:` và `[User Custom Instructions`.
+   - Chat cá nhân với `creative` + custom instructions: có style `[Preferred tone:` trong system prompt; custom text nằm trong packet `bounded_preferences`, phụ thuộc quy tắc app và quyền backend.
    - Chat cá nhân với `default` + rỗng: không thêm prompt dư thừa.
    - Chat trong Project (`proj-123`): bỏ qua hoàn toàn style và custom instructions cá nhân, chỉ dùng `Project rule only`.
 4. `test_personalization_memory_service`: Kiểm tra `summarize_user_memories()` (rỗng & có dữ liệu) và `apply_llm_memory_instruction()` gọi `save_memory_entry`, `update_memory_by_id(version=2)`, `delete_memory_by_id(version=1)`.

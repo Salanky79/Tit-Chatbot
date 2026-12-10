@@ -1530,6 +1530,14 @@ msgstr "Không tìm thấy Project."
 msgid "Project settings"
 msgstr "Cài đặt Project"
 
+#: agent.py
+msgid "The requested tools are unavailable for this turn. Please clarify the action you want."
+msgstr "Các công cụ được yêu cầu không được phép dùng trong lượt này. Vui lòng nói rõ thao tác bạn muốn thực hiện."
+
+#: api/chat.py
+msgid "Tools could not be selected safely. Please try again."
+msgstr "Không thể xác định công cụ phù hợp một cách an toàn. Vui lòng thử lại."
+
 #: static/js/chat.js:1169 templates/index.html:60
 msgid "Projects"
 msgstr "Project"

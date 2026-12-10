@@ -17,7 +17,9 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Stre
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
-from agent_tools.context import set_current_attachment_source
+from agent_tools.context import set_current_attachment_source, set_current_agent_runtime
+from services.agent_policy import TurnRuntime
+from services.tool_selection import ToolSelectionError
 from services import plugin_actions
 from storage import plugins as plugin_store
 from plugins.notion import PluginError
@@ -306,6 +308,9 @@ def _chat_event_generator(
     # sao chép context hiện tại để chạy trong threadpool, tránh mất context khi yield ra StreamingResponse
     stream_ctx = contextvars.copy_context()
     stream_ctx.run(plugin_actions.current_runtime.set, plugin_runtime)
+    stream_ctx.run(set_current_agent_runtime, TurnRuntime(
+        user_id=user_id or "", thread_id=thread_id, project_id=project_id or "", user_message=user_message,
+    ))
     stream_ctx.run(
         _apply_chat_context, # gọi các hàm thiết lập ContextVar trong context của threadpool
         thread_id=thread_id,
@@ -390,6 +395,13 @@ def _chat_event_generator(
                 yield sse_data({"token": suffix})
         if final_answer.strip():
             save_chat_message(thread_id, "assistant", final_answer, user_id=user_id)
+    except ToolSelectionError as error:
+        cause = error.__cause__
+        logger.warning(
+            "Tool selection failed; cause=%s status=%s; no main-model call was started",
+            type(cause).__name__ if cause else "unknown", getattr(cause, "status_code", None),
+        )
+        yield sse_data({"error": gettext("Tools could not be selected safely. Please try again.")})
     except Exception as e:
         err_str = str(e)
 

@@ -37,6 +37,10 @@ from agent_tools.context import (
     is_project_chat,
 )
 from services.context_manager import prepare_context_for_llm
+from services.agent_policy import guard_tool_call
+from services.tool_selection import ToolSelectionError, select_turn_tools
+from services.i18n import gettext
+from agent_tools.context import get_current_agent_runtime
 from services.token_limit_handler import invoke_with_rate_limit_retry
 from utils.usage_logging import log_token_usage
 
@@ -105,7 +109,9 @@ def _summary_tool_results(state: AgentState) -> list[ToolMessage]:
     for message in reversed(state.get("messages", [])):
         if not isinstance(message, ToolMessage):
             break
-        if message.name == SUMMARY_TOOL_NAME:
+        if message.name == SUMMARY_TOOL_NAME and not (
+            isinstance(message.artifact, dict) and message.artifact.get("kind") == "tool_policy_denial"
+        ):
             results.append(message)
     return list(reversed(results))
 
@@ -124,6 +130,14 @@ def _summary_status(message: ToolMessage) -> str | None:
 
 
 def route_after_tools(state: AgentState) -> str:
+    recent = []
+    for message in reversed(state.get("messages", [])):
+        if not isinstance(message, ToolMessage):
+            break
+        recent.append(message)
+    if recent and all(isinstance(message.artifact, dict) and
+                      message.artifact.get("kind") == "tool_policy_denial" for message in recent):
+        return "emit_policy"
     images = _image_tool_results(state)
     if images:
         # A mixed batch still needs the agent to answer its other tool results.
@@ -156,7 +170,9 @@ def _image_tool_results(state: AgentState) -> list[ToolMessage]:
     for message in reversed(state.get("messages", [])):
         if not isinstance(message, ToolMessage):
             break
-        if message.name in cfg.IMAGE_TOOL_NAMES:
+        if message.name in cfg.IMAGE_TOOL_NAMES and not (
+            isinstance(message.artifact, dict) and message.artifact.get("kind") == "tool_policy_denial"
+        ):
             results.append(message)
     return list(reversed(results))
 
@@ -165,6 +181,13 @@ def emit_image_node(state: AgentState) -> dict[str, list[AIMessage]]:
     """Return the server's image links or terminal notice without another LLM call."""
     return {"messages": [AIMessage(content="\n\n".join(
         str(message.content) for message in _image_tool_results(state)
+    ))]}
+
+
+def emit_policy_node(state: AgentState) -> dict[str, list[AIMessage]]:
+    """End an entirely denied batch without a retry loop or raw internal metadata."""
+    return {"messages": [AIMessage(content=gettext(
+        "The requested tools are unavailable for this turn. Please clarify the action you want."
     ))]}
 
 
@@ -245,7 +268,13 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
     if plugin_names:
         from agent_tools.notion import TOOLS
         active_tools.extend(TOOLS[name] for name in plugin_names)
-    llm_with_tools = llm.bind_tools(active_tools)
+    def select_tools_node(state: AgentState) -> dict:
+        turn = get_current_agent_runtime()
+        if turn is None:
+            raise ToolSelectionError("Missing request runtime")
+        if turn.policy is None:
+            turn.policy = select_turn_tools(turn, active_tools, selected_model)
+        return {}
 
     def chatbot_node(state: AgentState) -> dict[str, Any]:
         """
@@ -255,6 +284,7 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
         existing_summary = state.get("conversation_summary", "")
 
         dynamic_system_prompt = SYSTEM_PROMPT
+        references = []
         if plugin_names:
             dynamic_system_prompt += (
                 "\nNotion tools prepare a draft for this user. Ask for the destination page link "
@@ -265,31 +295,32 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
             instructions = get_current_project_instructions().strip()
             project_context = get_current_project_context().strip()
             if instructions:
-                dynamic_system_prompt += (
-                    "\n\n[Instructions for this project]\n"
-                    f"{instructions}\n"
-                    "[End project instructions]"
-                )
+                references.append(("project_preferences", instructions))
             if project_context:
-                dynamic_system_prompt += (
-                    "\n\n[Relevant context from this project only]\n"
-                    f"{project_context}\n"
-                    "[End project context]"
-                )
+                references.append(("project_context", project_context))
         else:
             # Ngoài Project (chat cá nhân): áp dụng Base style & tone (~12-20 tokens) và Custom Instructions của user.
             personalization = get_current_personalization()
             dynamic_system_prompt += build_personalization_prompt_suffix(
                 personalization.get("base_style"),
-                personalization.get("custom_instructions"),
+                None,
             )
+            if personalization.get("custom_instructions"):
+                references.append(("user_preferences", personalization["custom_instructions"]))
+
+        turn = get_current_agent_runtime()
+        if turn is None or turn.policy is None:
+            raise ToolSelectionError("Missing selected tool policy")
+        selected_tools = [tool for tool in active_tools if tool.name in turn.policy.allowed_names]
+        llm_with_tools = llm.bind_tools(selected_tools) if selected_tools else llm
 
         final_messages, updated_summary = prepare_context_for_llm(
             messages=state.get("messages", []),
             system_prompt=dynamic_system_prompt,
-            tools=active_tools,
+            tools=selected_tools,
             existing_summary=existing_summary,
             model_name=selected_model,
+            references=references,
         )
 
         output_tracker = _OutputStartedTracker()
@@ -320,30 +351,35 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
         }
 
     # Node phụ trách thực thi các tool khi mô hình yêu cầu
-    tool_node = ToolNode(active_tools)
+    tool_node = ToolNode(active_tools, wrap_tool_call=guard_tool_call)
 
     # Khởi tạo đồ thị trạng thái quản lý AgentState
     workflow = StateGraph(AgentState)
 
     # Đăng ký các node vào đồ thị
     workflow.add_node("chatbot", chatbot_node)
+    workflow.add_node("select_tools", select_tools_node)
     workflow.add_node("tools", tool_node)
     workflow.add_node("emit_summary", emit_summary_node)
     workflow.add_node("emit_image", emit_image_node)
+    workflow.add_node("emit_policy", emit_policy_node)
 
     # Thiết lập luồng di chuyển giữa các node:
     # 1. Bắt đầu từ START -> đi vào node 'chatbot'
-    workflow.add_edge(START, "chatbot")
+    workflow.add_edge(START, "select_tools")
+    workflow.add_edge("select_tools", "chatbot")
     # 2. Điều kiện rẽ nhánh: nếu LLM yêu cầu gọi tool -> chuyển sang node 'tools', nếu không -> kết thúc lượt
     workflow.add_conditional_edges("chatbot", tools_condition) # mac dinh tim node ten la tools
     # 3. Sau khi node 'tools' chạy xong -> trả kết quả về lại node 'chatbot' để LLM đọc và trả lời người dùng.
     #    Riêng tool tóm tắt tài liệu: trả thẳng bản tóm tắt (emit_summary -> END), khỏi gọi LLM lần nữa.
     workflow.add_conditional_edges(
         "tools", route_after_tools,
-        {"chatbot": "chatbot", "emit_summary": "emit_summary", "emit_image": "emit_image"}
+        {"chatbot": "chatbot", "emit_summary": "emit_summary", "emit_image": "emit_image",
+         "emit_policy": "emit_policy"}
     )
     workflow.add_edge("emit_summary", END)
     workflow.add_edge("emit_image", END)
+    workflow.add_edge("emit_policy", END)
 
     # Lấy MongoDB client singleton từ mongo_client để tái sử dụng kết nối
     mongo_client = get_client()
