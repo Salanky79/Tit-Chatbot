@@ -9,7 +9,6 @@ from langgraph.prebuilt import InjectedState
 
 from agent_tools.context import (
     get_current_project_id,
-    get_current_project_memory_mode,
     get_current_thread_id,
     get_current_user_id,
 )
@@ -24,12 +23,8 @@ from storage.projects import (
 
 
 # =============================================================================
-# 01. Kiểm tra mode và kết quả tìm kiếm của lượt hiện tại
+# 01. Kết quả tìm kiếm của lượt hiện tại
 # =============================================================================
-
-def _project_memory_enabled() -> bool:
-    """Return whether project memory is enabled for the current request."""
-    return bool(get_current_project_id()) and get_current_project_memory_mode() != "current_chat_only"
 
 # check xem trong cùng request có search ra memory_id và version này chưa, nếu chưa thì không cho update/delete, tránh bị race condition giữa các worker
 def _current_turn_project_memory_results(state: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -61,8 +56,6 @@ def remember_project_fact(fact: str) -> str:
     project_id = get_current_project_id()
     if not project_id:
         return "Project memory is available only inside a project chat."
-    if not _project_memory_enabled():
-        return "Project memory is disabled in current-chat-only mode."
     if not (fact or "").strip():
         return "Provide a project fact to save."
     return create_project_memory(
@@ -84,8 +77,6 @@ def search_project_facts(query: str = "") -> str:
     project_id = get_current_project_id()
     if not project_id:
         return json.dumps({"status": "outside_project", "scope": "project", "memories": []})
-    if not _project_memory_enabled():
-        return json.dumps({"status": "disabled_in_project", "scope": "project", "memories": []})
     if not get_membership(project_id, get_current_user_id()):
         return json.dumps({"status": "forbidden", "scope": "project", "memories": []})
     result = search_project_memory_entries(project_id, query, limit=5)
@@ -107,7 +98,7 @@ def update_project_fact(
     """Update a project memory retrieved during the current chat turn."""
     project_id = get_current_project_id()
     user_id = get_current_user_id()
-    if not project_id or not _project_memory_enabled():
+    if not project_id:
         return "Project memory is unavailable in the current chat."
     if not can_edit_project(project_id, user_id):
         return "Only project owners and editors can update shared project memory."
@@ -137,7 +128,7 @@ def forget_project_fact(
     """Soft-delete a project memory retrieved during the current chat turn."""
     project_id = get_current_project_id()
     user_id = get_current_user_id()
-    if not project_id or not _project_memory_enabled():
+    if not project_id:
         return "Project memory is unavailable in the current chat."
     if not can_edit_project(project_id, user_id):
         return "Only project owners and editors can delete shared project memory."

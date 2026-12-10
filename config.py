@@ -238,22 +238,6 @@ VALID_MEMBER_ROLES = frozenset({"editor", "chat_only"})
 DEFAULT_INVITE_ROLE = "chat_only"
 INVITATION_DURATIONS = (1, 3, 7, 14, 30)
 DEFAULT_INVITATION_DAYS = 7
-DEFAULT_MEMORY_MODE = "project_only"
-PROJECT_MEMORY_OPTIONS = {
-    DEFAULT_MEMORY_MODE: (
-        N_("Project only"),
-        N_("Use recent chats, documents, and memory from this project."),
-    ),
-    "project_and_personal": (
-        N_("Project and personal"),
-        N_("Use project context and the current user's personal memory."),
-    ),
-    "current_chat_only": (
-        N_("Current chat only"),
-        N_("Use the conversation and documents in this chat only."),
-    ),
-}
-PROJECT_MEMORY_MODES = tuple(PROJECT_MEMORY_OPTIONS)
 PROJECT_NAME_CHARS = 100
 PROJECT_DESCRIPTION_CHARS = 500
 PROJECT_INSTRUCTION_CHARS = 8000

@@ -62,7 +62,7 @@ class ImageToolsTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
         for variable, value in (
             (context._current_user_id, self.an), (context._current_thread_id, self.thread),
-            (context._current_project_id, ""), (context._current_project_memory_mode, ""),
+            (context._current_project_id, ""),
             (context._attachment_document_id, ""), (context._current_attachment_source, ""),
         ):
             token = variable.set(value)
@@ -266,8 +266,15 @@ class ImageToolsTests(unittest.TestCase):
         record = self.db.project_files.find_one({"document_id": result.artifact["document_id"]})
         self.assertEqual(str(record["uploaded_by"]), self.binh)
 
-    def test_current_chat_only_blocks_another_project_chat(self):
+    def test_project_image_tool_reads_another_chat_but_media_lookup_can_restrict_thread(self):
         self.seed_image(project_id=self.project, thread="another")
+        self.seed_image(name="outside.png", document_id="outside", project_id=str(ObjectId()), thread="another")
+        context._current_project_id.set(self.project)
+        context._current_user_id.set(self.binh)
+        image = images._resolve_image("original.png", {})
+        self.assertEqual(image["document_id"], "original")
+        with self.assertRaises(ValueError):
+            images._resolve_image("outside.png", {})
         self.assertIsNone(rag.get_image_record("original", self.thread, self.an, self.project, True))
         self.assertIsNotNone(rag.get_image_record("original", self.thread, self.an, self.project, False))
 

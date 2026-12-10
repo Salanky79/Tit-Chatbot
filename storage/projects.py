@@ -118,7 +118,6 @@ def create_project(owner_id: str, name: str, description: str = "") -> dict[str,
         "name": clean_name,
         "description": (description or "").strip()[:cfg.PROJECT_DESCRIPTION_CHARS],
         "instructions": "",
-        "memory_mode": cfg.DEFAULT_MEMORY_MODE,
         "created_at": now,
         "updated_at": now,
     }
@@ -206,11 +205,6 @@ def update_project(project_id: str, user_id: str, fields: dict[str, Any]) -> dic
         allowed["description"] = str(fields["description"] or "").strip()[:cfg.PROJECT_DESCRIPTION_CHARS]
     if "instructions" in fields:
         allowed["instructions"] = str(fields["instructions"] or "").strip()[:cfg.PROJECT_INSTRUCTION_CHARS]
-    if "memory_mode" in fields:
-        mode = fields["memory_mode"]
-        if mode not in cfg.PROJECT_MEMORY_MODES:
-            raise ValueError(N_("Invalid project memory mode."))
-        allowed["memory_mode"] = mode
     if not allowed:
         return get_project(project_id)
     allowed["updated_at"] = datetime.now(timezone.utc)

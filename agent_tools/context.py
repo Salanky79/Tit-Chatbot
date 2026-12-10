@@ -11,7 +11,6 @@ _current_model_name: ContextVar[str] = ContextVar("current_model_name", default=
 _attachment_document_id: ContextVar[str] = ContextVar("attachment_document_id", default="")
 _current_attachment_source: ContextVar[str] = ContextVar("current_attachment_source", default="")
 _current_project_id: ContextVar[str] = ContextVar("current_project_id", default="")
-_current_project_memory_mode: ContextVar[str] = ContextVar("current_project_memory_mode", default="")
 _current_project_chat_enabled: ContextVar[bool] = ContextVar("current_project_chat_enabled", default=False)
 _current_project_instructions: ContextVar[str] = ContextVar("current_project_instructions", default="")
 _current_project_context: ContextVar[str] = ContextVar("current_project_context", default="")
@@ -53,10 +52,9 @@ def get_current_attachment_source() -> str:
 # 02. Thiết lập phạm vi và prompt Project
 # =============================================================================
 
-def set_current_project(project_id: str | None, memory_mode: str | None = None) -> None:
-    """Đặt Project ID và memory mode cho request agent hiện tại."""
+def set_current_project(project_id: str | None) -> None:
+    """Đặt phạm vi Project cho request agent hiện tại."""
     _current_project_id.set(project_id or "")
-    _current_project_memory_mode.set(memory_mode or "")
     _current_project_chat_enabled.set(bool(project_id))
 
 
@@ -86,11 +84,6 @@ def get_current_model_name() -> str:
 def get_current_project_id() -> str:
     """Lấy Project ID của request agent hiện tại."""
     return _current_project_id.get()
-
-
-def get_current_project_memory_mode() -> str:
-    """Lấy memory mode của Project hiện tại."""
-    return _current_project_memory_mode.get()
 
 
 def is_project_chat() -> bool:

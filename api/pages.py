@@ -59,8 +59,6 @@ async def home(request: Request):
         context={
             **_locale_context(request),
             "socket_io_path": cfg.SOCKET_IO_PATH,
-            "project_memory_options": cfg.PROJECT_MEMORY_OPTIONS,
-            "default_memory_mode": cfg.DEFAULT_MEMORY_MODE,
             "project_name_chars": cfg.PROJECT_NAME_CHARS,
             "conversation_title_chars": cfg.MAX_TITLE_CHARS,
             "project_description_chars": cfg.PROJECT_DESCRIPTION_CHARS,

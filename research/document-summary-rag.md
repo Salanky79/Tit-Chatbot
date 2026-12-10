@@ -205,9 +205,9 @@ Code: [_scope_candidates(), _available_summaries(), get_document_chunks(), list_
 | Tìm tài liệu dùng chung do An upload | Được | Được, không lọc theo người upload |
 | Đọc tài liệu cá nhân của An từ tài khoản Bình | Chỉ An trong phạm vi cá nhân | Không được |
 | Cùng `thread_id` nhưng tài liệu cá nhân thuộc hai user | Chỉ tài liệu có `user_id=An` | Chỉ tài liệu có `user_id=Bình` |
-| Cùng chat project, chế độ `current_chat_only` | Chỉ tài liệu chat hiện tại | Cùng giới hạn như An |
+| Chat khác trong cùng project | Tìm được tài liệu dùng chung của project | Cùng phạm vi đọc như An |
 
-`current_chat_only` là cấu hình project hiện có, không phải cấu hình riêng cho từng user. Endpoint xác thực membership; service RAG áp dụng phạm vi đã được endpoint thiết lập. Không đưa lịch sử cá nhân hay personalization vào bước lập chỉ mục tài liệu project.
+Project không còn cấu hình chế độ. Agent luôn truy xuất toàn Project. Cờ nội bộ `current_chat_only` trong service chỉ thu hẹp theo thread khi caller kỹ thuật cần, không được lấy từ cấu hình user/Project. Endpoint xác thực membership; service RAG áp dụng phạm vi đã được endpoint thiết lập. Không đưa lịch sử cá nhân hay personalization vào bước lập chỉ mục tài liệu project.
 
 `get_document_chunks()` chỉ đọc `record_type=chunk`, giữ đúng thứ tự và không trộn bản tóm tắt vào nguồn. File chờ có thể được đọc để tiếp tục tóm tắt; `search_rag()` vẫn chỉ xét summary `ready=True`. Thành viên được đọc file project có thể tiếp tục job của file đó; việc này chỉ hoàn thiện dữ liệu dẫn xuất, không thay nội dung file hoặc quyền sở hữu. Admin đếm chunk nội dung, không đếm thêm bản ghi summary. Khi chuyển chat vào project, metadata của cả chunk và summary được cập nhật. Khi xóa tài liệu, tất cả bản ghi cùng `document_id` được xóa theo các luồng hiện có.
 

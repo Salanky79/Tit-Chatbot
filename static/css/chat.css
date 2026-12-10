@@ -423,7 +423,6 @@
         .project-settings-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
         .project-settings-actions .auth-submit-btn { width: auto; margin: 0; }
         .project-settings-dialog textarea { resize: vertical; }
-        #projectSettingsModeHint { margin-top: 6px; }
         #projectFilesPanel { display:none; padding:8px 18px; border-bottom:1px solid var(--border-color); }
         #projectFilesPanel.open { display:block; }
         .project-file-row { display:flex; gap:10px; align-items:center; padding:5px 0; font-size:12px; color:var(--text-secondary); }
@@ -3059,14 +3058,11 @@
 .project-settings-dialog .auth-modal-title { font-family: var(--font-display); font-size: 23px; letter-spacing: -.03em; }
 .project-settings-dialog .auth-field { margin-bottom: 19px; }
 .project-settings-dialog .auth-field input,
-.project-settings-dialog .auth-field select,
 .project-settings-dialog .auth-field textarea { background: #0e070b99; border-color: #6a39464d; line-height: 1.6; }
 .project-settings-dialog .auth-field input:focus,
-.project-settings-dialog .auth-field select:focus,
 .project-settings-dialog .auth-field textarea:focus { border-color: #f24969a6; box-shadow: 0 0 0 3px #ff355417; }
 .project-settings-actions { padding-top: 16px; border-top: 1px solid #ff92a510; }
 .project-settings-dialog #projectSettingsError { color: #ff9ca6; margin-bottom: 12px; }
-.project-settings-dialog #projectSettingsModeHint { font-size: 12px; margin-top: 8px; }
 @media (max-width: 640px) {
     #projectWorkspaceBar { align-items: flex-start; flex-direction: column; gap: 9px; }
     .project-workspace-actions { gap: 6px; width: 100%; }

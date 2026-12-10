@@ -22,11 +22,10 @@ def build_project_context(
     project_id: str,
     current_thread_id: str,
     query: str,
-    memory_mode: str = cfg.DEFAULT_MEMORY_MODE,
 ) -> str:
     """Tạo ngữ cảnh giới hạn từ chat gần đây và memory của Project."""
-    # Cách ly ngữ cảnh nếu ID không hợp lệ hoặc Project đang bật chế độ chỉ nhớ trong chat hiện tại
-    if not ObjectId.is_valid(project_id) or memory_mode == "current_chat_only":
+    # Chỉ đọc ngữ cảnh khi Project ID hợp lệ.
+    if not ObjectId.is_valid(project_id):
         return ""
     project_oid = ObjectId(project_id)
     # Loại trừ current_thread_id vì lịch sử của thread đang chat đã được LangGraph tự nạp

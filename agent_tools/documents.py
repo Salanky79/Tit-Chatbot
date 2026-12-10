@@ -15,7 +15,6 @@ from agent_tools.context import (
     get_attachment_document_id,
     get_current_model_name as _get_current_model_name,
     get_current_project_id as _get_current_project_id,
-    get_current_project_memory_mode as _get_current_project_memory_mode,
     get_current_thread_id as _get_current_thread_id,
     get_current_user_id as _get_current_user_id,
 )
@@ -37,7 +36,6 @@ from services.token_limit_handler import (
 
 get_current_model_name = tool_callable("get_current_model_name", _get_current_model_name)
 get_current_project_id = tool_callable("get_current_project_id", _get_current_project_id)
-get_current_project_memory_mode = tool_callable("get_current_project_memory_mode", _get_current_project_memory_mode)
 get_current_thread_id = tool_callable("get_current_thread_id", _get_current_thread_id)
 get_current_user_id = tool_callable("get_current_user_id", _get_current_user_id)
 analyze_image = tool_callable("analyze_image", _analyze_image)
@@ -70,7 +68,6 @@ def search_uploaded_documents(query: str) -> str:
         thread_id=get_current_thread_id(),
         user_id=get_current_user_id() or None,
         project_id=get_current_project_id() or None,
-        current_chat_only=get_current_project_memory_mode() == "current_chat_only",
         source=get_current_attachment_source() or None,
         document_id=get_attachment_document_id() or None,
     )
@@ -167,7 +164,6 @@ def _summarize_upload(filename: str, target_language: str) -> SummaryResult:
         scope = {
             "user_id": user_id,
             "project_id": project_id,
-            "current_chat_only": get_current_project_memory_mode() == "current_chat_only",
         }
         uploads = list_text_uploads(thread_id, **scope)
         sources = sorted(set(uploads.values()), key=str.casefold)
@@ -244,7 +240,6 @@ def analyze_uploaded_image(question: str, filename: str = "") -> str:
     images = list_uploaded_images(
         get_current_thread_id(), user_id=user_id,
         project_id=get_current_project_id() or None,
-        current_chat_only=get_current_project_memory_mode() == "current_chat_only",
     )
     if not images:
         return "No uploaded images were found in this conversation or your account. Upload a JPG, PNG, or WEBP image first."

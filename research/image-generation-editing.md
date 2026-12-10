@@ -244,7 +244,7 @@ Chưa đăng nhập trả 401; không tìm thấy/không có quyền trả 404. 
 | Chat cá nhân của An, kể cả Bình biết thread ID/URL | Xem, tạo/sửa | Không xem hoặc tạo/sửa được |
 | Cùng chat project; An owner/editor, Bình `chat_only` | Tạo/sửa | Xem/tải, không tạo/sửa |
 | Cùng project, cả hai editor | Tạo/sửa | Sửa được ảnh dùng chung; phiên bản mới ghi nhận Bình |
-| `current_chat_only` | Tool chỉ chọn ảnh trong chat hiện tại | Cùng giới hạn |
+| Ảnh ở chat khác cùng project | Tool chọn được ảnh dùng chung | Xem/tải được; tạo/sửa vẫn yêu cầu owner/editor |
 
 Tên vai trò thực tế trong repo là `chat_only`, không phải `viewer`. Endpoint đọc dùng
 membership hiện tại; quyền tạo/sửa dùng `can_edit_project`. Phải đăng nhập để gọi hai
@@ -269,7 +269,7 @@ tool mới. Không thay đổi hành vi guest của chat/phân tích ảnh cũ. 
 
 [tests/test_image_tools.py](../tests/test_image_tools.py) kiểm tra multipart cả khi không có file,
 resize ảnh tham chiếu và giữ gốc, tạo rồi sửa qua ToolNode, ambiguity/attachment/filename,
-scope cá nhân/project/current_chat_only, quyền owner/editor/chat_only, rollback, timeout,
+scope cá nhân/project và bộ lọc thread của API phục vụ ảnh, quyền owner/editor/chat_only, rollback, timeout,
 response lỗi, Base64/ảnh sai, PNG thực và quyền xem/tải.
 
 [tests/test_image_stream.py](../tests/test_image_stream.py) kiểm tra graph thật phát custom trước

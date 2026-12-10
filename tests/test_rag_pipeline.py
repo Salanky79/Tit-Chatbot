@@ -123,13 +123,13 @@ class RagPipelineTests(unittest.TestCase):
         self.assertEqual([doc.page_content for doc in documents], ["wanted"])
         self.assertTrue(cross_thread)
 
-    def test_shared_project_ignores_uploader_but_respects_project_and_chat_mode(self):
+    def test_shared_project_ignores_uploader_but_respects_project_scope(self):
         self.store.seed(document_id="shared", project_id="p", user_id="editor", thread_id="older")
         self.store.seed(document_id="outside", project_id="different", user_id="viewer")
         self.store.seed(document_id="personal", user_id="viewer")
         documents, _ = rag.search_rag("q", "current", "viewer", project_id="p")
         self.assertEqual(len(documents), 1)
-        self.assertEqual(rag.search_rag("q", "current", "viewer", project_id="p", current_chat_only=True), ([], False))
+        self.assertEqual(documents[0].metadata["document_id"], "shared")
         self.assertEqual(rag.search_rag("q", "thread", "viewer", project_id="missing"), ([], False))
 
     def test_full_document_read_excludes_summary_and_keeps_order(self):

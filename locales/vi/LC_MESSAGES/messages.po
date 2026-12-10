@@ -382,10 +382,6 @@ msgstr "Thu gọn thanh bên (Ctrl+B)"
 msgid "Confirm"
 msgstr "Xác nhận"
 
-#: templates/index.html:357
-msgid "Context mode"
-msgstr "Chế độ ngữ cảnh"
-
 #: api/conversations.py:319
 msgid "Conversation added to the project."
 msgstr "Đã thêm cuộc trò chuyện vào Project."
@@ -659,10 +655,6 @@ msgstr "Ngày tạo"
 #: templates/index.html:563
 msgid "Creative"
 msgstr "Sáng tạo"
-
-#: config.py:227
-msgid "Current chat only"
-msgstr "Chỉ chat hiện tại"
 
 #: templates/index.html:332
 msgid "Current password"
@@ -1061,10 +1053,6 @@ msgstr "Nguồn tệp đính kèm không hợp lệ."
 #: storage/users.py:65 storage/users.py:340
 msgid "Invalid email format."
 msgstr "Định dạng email không hợp lệ."
-
-#: storage/projects.py:212
-msgid "Invalid project memory mode."
-msgstr "Chế độ ngữ cảnh Project không hợp lệ."
 
 #: storage/projects.py:277 storage/projects.py:555
 msgid "Invalid project or user ID."
@@ -1497,10 +1485,6 @@ msgstr "Hồ sơ cá nhân"
 msgid "Profile updated successfully!"
 msgstr "Cập nhật thông tin cá nhân thành công!"
 
-#: config.py:223
-msgid "Project and personal"
-msgstr "Project và cá nhân"
-
 #: static/js/chat.js:388 templates/index.html:66
 msgid "Project chats"
 msgstr "Chat trong Project"
@@ -1541,10 +1525,6 @@ msgstr "Project không tồn tại hoặc bạn không còn quyền truy cập."
 #: api/projects.py:242
 msgid "Project not found."
 msgstr "Không tìm thấy Project."
-
-#: config.py:219
-msgid "Project only"
-msgstr "Chỉ Project"
 
 #: templates/index.html:352
 msgid "Project settings"
@@ -2219,21 +2199,13 @@ msgstr "Đang tải tệp đính kèm..."
 msgid "Uploading..."
 msgstr "Đang tải lên..."
 
-#: config.py:224
-msgid "Use project context and the current user's personal memory."
-msgstr "Dùng ngữ cảnh Project và bộ nhớ cá nhân của người đang chat."
-
-#: config.py:220
+#: templates/index.html:131
 msgid "Use recent chats, documents, and memory from this project."
 msgstr "Dùng chat gần đây, tài liệu và bộ nhớ của Project."
 
 #: services/email_service.py:49
 msgid "Use the code below to finish signing in to Tit Chatbot:"
 msgstr "Dùng mã bên dưới để hoàn tất đăng nhập vào tài khoản Tit Chatbot của bạn:"
-
-#: config.py:228
-msgid "Use the conversation and documents in this chat only."
-msgstr "Chỉ dùng cuộc trò chuyện và tài liệu trong chat hiện tại."
 
 #: static/js/chat.js:747
 msgid "Use this prompt"

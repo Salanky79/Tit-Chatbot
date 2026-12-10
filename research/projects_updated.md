@@ -14,11 +14,11 @@
 | **API Documents** | [`api/documents.py`](../api/documents.py#L57-L170) | Kiểm tra quyền `owner`/`editor` khi upload vào Project, đánh index vector theo `project_id` và ghi `project_files`. |
 | **Service Project events** | [`services/project_events.py`](../services/project_events.py) | Phát event sau thay đổi Project; Socket.IO runtime tại [services/realtime.py](../services/realtime.py). |
 | **Service Context** | [`services/project_context.py`](../services/project_context.py#L1-L79) | Tổng hợp ngữ cảnh tối đa 9,000 ký tự từ các thread cùng Project và top 5 Project Memories. |
-| **Service RAG** | [`services/rag.py`](../services/rag.py#L263-L897) | Filter RAG/Image theo `project_id` và `current_chat_only`, xóa file Project, migrate chunks từ chat cá nhân sang Project. |
+| **Service RAG** | [`services/rag.py`](../services/rag.py#L263-L897) | Filter RAG/Image theo `project_id`; API ảnh có thể giới hạn đúng thread, xóa file Project, migrate chunks từ chat cá nhân sang Project. |
 | **Service Email** | [`services/email_service.py`](../services/email_service.py#L67-L121) | Gửi email HTML + text lời mời Project qua SMTP với link `#project-invite=...`. |
 | **Service Summary** | [`services/summary_jobs.py`](../services/summary_jobs.py#L54) | Lưu `project_id` vào context của các tác vụ tóm tắt tài liệu dài (`summary_jobs`). |
 | **Agent & Tools** | [`agent.py`](../agent.py#L200-L285) | Inject `[Instructions for this project]` + `[Relevant context from this project only]`, tắt Personalization cá nhân. |
-| **Agent Context & Tools** | [`agent_tools/context.py`](../agent_tools/context.py#L1-L113)<br>[`agent_tools/project_memory.py`](../agent_tools/project_memory.py#L1-L155)<br>[`agent_tools/memory.py`](../agent_tools/memory.py#L33-L34)<br>[`agent_tools/documents.py`](../agent_tools/documents.py#L55-L239) | Truyền `ContextVar` xuống tools; cung cấp `remember_project_fact`, `search_project_facts`, `update_project_fact`, `forget_project_fact`; khóa/mở personal memory theo `memory_mode`. |
+| **Agent Context & Tools** | [`agent_tools/context.py`](../agent_tools/context.py#L1-L113)<br>[`agent_tools/project_memory.py`](../agent_tools/project_memory.py#L1-L155)<br>[`agent_tools/memory.py`](../agent_tools/memory.py#L33-L34)<br>[`agent_tools/documents.py`](../agent_tools/documents.py#L55-L239) | Truyền `ContextVar` xuống tools; cung cấp `remember_project_fact`, `search_project_facts`, `update_project_fact`, `forget_project_fact`; chặn personal memory trong mọi chat Project. |
 | **Frontend UI** | [`templates/index.html`](../templates/index.html) | Sidebar Project, Workspace bar, Files panel, Socket.IO client, chuông Thông báo, Invitation modal, Members modal, Add-to-Project modal. |
 
 ---
@@ -47,7 +47,6 @@ erDiagram
         string name "max 100 chars"
         string description "max 500 chars"
         string instructions "max 8000 chars"
-        string memory_mode "project_only | project_and_personal | current_chat_only"
         datetime created_at
         datetime updated_at
     }
@@ -131,8 +130,8 @@ erDiagram
 - **Metadata vector chunks trong [`services/rag.py`](../services/rag.py#L286-L287), [`services/rag.py#L564`](../services/rag.py#L564)**:
   - Khi upload vào Project, mọi chunk tài liệu và ảnh đều gắn `project_id: str(project_id)`, `scope: "project"`, `document_id`, `thread_id`, `file_path` / `image_path`.
   - Khi lọc trong Project ([`services/rag.py#L340-L347`](../services/rag.py#L340-L347), [`services/rag.py#L499-L505`](../services/rag.py#L499-L505)):
-    - Nếu `current_chat_only=True`: lọc `$and: [{"project_id": project_id}, {"thread_id": thread_id}]`.
-    - Nếu không: lọc theo `{"project_id": project_id}` trên toàn Project.
+    - Agent lọc theo `{"project_id": project_id}` trên toàn Project.
+    - Cờ kỹ thuật `current_chat_only=True` chỉ dùng khi caller cần giới hạn đúng thread, như endpoint phục vụ ảnh; đây không phải cấu hình Project.
     - Không fallback về lọc cá nhân `user_id` khi `project_id` tồn tại, tránh rò rỉ tài liệu riêng tư của thành viên vào Project.
 - **Bảo vệ Path Traversal khi tải hoặc xóa file vật lý**:
   - Endpoint download [`api/projects.py`](../api/projects.py) và hàm xóa [`storage/projects.py`](../storage/projects.py) luôn `.resolve()` đường dẫn và kiểm tra `file_path.is_relative_to(upload_root)` (nằm trong thư mục `uploads/`).
@@ -154,7 +153,7 @@ Hệ thống định nghĩa 3 vai trò thực tế tại [`storage/projects.py`]
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | Xem thông tin Project, danh sách chat, lịch sử chat | Có | Có | Có | Không (`404`) | [`api/projects.py`](../api/projects.py) |
 | Xem danh sách thành viên (`GET /members`) | Đầy đủ + pending + expired | Chỉ thành viên `accepted` | Chỉ thành viên `accepted` | Không (`404`) | [`storage/projects.py`](../storage/projects.py) |
-| Chỉnh sửa tên, mô tả, Instructions, `memory_mode` | Có | Có | Không (`403`) | Không (`404`) | [`storage/projects.py`](../storage/projects.py) |
+| Chỉnh sửa tên, mô tả, Instructions | Có | Có | Không (`403`) | Không (`404`) | [`storage/projects.py`](../storage/projects.py) |
 | Xóa vĩnh viễn Project (`DELETE /projects/{id}`) | Có | Không (`403`) | Không (`403`) | Không | [`storage/projects.py`](../storage/projects.py) |
 | Mời thành viên, đổi role, xóa thành viên | Có | Không (`403`) | Không (`403`) | Không | [`api/projects.py`](../api/projects.py) |
 | Gửi tin nhắn chat trong Project (`/chat/stream`) | Có | Có | Có | Không (`404`) | [`api/chat.py#L470-L481`](../api/chat.py#L470-L481) |
@@ -188,8 +187,8 @@ def _can_manage_project_conversation(conv: dict, user: dict | None) -> bool:
 
 ## 4. Luồng 1: Vòng đời Project (Tạo, Cập nhật & Cascade Delete)
 
-1. **Tạo Project ([`storage/projects.py`](../storage/projects.py))**: Giới hạn `name[:100]` (bắt buộc không rỗng), `description[:500]`, mặc định `instructions=""` và `memory_mode="project_only"`.
-2. **Cập nhật Project ([`storage/projects.py`](../storage/projects.py))**: Kiểm tra `can_edit_project(project_id, user_id)`. Chỉ chấp nhận `name[:100]`, `description[:500]`, `instructions[:8000]`, `memory_mode` thuộc `{"project_only", "project_and_personal", "current_chat_only"}`.
+1. **Tạo Project ([`storage/projects.py`](../storage/projects.py))**: Giới hạn `name[:100]` (bắt buộc không rỗng), `description[:500]`, mặc định `instructions=""`; không lưu trường chọn chế độ.
+2. **Cập nhật Project ([`storage/projects.py`](../storage/projects.py))**: Kiểm tra `can_edit_project(project_id, user_id)`. Chỉ chấp nhận `name[:100]`, `description[:500]`, `instructions[:8000]`; không xử lý cấu hình chế độ.
 3. **Xóa Project Cascade ([`storage/projects.py`](../storage/projects.py))**: Chỉ `owner` mới được phép xóa. Hệ thống dọn sạch đồng bộ toàn bộ 9 loại tài nguyên liên quan theo trình tự:
 
 ```mermaid
@@ -413,7 +412,7 @@ Chi tiết event/API, ví dụ hai tài khoản, DB, cấu hình, kiểm tra và
 
 ---
 
-## 7. Luồng 4: Chat trong Project, 3 Chế độ `memory_mode` & Cách ly Personalization
+## 7. Luồng 4: Ngữ cảnh dùng chung trong Project & Cách ly Personalization
 
 ### 7.1. Sơ đồ Luồng Xử lý Request `/chat/stream`
 
@@ -433,7 +432,7 @@ flowchart TD
     CheckUnlinked -- Yes --> E403c["403 Personal chat cannot stream as project"]
     CheckUnlinked -- No --> CheckTemp{"is_temporary == true?"}
     CheckTemp -- Yes --> E400["400 Temporary chat unavailable inside project"]
-    CheckTemp -- No --> BuildCtx["build_project_context(project_id, thread_id, msg, memory_mode)"]
+    CheckTemp -- No --> BuildCtx["build_project_context(project_id, thread_id, msg)"]
 
     HasProj -- "No (Personal)" --> SaveDB["create_or_update_conversation + save_chat_message"]
     BuildCtx --> SaveDB
@@ -442,15 +441,17 @@ flowchart TD
     CopyCtx --> RunAgent["agent.stream() chạy trong stream_ctx -> chatbot_node()"]
 ```
 
-### 7.2. Ma trận hành vi của 3 `memory_mode`
+### 7.2. Hành vi cố định của mọi chat Project
 
-| Thành phần bị chi phối | `project_only` *(Mặc định)* | `project_and_personal` | `current_chat_only` | Nguồn kiểm tra |
-| :--- | :--- | :--- | :--- | :--- |
-| **Lịch sử chat anh em (`sibling threads`)** | Đọc tối đa 12 thread khác trong Project, 24 message mới nhất | Giống `project_only` | **Tắt hoàn toàn** (trả về `""`) | [`services/project_context.py#L26-L73`](../services/project_context.py#L26-L73) |
-| **Project Long-term Memory** (`remember/search/update/forget_project_fact`) | Bật (tự chèn top 5 vào prompt + agent gọi tool) | Bật | **Tắt hoàn toàn** (`_project_memory_enabled() == False`) | [`services/project_context.py#L74-L78`](../services/project_context.py#L74-L78), [`agent_tools/project_memory.py#L30-L32`](../agent_tools/project_memory.py#L30-L32) |
-| **Personal Long-term Memory** (`agent_tools/memory.py`) | **Khóa hoàn toàn** | **Mở** (`_allow_personal_memory() == True`) | **Khóa hoàn toàn** | [`agent_tools/memory.py#L33-L34`](../agent_tools/memory.py#L33-L34) |
-| **Phạm vi RAG & Hình ảnh** | Toàn bộ tài liệu/ảnh của Project | Toàn bộ tài liệu/ảnh của Project | **Chỉ tài liệu/ảnh thuộc `thread_id` hiện tại** | [`agent_tools/documents.py#L55-L239`](../agent_tools/documents.py#L55-L239), [`services/rag.py#L340-L347`](../services/rag.py#L340-L347) |
-| **Personalization (Style & Custom Instructions)** | **Tắt hoàn toàn** | **Tắt hoàn toàn** | **Tắt hoàn toàn** | [`agent.py`](../agent.py#L235-L285) |
+Không còn lựa chọn chế độ, trường DB, cấu hình hoặc ContextVar cho mode. Xem [đặc tả ngữ cảnh chung](project-shared-context.md).
+
+| Thành phần | Hành vi | Code |
+|---|---|---|
+| Chat khác cùng Project | Tối đa 12 thread và 24 message gần đây | [`build_project_context()`](../services/project_context.py) |
+| Project memory | Dùng chung; owner/editor được ghi, thành viên accepted được đọc | [`remember_project_fact()`, `search_project_facts()`](../agent_tools/project_memory.py) |
+| Personal memory | Chặn đọc, ghi, sửa, xóa trong mọi chat Project | [`_allow_personal_memory()`](../agent_tools/memory.py) |
+| Tài liệu và ảnh | Agent truy xuất toàn Project, không fallback sang dữ liệu cá nhân | [`search_uploaded_documents()`](../agent_tools/documents.py), [`_resolve_image()`](../agent_tools/images.py) |
+| Personalization cá nhân | Không ghép vào prompt Project | [`build_agent()`](../agent.py) |
 
 ### 7.3. Chi tiết Context Builder, Prompt Isolation & Quyền sở hữu Tin nhắn
 
@@ -486,7 +487,7 @@ flowchart TD
   - Vector chunks (tài liệu qua `add_document_to_rag` hoặc ảnh qua `add_image_to_rag`) được gắn `project_id`, `scope="project"`, `document_id`.
   - Đồng thời lưu metadata bản ghi vào Mongo collection `project_files` qua `register_project_file()` ([`storage/projects.py`](../storage/projects.py)).
 - **Truy vấn RAG & Tóm tắt ([`agent_tools/documents.py#L55-L239`](../agent_tools/documents.py#L55-L239), [`services/summary_jobs.py#L54`](../services/summary_jobs.py#L54))**:
-  - Cả 3 tools `search_uploaded_documents`, `summarize_uploaded_document`, và `analyze_uploaded_image` đều đọc `project_id = get_current_project_id() or None` và `current_chat_only = get_current_project_memory_mode() == "current_chat_only"` rồi chuyển xuống [`services/rag.py`](../services/rag.py#L314-L929).
+  - Cả 3 tools `search_uploaded_documents`, `summarize_uploaded_document`, và `analyze_uploaded_image` đều đọc `project_id = get_current_project_id() or None` rồi truy xuất dữ liệu dùng chung của Project qua [`services/rag.py`](../services/rag.py#L314-L929).
   - Với tài liệu dài cần tóm tắt nhiều bước (`summary_jobs`), `project_id` được lưu vào `job["context"]["project_id"]` ([`services/summary_jobs.py#L54`](../services/summary_jobs.py#L54)) để khi xóa Project hay chuyển thread vào Project, các checkpoint tóm tắt được dọn dẹp hoặc gán đúng ngữ cảnh.
 
 ### 8.2. Chuyển Chat Cá nhân vào Project (`Add to Project`)

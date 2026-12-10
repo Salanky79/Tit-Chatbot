@@ -16,7 +16,7 @@ Tài liệu này mô tả chi tiết nguyên nhân vì sao người dùng đã �
 ## 2. Nguyên nhân gốc rễ (Root Cause)
 
 ### 2.1. Cách Starlette / FastAPI xử lý `StreamingResponse` với sync generator
-Trong [chat.py](file:///d:/Tit-Chatbot/api/chat.py), endpoint `/api/chat/stream` trả về `StreamingResponse(_chat_event_generator(...))` trong đó `_chat_event_generator` là một **synchronous generator** (`def ... -> Iterator[str]`).
+Trong [chat.py](../api/chat.py), endpoint `/api/chat/stream` trả về `StreamingResponse(_chat_event_generator(...))` trong đó `_chat_event_generator` là một **synchronous generator** (`def ... -> Iterator[str]`).
 
 Khi trả về sync iterator, Starlette chạy vòng lặp `starlette.concurrency.iterate_in_threadpool`:
 
@@ -59,23 +59,23 @@ sequenceDiagram
 1. Trước đây, `set_current_thread_id`, `set_current_user_id`, `set_current_project`, `set_current_personalization` chỉ nằm bên trong `_chat_event_generator`, còn trong `async def chat_stream` trước `return StreamingResponse(...)` chỉ mới gọi `set_current_language(user_lang)`.
 2. **Trước khi thêm Reasoning Streaming**: Khi LLM gọi `remember_this`, `should_stream_chunk()` lọc bỏ tool-call chunk nên **không có lệnh `yield` nào xảy ra trước khi tool chạy**. Vì vậy toàn bộ bước `chatbot` + `tools` đều nằm gọn trong lần `next()` đầu tiên, vô tình không lộ lỗi.
 3. **Sau khi thêm Reasoning Streaming**: Model phát token suy luận trước khi gọi tool -> dòng `yield sse_data({"reasoning": reasoning_token})` kết thúc lần `next()` thứ nhất. Từ lần `next()` thứ hai trở đi, worker thread dùng bản sao mới của outer context (với `_current_user_id == ""`), khiến:
-   - [memory.py](file:///d:/Tit-Chatbot/agent_tools/memory.py#L52-L53): `get_current_user_id()` trả về `""`.
-   - [memories.py](file:///d:/Tit-Chatbot/storage/memories.py#L95-L96): `not project_id and not _to_object_id(user_id)` đúng -> trả thông báo yêu cầu đăng nhập.
+   - [memory.py](../agent_tools/memory.py#L52-L53): `get_current_user_id()` trả về `""`.
+   - [memories.py](../storage/memories.py#L95-L96): `not project_id and not _to_object_id(user_id)` đúng -> trả thông báo yêu cầu đăng nhập.
 4. Không chỉ `remember_this`, mọi `ContextVar` khác (`_current_thread_id`, `_current_project_id`, `_current_personalization_style`, `_current_personalization_instructions`) cũng có nguy cơ reset về mặc định sau bất kỳ lần `yield` nào trong suốt phiên stream.
 
 ---
 
-## 3. Giải pháp khắc phục ([chat.py](file:///d:/Tit-Chatbot/api/chat.py))
+## 3. Giải pháp khắc phục ([chat.py](../api/chat.py))
 
 Áp dụng đồng thời 2 lớp bảo vệ để đảm bảo `ContextVar` luôn tồn tại ở cả request coroutine lẫn bên trong mọi bước `next()` qua threadpool:
 
-1. **Tách hàm `_apply_chat_context(...)`** ([chat.py](file:///d:/Tit-Chatbot/api/chat.py#L237-L257)) và **gọi trực tiếp trong `chat_stream()` trước khi `return StreamingResponse(...)`** ([chat.py](file:///d:/Tit-Chatbot/api/chat.py#L471-L481)).
-2. **Gắn một `stream_ctx = contextvars.copy_context()` cố định trong `_chat_event_generator()`** ([chat.py](file:///d:/Tit-Chatbot/api/chat.py#L277-L309)):
+1. **Tách hàm `_apply_chat_context(...)`** ([chat.py](../api/chat.py#L237-L257)) và **gọi trực tiếp trong `chat_stream()` trước khi `return StreamingResponse(...)`** ([chat.py](../api/chat.py#L471-L481)).
+2. **Gắn một `stream_ctx = contextvars.copy_context()` cố định trong `_chat_event_generator()`** ([chat.py](../api/chat.py#L277-L309)):
    - Nạp đủ `ContextVar` vào `stream_ctx` một lần bằng `stream_ctx.run(_apply_chat_context, ...)`.
    - Khởi tạo iterator `agent.stream(...)` và đọc từng phần tử bằng `stream_ctx.run(next, stream_iter, stream_sentinel)` (và chạy `handle_partial_stream` trong `stream_ctx.run(...)`).
    - Nhờ vậy, dù Starlette có chuyển bước `next()` qua nhiều thread khác nhau sau mỗi lần `yield`, cả `chatbot_node` lẫn `ToolNode` vẫn luôn thực thi trong đúng `stream_ctx` chứa đầy đủ `user_id`, `thread_id`, `project_id` và `personalization`, đồng thời giữ tương thích nếu unit test gọi trực tiếp `_chat_event_generator()` không qua FastAPI.
 
-### Code triển khai tại [chat.py](file:///d:/Tit-Chatbot/api/chat.py#L237-L309)
+### Code triển khai tại [chat.py](../api/chat.py#L237-L309)
 
 ```python
 def _apply_chat_context(
@@ -85,7 +85,6 @@ def _apply_chat_context(
     selected_model: str,
     user_lang: str,
     project_id: str | None,
-    project_memory_mode: str,
     project_instructions: str,
     project_context: str,
     personalization: dict[str, Any] | None,
@@ -95,7 +94,7 @@ def _apply_chat_context(
     set_current_user_id(user_id or "")
     set_current_model_name(selected_model)
     set_current_language(user_lang)
-    set_current_project(project_id, project_memory_mode)
+    set_current_project(project_id)
     set_project_prompt_context(project_instructions, project_context)
     pers = personalization or {}
     set_current_personalization(pers.get("base_style"), pers.get("custom_instructions"))
@@ -110,7 +109,6 @@ def _chat_event_generator(
     config: dict[str, Any],
     user_lang: str = "vi",
     project_id: str | None = None,
-    project_memory_mode: str = "",
     project_instructions: str = "",
     project_context: str = "",
     personalization: dict[str, Any] | None = None,
@@ -126,7 +124,6 @@ def _chat_event_generator(
         selected_model=selected_model,
         user_lang=user_lang,
         project_id=project_id,
-        project_memory_mode=project_memory_mode,
         project_instructions=project_instructions,
         project_context=project_context,
         personalization=personalization,

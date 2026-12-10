@@ -35,8 +35,8 @@ class InterfaceLanguageTests(unittest.TestCase):
 
     def test_project_labels_and_client_messages_use_the_catalog(self):
         vietnamese = self.client.get("/")
-        self.assertIn("Chế độ ngữ cảnh", vietnamese.text)
-        self.assertIn("Chỉ Project", vietnamese.text)
+        self.assertIn("Dùng chat gần đây, tài liệu và bộ nhớ của Project.", vietnamese.text)
+        self.assertNotIn('id="projectSettingsMemoryMode"', vietnamese.text)
         encoded = re.search(r'id="i18n-messages">(.+?)</script>', vietnamese.text)[1]
         browser = json.loads(encoded)
         self.assertEqual(browser["Sign in"], "Đăng nhập")
@@ -48,8 +48,8 @@ class InterfaceLanguageTests(unittest.TestCase):
 
         self.client.post("/api/ui-language", data={"locale": "en"})
         english = self.client.get("/")
-        self.assertIn("Context mode", english.text)
-        self.assertIn("Project only", english.text)
+        self.assertIn("Use recent chats, documents, and memory from this project.", english.text)
+        self.assertNotIn('name="memory_mode"', english.text)
 
     def test_admin_page_uses_the_same_language_choice(self):
         self.client.post("/api/ui-language", data={"locale": "en"})
@@ -71,8 +71,8 @@ class InterfaceLanguageTests(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=2) as executor:
             results = list(executor.map(render, ("vi", "en")))
         self.assertEqual([locale for locale, _ in results], ["vi", "en"])
-        self.assertIn("Chế độ ngữ cảnh", results[0][1])
-        self.assertIn("Context mode", results[1][1])
+        self.assertIn("Dùng chat gần đây, tài liệu và bộ nhớ của Project.", results[0][1])
+        self.assertIn("Use recent chats, documents, and memory from this project.", results[1][1])
 
     def test_project_api_uses_the_ui_language(self):
         path = "/api/projects/invitations/preview"

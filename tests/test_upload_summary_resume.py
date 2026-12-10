@@ -73,7 +73,6 @@ class UploadSummaryResumeTests(unittest.TestCase):
         with patch.object(document_tools, "get_current_user_id", return_value=user_id or self.an), \
                 patch.object(document_tools, "get_current_thread_id", return_value=thread_id or self.thread), \
                 patch.object(document_tools, "get_current_project_id", return_value=project_id or ""), \
-                patch.object(document_tools, "get_current_project_memory_mode", return_value=""), \
                 patch.object(document_tools, "get_current_model_name", return_value="test-model"), \
                 patch.object(document_tools, "get_attachment_document_id", return_value=""), \
                 patch.object(document_tools, "get_current_attachment_source", return_value=""):

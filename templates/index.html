@@ -128,7 +128,7 @@
     <div id="projectWorkspaceBar">
         <div class="project-workspace-identity">
             <div class="project-workspace-name" id="projectWorkspaceName"></div>
-            <div class="auth-modal-desc" id="projectMemoryModeLabel" aria-live="polite"></div>
+            <div class="auth-modal-desc">{{ gettext("Use recent chats, documents, and memory from this project.") }}</div>
         </div>
         <div class="project-workspace-actions">
             <button class="project-tool-btn" onclick="toggleProjectFiles()">{{ gettext("Files") }}</button>
@@ -384,17 +384,8 @@
     <form id="projectSettingsForm" onsubmit="saveProjectSettings(event)">
         <fieldset class="project-settings-fields">
             <div class="auth-field">
-                <label for="projectSettingsMemoryMode">{{ gettext("Context mode") }}</label>
-                <select id="projectSettingsMemoryMode" name="memory_mode" aria-describedby="projectSettingsModeHint" onchange="updateProjectModeHint()" autofocus>
-                    {% for mode, (label, description) in project_memory_options.items() %}
-                    <option value="{{ mode }}" data-description="{{ gettext(description) }}"{% if mode == default_memory_mode %} selected{% endif %}>{{ gettext(label) }}</option>
-                    {% endfor %}
-                </select>
-                <p class="auth-modal-desc" id="projectSettingsModeHint"></p>
-            </div>
-            <div class="auth-field">
                 <label for="projectSettingsName">{{ gettext("Project name") }}</label>
-                <input id="projectSettingsName" name="name" maxlength="{{ project_name_chars }}" required>
+                <input id="projectSettingsName" name="name" maxlength="{{ project_name_chars }}" required autofocus>
             </div>
             <div class="auth-field">
                 <label for="projectSettingsDescription">{{ gettext("Description") }}</label>

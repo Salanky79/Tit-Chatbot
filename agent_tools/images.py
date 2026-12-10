@@ -12,7 +12,7 @@ from langgraph.prebuilt import InjectedState
 import config as cfg
 from agent_tools.context import (
     get_attachment_document_id, get_current_attachment_source, get_current_project_id,
-    get_current_project_memory_mode, get_current_thread_id, get_current_user_id,
+    get_current_thread_id, get_current_user_id,
 )
 from agent_tools.documents import _select_uploaded_name
 from services.i18n import gettext
@@ -25,8 +25,7 @@ logger = logging.getLogger(__name__)
 def _resolve_image(filename: str, state: dict) -> dict:
     """Prefer an explicit file, then this attachment, then the latest image result."""
     thread_id, user_id = get_current_thread_id(), get_current_user_id()
-    scope = {"user_id": user_id, "project_id": get_current_project_id() or None,
-             "current_chat_only": get_current_project_memory_mode() == "current_chat_only"}
+    scope = {"user_id": user_id, "project_id": get_current_project_id() or None}
     requested = filename.strip().strip('"\'')
     if not requested:
         document_id = get_attachment_document_id()

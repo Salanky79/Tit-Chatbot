@@ -45,7 +45,6 @@ from agent_tools.context import (
     get_current_model_name,
     get_current_personalization,
     get_current_project_id,
-    get_current_project_memory_mode,
     get_current_thread_id,
     get_current_user_id,
     set_current_model_name,

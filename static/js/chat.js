@@ -352,8 +352,6 @@
 
         if (bar) bar.classList.toggle("active", isInProject);
         if (name) name.textContent = activeProject ? activeProject.name : "";
-        const memoryLabel = document.getElementById("projectMemoryModeLabel");
-        memoryLabel.textContent = isInProject ? projectMemoryOption(activeProject.memory_mode).textContent : "";
         document.getElementById("projectSettingsButton").hidden =
             !isInProject || !["owner", "editor"].includes(activeProject.membership?.role);
         const settingsDialog = document.getElementById("projectSettingsDialog");
@@ -1017,17 +1015,6 @@
         await selectProject(project._id);
     }
 
-    function projectMemoryOption(mode) {
-        const select = document.getElementById("projectSettingsMemoryMode");
-        return Array.from(select.options).find(option => option.value === mode)
-            || select.querySelector("option[selected]");
-    }
-
-    function updateProjectModeHint() {
-        const select = document.getElementById("projectSettingsMemoryMode");
-        document.getElementById("projectSettingsModeHint").textContent = select.selectedOptions[0].dataset.description;
-    }
-
     function editProjectSettings() {
         if (!activeProjectId || !["owner", "editor"].includes(activeProject?.membership?.role)) return;
         const dialog = document.getElementById("projectSettingsDialog");
@@ -1036,10 +1023,8 @@
         fields.namedItem("name").value = activeProject.name || "";
         fields.namedItem("description").value = activeProject.description || "";
         fields.namedItem("instructions").value = activeProject.instructions || "";
-        fields.namedItem("memory_mode").value = projectMemoryOption(activeProject.memory_mode).value;
         document.getElementById("projectSettingsError").hidden = true;
         dialog.dataset.projectId = activeProjectId;
-        updateProjectModeHint();
         dialog.showModal();
     }
 

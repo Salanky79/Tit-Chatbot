@@ -227,13 +227,13 @@ def gettext(message: str, *, locale: str | None = None) -> str:
 **Trước**
 
 ```html
-<label for="projectSettingsMemoryMode">Chế độ ngữ cảnh</label>
+<label for="projectSettingsName">Tên Project</label>
 ```
 
 **Sau**
 
 ```jinja
-<label for="projectSettingsMemoryMode">{{ gettext("Context mode") }}</label>
+<label for="projectSettingsName">{{ gettext("Project name") }}</label>
 ```
 
 Trong `api/pages.py`, `jinja2.ext.i18n` thêm hỗ trợ dịch cho Jinja. `install_gettext_callables(gettext, ngettext, newstyle=True)` nối hàm dịch của ứng dụng vào template. Hàm thực thi lúc render nên locale lấy từ request đang mở trang. `newstyle=True` cho phép truyền tham số theo tên ngay trong template, ví dụ sau đây để minh họa cách dùng:
@@ -242,20 +242,10 @@ Trong `api/pages.py`, `jinja2.ext.i18n` thêm hỗ trợ dịch cho Jinja. `inst
 {{ gettext("Welcome, %(name)s!", name=user_name) }}
 ```
 
-Trang chat nạp tên ba mode từ `PROJECT_MEMORY_OPTIONS`. `N_()` đánh dấu câu cho Babel và trả lại nguyên câu gốc lúc import `config.py`. Jinja sau đó mới dịch `label` và `description` theo request. Giá trị gửi về API vẫn là mã mode, ví dụ `project_only`:
-
-```python
-# config.py, trích một lựa chọn
-DEFAULT_MEMORY_MODE: (
-    N_("Project only"),
-    N_("Use recent chats, documents, and memory from this project."),
-),
-```
+Project không còn lựa chọn chế độ. Mô tả cố định về dữ liệu dùng chung được dịch trực tiếp bằng Jinja trong [templates/index.html](../templates/index.html):
 
 ```jinja
-<option value="{{ mode }}" data-description="{{ gettext(description) }}">
-    {{ gettext(label) }}
-</option>
+{{ gettext("Use recent chats, documents, and memory from this project.") }}
 ```
 
 Các trang trả `Content-Language` bằng locale thực tế. `Cache-Control: private, no-store` hướng dẫn trình duyệt và trung gian về việc lưu response phụ thuộc vào người dùng. [api/pages.py](../api/pages.py) · [config.py](../config.py) · [Jinja i18n](https://jinja.palletsprojects.com/en/stable/extensions/#i18n-extension)

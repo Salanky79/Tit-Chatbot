@@ -6,7 +6,7 @@ Tài liệu này ghi lại kế hoạch, thiết kế dữ liệu và cách tri�
 - [A. Plan triển khai](#a-plan-triển-khai)
 - [B. Thiết kế dữ liệu](#b-thiết-kế-dữ-liệu-mongodb)
 - [C. Cách implement](#c-cách-implement-theo-từng-lớp)
-- [D. Quyền share và memory mode](#d-quyền-share-và-memory-mode)
+- [D. Quyền share và ngữ cảnh chung](#d-quyền-share-và-ngữ-cảnh-chung)
 - [E. Luồng chạy hoàn chỉnh](#e-luồng-chạy-hoàn-chỉnh)
 - [F. Kiểm thử và giới hạn hiện tại](#f-kiểm-thử-và-giới-hạn-hiện-tại)
 - [G. Phase 2 — Cải tiến Workspace, Giữ Chat Cá Nhân & Thêm Chat Vào Project](#g-phase-2--cải-tiến-workspace-giữ-chat-cá-nhân--thêm-chat-vào-project)
@@ -53,7 +53,7 @@ MongoDB là nơi giữ dữ liệu Project và quan hệ quyền truy cập. Chr
 
 | Collection | Nội dung | Các trường chính |
 |---|---|---|
-| `projects` | Một document cho mỗi Project | `_id`, `owner_id`, `name`, `description`, `instructions`, `memory_mode`, timestamps |
+| `projects` | Một document cho mỗi Project | `_id`, `owner_id`, `name`, `description`, `instructions`, timestamps |
 | `project_members` | Thành viên và lời mời | `project_id`, `user_id`, `role`, `status`, `invited_by`, `accepted_at` |
 | `project_files` | Danh sách file trong workspace và đường dẫn tải xuống | `project_id`, `document_id`, `thread_id`, `filename`, `path`, `file_type`, `uploaded_by` |
 | `long_term_memory` | Memory cá nhân hoặc fact dùng chung trong Project | Personal record có `user_id`; Project record có `project_id`, `created_by`; cả hai dùng `thread_id`, `memory`, `embedding`, `is_deleted`, `version`, timestamps |
@@ -69,7 +69,6 @@ Project Instructions là **riêng từng Project**, không phải một instruct
     "owner_id": ObjectId("..."),
     "name": "Tit-Chatbot",
     "instructions": "Luôn trả lời bằng tiếng Việt...",
-    "memory_mode": "project_only",
 }
 ```
 
@@ -83,7 +82,7 @@ Code tạo document: [storage/projects.py](../storage/projects.py#L44). Index ch
 
 File chính: [storage/projects.py](../storage/projects.py).
 
-`create_project()` tạo document Project và mặc định đặt `memory_mode` là `project_only`. Hàm `get_membership()` xác định owner hoặc trả về membership đã accept.
+`create_project()` tạo document Project không có trường chọn chế độ; mọi chat luôn dùng dữ liệu chung của Project. Hàm `get_membership()` xác định owner hoặc trả về membership đã accept.
 
 ```python
 doc = {
@@ -91,7 +90,6 @@ doc = {
     "name": clean_name,
     "description": (description or "").strip()[:500],
     "instructions": "",
-    "memory_mode": "project_only",
     "created_at": now,
     "updated_at": now,
 }
@@ -161,7 +159,7 @@ Router: [api/projects.py](../api/projects.py), được đăng ký trong [app.py
 | `GET /api/projects` | Danh sách Project user sở hữu hoặc đã accept |
 | `POST /api/projects` | Tạo Project |
 | `GET /api/projects/{project_id}` | Đọc Project và role hiện tại |
-| `PATCH /api/projects/{project_id}` | Sửa tên, mô tả, instructions, memory mode; owner/editor |
+| `PATCH /api/projects/{project_id}` | Sửa tên, mô tả, instructions; owner/editor |
 | `DELETE /api/projects/{project_id}` | Xóa toàn bộ Project; chỉ owner |
 | `GET /api/projects/{project_id}/conversations` | Liệt kê các thread thuộc Project |
 | `GET/POST /api/projects/{project_id}/members` | Xem thành viên / mời user đã đăng ký |
@@ -182,7 +180,7 @@ if not membership or not project:
     return JSONResponse({"error": "Project access denied."}, status_code=404)
 
 instructions = project.get("instructions", "")
-context = build_project_context(project_id, thread_id, user_message, memory_mode)
+context = build_project_context(project_id, thread_id, user_message)
 create_or_update_conversation(..., project_id=project_id)
 ```
 
@@ -214,17 +212,7 @@ if project_id:
     doc.metadata["scope"] = "project"
 ```
 
-Truy vấn Project mặc định lọc theo Project ID, không fallback sang user documents. Ở chế độ `current_chat_only`, truy vấn thêm `thread_id`:
-
-```python
-if project_id and current_chat_only:
-    filter_dict = {"$and": [
-        {"project_id": str(project_id)},
-        {"thread_id": thread_id},
-    ]}
-elif project_id:
-    filter_dict = {"project_id": str(project_id)}
-```
+Agent truy vấn toàn bộ tài liệu/ảnh trong Project theo `project_id`, không fallback sang user documents. Các API cần phục vụ đúng ảnh của một thread có thể dùng bộ lọc thread riêng; đây không phải lựa chọn chế độ.
 
 Các hàm tìm chunk, liệt kê file và lấy ảnh dùng cùng quy tắc scope. Chiều ngược lại, fallback RAG của chat cá nhân lọc `scope != project`, để file Project không xuất hiện trong chat cá nhân của người tải lên.
 
@@ -261,7 +249,7 @@ def remember_project_fact(fact: str) -> str:
     )
 ```
 
-Các tool personal memory trong [agent_tools/memory.py](../agent_tools/memory.py) bị chặn theo `memory_mode`, tránh tự động trộn dữ liệu cá nhân vào Project-only.
+Các tool personal memory trong [agent_tools/memory.py](../agent_tools/memory.py) luôn bị chặn trong chat Project, tránh trộn dữ liệu cá nhân vào ngữ cảnh chung.
 
 ### 6. Frontend workspace
 
@@ -293,7 +281,7 @@ Khi xóa user:
 
 ---
 
-## D. Quyền share và memory mode
+## D. Quyền share và ngữ cảnh chung
 
 ### Vai trò
 
@@ -302,22 +290,16 @@ Khi xóa user:
 | Xem chat/file và gửi tin nhắn trong Project | Có | Có | Có |
 | Tạo chat mới trong Project | Có | Có | Có |
 | Tải file Project | Có | Có | Có |
-| Sửa tên/mô tả/instructions/memory mode | Có | Có | Không |
+| Sửa tên/mô tả/instructions | Có | Có | Không |
 | Upload/xóa file và lưu/sửa/xóa Project memory | Có | Có | Không |
 | Mời, đổi role, xóa thành viên | Có | Không | Không |
 | Xóa Project | Có | Không | Không |
 
 Người được mời chỉ có quyền sau khi accept. Khi bị xóa khỏi `project_members`, API chat/history/files từ chối quyền ngay ở request tiếp theo.
 
-### Memory mode
+### Ngữ cảnh dùng chung cố định
 
-| Giá trị Mongo | Hành vi |
-|---|---|
-| `project_only` | Dùng context chat gần đây, Project memory và toàn bộ file thuộc Project; không đọc/ghi personal memory trong chat Project. |
-| `project_and_personal` | Dùng context Project và cho phép agent dùng personal memory riêng của người đang chat. |
-| `current_chat_only` | Chỉ dùng thread hiện tại và file gắn với thread; không nạp chat khác, Project memory hoặc personal memory. |
-
-File được upload vào Project vẫn là dữ liệu dùng chung cho các thành viên. `current_chat_only` chỉ thu hẹp retrieval của agent vào thread hiện tại; nó không xóa file khỏi Project.
+Mọi chat trong Project dùng context chat gần đây, Project memory và toàn bộ file thuộc Project. Không đọc/ghi personal memory hoặc áp dụng personalization cá nhân. Không còn dropdown, trường API/DB hoặc ContextVar để chọn chế độ. Xem [luồng và kiểm thử hiện tại](project-shared-context.md).
 
 ---
 
@@ -457,7 +439,7 @@ Cho phép người dùng chủ động đặt lại tiêu đề của một đo�
 ---
 
 ### B.1. Tầng Cơ Sở Dữ Liệu (`storage/conversations.py`)
-* **Địa chỉ code:** [storage/conversations.py](file:///d:/Tit-Chatbot/storage/conversations.py#L215-L235)
+* **Địa chỉ code:** [storage/conversations.py](../storage/conversations.py#L215-L235)
 * **Nhiệm vụ:**
   - Kiểm tra đầu vào: `thread_id` và `new_title` không được rỗng.
   - Cắt bớt tiêu đề tối đa 100 ký tự và loại bỏ khoảng trắng thừa.
@@ -492,7 +474,7 @@ def update_conversation_title(
 ---
 
 ### B.2. Tầng API Backend (`api/conversations.py`)
-* **Địa chỉ code:** [api/conversations.py](file:///d:/Tit-Chatbot/api/conversations.py#L94-L139)
+* **Địa chỉ code:** [api/conversations.py](../api/conversations.py#L94-L139)
 * **Route:** `PATCH /api/conversations/{thread_id}/title`
 * **Nhiệm vụ:**
   1. Lấy thông tin user hiện tại qua `get_current_user(request)`.
@@ -555,7 +537,7 @@ async def rename_conversation(thread_id: str, request: Request):
 ### B.3. Tầng Giao Diện (`templates/index.html`)
 
 #### 1. Nút hành động trên từng Item lịch sử
-* **Địa chỉ code:** [templates/index.html](file:///d:/Tit-Chatbot/templates/index.html#L3237-L3246)
+* **Địa chỉ code:** [templates/index.html](../templates/index.html#L3237-L3246)
 * Tạo nút với icon bút chì (`rename-btn`) và gắn sự kiện gọi `renameConversationPrompt(conv.thread_id, conv.title)`.
 
 ```javascript
@@ -576,7 +558,7 @@ actions.appendChild(renameBtn);
 ```
 
 #### 2. Hàm xử lý gửi yêu cầu PATCH đổi tên
-* **Địa chỉ code:** [templates/index.html](file:///d:/Tit-Chatbot/templates/index.html#L3325-L3345)
+* **Địa chỉ code:** [templates/index.html](../templates/index.html#L3325-L3345)
 * Mở hộp thoại nhập tên mới -> Gọi API `PATCH /api/conversations/${id}/title` -> Cập nhật trực tiếp DOM danh sách mà không cần tải lại toàn bộ trang.
 
 ```javascript
@@ -622,7 +604,7 @@ async function renameConversationPrompt(id, currentTitle) {
 ---
 
 ### C.1. Cấu hình TTL Index tự hủy (`storage/mongo_client.py`)
-* **Địa chỉ code:** [storage/mongo_client.py](file:///d:/Tit-Chatbot/storage/mongo_client.py#L127-L144)
+* **Địa chỉ code:** [storage/mongo_client.py](../storage/mongo_client.py#L127-L144)
 * **Cơ chế:** MongoDB background thread sẽ tự động xóa tài liệu ngay khi thời gian hiện tại vượt qua trường `expires_at`.
 
 ```python
@@ -648,7 +630,7 @@ msgs.create_index(
 ### C.2. Logic Lưu Trữ & Lọc Dữ Liệu (`storage/conversations.py`)
 
 #### 1. Tạo cuộc hội thoại tạm thời với TTL 30 ngày
-* **Địa chỉ code:** [storage/conversations.py](file:///d:/Tit-Chatbot/storage/conversations.py#L56-L62)
+* **Địa chỉ code:** [storage/conversations.py](../storage/conversations.py#L56-L62)
 * Khi `is_temporary=True`, gán cờ `is_temporary: True` và tính `expires_at = now + timedelta(days=30)`:
 
 ```python
@@ -661,7 +643,7 @@ if is_temporary:
 ```
 
 #### 2. Kế thừa hạn xóa cho tin nhắn chat
-* **Địa chỉ code:** [storage/conversations.py](file:///d:/Tit-Chatbot/storage/conversations.py#L310-L314)
+* **Địa chỉ code:** [storage/conversations.py](../storage/conversations.py#L310-L314)
 * Khi ghi tin nhắn vào `chat_messages`, nếu hội thoại thuộc loại `is_temporary`, tin nhắn cũng nhận cùng `expires_at`:
 
 ```python
@@ -673,7 +655,7 @@ msg_coll.insert_one(doc)
 ```
 
 #### 3. Ẩn hội thoại tạm thời khỏi sidebar
-* **Địa chỉ code:** [storage/conversations.py](file:///d:/Tit-Chatbot/storage/conversations.py#L112-L114)
+* **Địa chỉ code:** [storage/conversations.py](../storage/conversations.py#L112-L114)
 * Trong hàm `list_conversations`, thêm điều kiện lọc `is_temporary: {"$ne": True}` để không tải các đoạn chat tạm thời vào sidebar:
 
 ```python
@@ -685,7 +667,7 @@ query = {"user_id": oid, "is_guest": {"$ne": True}, "is_temporary": {"$ne": True
 ### C.3. Tầng API Tiếp Nhận (`api/chat.py` & `api/documents.py`)
 
 #### 1. Trong API Chat Streaming (`api/chat.py`)
-* **Địa chỉ code:** [api/chat.py](file:///d:/Tit-Chatbot/api/chat.py#L271-L278)
+* **Địa chỉ code:** [api/chat.py](../api/chat.py#L271-L278)
 * Nhận `is_temporary` từ payload JSON; nếu thread cũ đã là temporary thì tự động giữ nguyên cờ `is_temporary = True`:
 
 ```python
@@ -699,7 +681,7 @@ save_chat_message(thread_id, "user", user_message, user_id=user_id)
 ```
 
 #### 2. Trong API Upload Tài Liệu (`api/documents.py`)
-* **Địa chỉ code:** [api/documents.py](file:///d:/Tit-Chatbot/api/documents.py#L46-L51) & [L89-L94](file:///d:/Tit-Chatbot/api/documents.py#L89-L94)
+* **Địa chỉ code:** [api/documents.py](../api/documents.py#L46-L51) & [L89-L94](../api/documents.py#L89-L94)
 * Nhận `is_temporary: str = Form(default="false")`, chuyển sang boolean và cập nhật conversation:
 
 ```python
@@ -715,7 +697,7 @@ create_or_update_conversation(thread_id, "Uploaded document", user_id=user_id, i
 ### C.4. Giao Diện Người Dùng & Trạng Thái UI (`templates/index.html`)
 
 #### 1. Nút bấm kích hoạt trên Header
-* **Địa chỉ code:** [templates/index.html](file:///d:/Tit-Chatbot/templates/index.html#L2490-L2496)
+* **Địa chỉ code:** [templates/index.html](../templates/index.html#L2490-L2496)
 * Đặt nút toggle ở topbar góc phải với icon thám tử/mặt nạ ẩn danh:
 
 ```html
@@ -729,7 +711,7 @@ create_or_update_conversation(thread_id, "Uploaded document", user_id=user_id, i
 ```
 
 #### 2. Biến trạng thái & Hàm Toggle
-* **Địa chỉ code:** [templates/index.html](file:///d:/Tit-Chatbot/templates/index.html#L2763-L2782)
+* **Địa chỉ code:** [templates/index.html](../templates/index.html#L2763-L2782)
 * Khi bấm toggle, đảo trạng thái `isTemporaryChat = !isTemporaryChat`, sinh mới `threadId` và cập nhật lại giao diện:
 
 ```javascript
@@ -761,18 +743,18 @@ function updateTemporaryChatVisibility() {
 ```
 
 #### 3. Hiển thị Banner & Thông Báo Chế Độ Tạm Thời
-* **Địa chỉ code:** [templates/index.html](file:///d:/Tit-Chatbot/templates/index.html#L3420-L3435) & [L3507-L3515](file:///d:/Tit-Chatbot/templates/index.html#L3507-L3515)
+* **Địa chỉ code:** [templates/index.html](../templates/index.html#L3420-L3435) & [L3507-L3515](../templates/index.html#L3507-L3515)
 * Khi `isTemporaryChat === true`:
   - Tiêu đề màn hình chính đổi sang **Temporary chat**.
   - Placeholder của ô chat đổi sang `"Ask anything in temporary chat..."`.
   - Dòng cảnh báo bên dưới: `"For safety, we may keep a copy of this chat for up to 30 days."`.
 
 #### 4. Gửi cờ `is_temporary` khi Chat hoặc Upload File
-* **Khi upload file:** [templates/index.html L3590](file:///d:/Tit-Chatbot/templates/index.html#L3590)
+* **Khi upload file:** [templates/index.html L3590](../templates/index.html#L3590)
   ```javascript
   formData.append("is_temporary", isTemporaryChat ? "true" : "false");
   ```
-* **Khi chat:** [templates/index.html L3684](file:///d:/Tit-Chatbot/templates/index.html#L3684)
+* **Khi chat:** [templates/index.html L3684](../templates/index.html#L3684)
   ```javascript
   const response = await fetch("/api/chat/stream", {
       method: "POST",
@@ -785,7 +767,7 @@ function updateTemporaryChatVisibility() {
       })
   });
   ```
-* **Sau khi hoàn tất tin nhắn:** [templates/index.html L3754-L3761](file:///d:/Tit-Chatbot/templates/index.html#L3754-L3761)
+* **Sau khi hoàn tất tin nhắn:** [templates/index.html L3754-L3761](../templates/index.html#L3754-L3761)
   - Nếu là chat thường: Gọi `await loadConversations()` để cập nhật sidebar.
   - Nếu là chat tạm thời: **Không gọi** `loadConversations()`, và gọi `localStorage.removeItem("thread_id")` để khi F5 không khôi phục nhầm phiên tạm thời.
 

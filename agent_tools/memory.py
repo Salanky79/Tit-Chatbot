@@ -9,7 +9,6 @@ from langgraph.prebuilt import InjectedState
 
 from agent_tools._compat import tool_callable
 from agent_tools.context import (
-    get_current_project_memory_mode,
     get_current_thread_id as _get_current_thread_id,
     get_current_user_id as _get_current_user_id,
     is_project_chat,
@@ -31,7 +30,7 @@ get_current_user_id = tool_callable("get_current_user_id", _get_current_user_id)
 # =============================================================================
 
 def _allow_personal_memory() -> bool:
-    return not is_project_chat() or get_current_project_memory_mode() == "project_and_personal"
+    return not is_project_chat()
 delete_memory_by_id = tool_callable("delete_memory_by_id", _delete_memory_by_id)
 load_user_memories = tool_callable("load_user_memories", _load_user_memories)
 save_memory = tool_callable("save_memory", _save_memory)

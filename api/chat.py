@@ -262,7 +262,6 @@ def _apply_chat_context(
     selected_model: str,
     user_lang: str,
     project_id: str | None,
-    project_memory_mode: str,
     project_instructions: str,
     project_context: str,
     personalization: dict[str, Any] | None,
@@ -275,7 +274,7 @@ def _apply_chat_context(
     set_current_user_id(user_id or "")
     set_current_model_name(selected_model)
     set_current_language(user_lang)
-    set_current_project(project_id, project_memory_mode)
+    set_current_project(project_id)
     set_project_prompt_context(project_instructions, project_context)
     pers = personalization or {}
     set_current_personalization(pers.get("base_style"), pers.get("custom_instructions"))
@@ -295,7 +294,6 @@ def _chat_event_generator(
     config: dict[str, Any],
     user_lang: str = cfg.DEFAULT_LANGUAGE,
     project_id: str | None = None,
-    project_memory_mode: str = "",
     project_instructions: str = "",
     project_context: str = "",
     personalization: dict[str, Any] | None = None,
@@ -315,7 +313,6 @@ def _chat_event_generator(
         selected_model=selected_model,
         user_lang=user_lang,
         project_id=project_id,
-        project_memory_mode=project_memory_mode,
         project_instructions=project_instructions,
         project_context=project_context,
         personalization=personalization,
@@ -498,7 +495,6 @@ async def chat_stream(request: Request):
             return JSONResponse({"error": gettext("Conversation is linked to another project.")}, status_code=403)
         project_id = existing_project_id
 
-    project_memory_mode = ""
     project_instructions = ""
     project_context = ""
     if project_id:
@@ -510,9 +506,8 @@ async def chat_stream(request: Request):
             return JSONResponse({"error": gettext("Project not found or access denied.")}, status_code=404)
         if conv and not conv.get("project_id"):
             return JSONResponse({"error": gettext("This conversation is not part of that project.")}, status_code=403)
-        project_memory_mode = project.get("memory_mode", cfg.DEFAULT_MEMORY_MODE)
         project_instructions = project.get("instructions", "")
-        project_context = build_project_context(project_id, thread_id, user_message, project_memory_mode)
+        project_context = build_project_context(project_id, thread_id, user_message)
 
     is_temporary = bool(data.get("is_temporary", False)) #temporary chat
     if project_id and is_temporary:
@@ -554,7 +549,6 @@ async def chat_stream(request: Request):
         selected_model=selected_model,
         user_lang=user_lang,
         project_id=project_id,
-        project_memory_mode=project_memory_mode,
         project_instructions=project_instructions,
         project_context=project_context,
         personalization=personalization,
@@ -573,7 +567,6 @@ async def chat_stream(request: Request):
             config=config,
             user_lang=user_lang,
             project_id=project_id,
-            project_memory_mode=project_memory_mode,
             project_instructions=project_instructions,
             project_context=project_context,
             personalization=personalization,
