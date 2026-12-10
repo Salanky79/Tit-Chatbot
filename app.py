@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import uvicorn
+import socketio
 from fastapi import FastAPI, Request, UploadFile, File, Form
 from fastapi.responses import StreamingResponse, JSONResponse, FileResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -97,6 +98,7 @@ from api.projects import router as _projects_router
 from api.personalization import router as _personalization_router
 from api.plugins import router as _plugins_router
 from plugins.notion import PluginError
+from services.realtime import hub as _realtime_hub
 
 # =============================================================================
 # Khởi tạo ứng dụng, template và thư mục dữ liệu
@@ -104,6 +106,9 @@ from plugins.notion import PluginError
 logger = logging.getLogger(__name__)
 app = FastAPI()
 app.add_middleware(LocaleMiddleware)
+# Mount handles both HTTP handshakes and WebSocket upgrades, preserving the
+# FastAPI app facade used by the existing routers and tests.
+app.mount(cfg.SOCKET_IO_PATH, socketio.ASGIApp(_realtime_hub.sio, socketio_path=None))
 templates = _default_templates
 Path(cfg.UPLOAD_DIR).mkdir(exist_ok=True)
 Path(cfg.AVATAR_DIR).mkdir(exist_ok=True, parents=True)
@@ -123,6 +128,11 @@ def startup_event() -> None:
         init_db()
     except Exception as exc:
         logger.warning("Could not initialize MongoDB indexes on startup: %s", exc)
+
+
+@app.on_event("shutdown")
+async def shutdown_realtime() -> None:
+    await _realtime_hub.shutdown()
 
 
 # =============================================================================

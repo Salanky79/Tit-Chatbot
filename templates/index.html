@@ -65,7 +65,6 @@
                 </button>
             </div>
             <div id="projectList"></div>
-            <div id="projectInvitations"></div>
         </div>
 
         <div id="projectChatSection">
@@ -105,6 +104,21 @@
             <div class="topbar-title" onclick="newChat()" style="cursor: pointer;" title="{{ gettext('Home / New chat') }}">Tit Chatbot</div>
         </div>
         <div class="topbar-right">
+            <div class="project-notifications" id="projectNotifications" data-socket-path="{{ socket_io_path }}" hidden>
+                <button type="button" class="notification-trigger" id="notificationButton" aria-label="{{ gettext('Notifications') }}" title="{{ gettext('Notifications') }}" aria-expanded="false" aria-controls="notificationPanel">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+                    <span class="notification-badge" id="notificationBadge" aria-hidden="true" hidden></span>
+                </button>
+                <section class="notification-panel" id="notificationPanel" role="region" aria-labelledby="notificationTitle" hidden>
+                    <div class="notification-heading">
+                        <h2 id="notificationTitle">{{ gettext('Notifications') }}</h2>
+                        <button type="button" class="notification-close" id="notificationClose" aria-label="{{ gettext('Close') }}">&times;</button>
+                    </div>
+                    <p class="notification-status" id="notificationStatus" role="status"></p>
+                    <button type="button" class="project-tool-btn" id="notificationRetry" hidden>{{ gettext('Try again') }}</button>
+                    <div id="notificationList"></div>
+                </section>
+            </div>
             <div class="status" id="status">{{ gettext("Ready") }}</div>
             {% include "_language_selector.html" %}
             <div id="topbarUserArea"></div>
@@ -211,6 +225,8 @@
 {% include "_plugins.html" %}
 <script src="{{ static_url('js/plugins.js') }}"></script>
 <script src="{{ static_url('js/image-tools.js') }}" data-settings='{{ image_tool_settings|tojson }}'></script>
+<script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+<script src="{{ static_url('js/notifications.js') }}"></script>
 <script src="{{ static_url('js/chat.js') }}"></script>
 
 <!-- Auth Modal -->

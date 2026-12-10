@@ -40,6 +40,8 @@ class InterfaceLanguageTests(unittest.TestCase):
         encoded = re.search(r'id="i18n-messages">(.+?)</script>', vietnamese.text)[1]
         browser = json.loads(encoded)
         self.assertEqual(browser["Sign in"], "Đăng nhập")
+        self.assertEqual(browser["No pending invitations."], "Không có lời mời đang chờ.")
+        self.assertEqual(browser["Notifications: %(count)s pending invitations"], "Thông báo: %(count)s lời mời đang chờ")
         self.assertEqual(browser["Download image"], "Tải ảnh xuống")
         self.assertEqual(browser["Updated the role for %(name)s."], "Đã cập nhật quyền của %(name)s.")
         self.assertNotIn("Your Tit Chatbot verification code is: %(code)s", browser)

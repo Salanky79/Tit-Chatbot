@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 
 from api.compat import AppValueProxy, app_callable, app_value
+from services.realtime import hub as realtime_hub
 from api.dependencies import (
     AUTH_CHALLENGE_COOKIE,
     _begin_email_verification,
@@ -199,6 +200,7 @@ async def auth_signout(request: Request):
     session_id = _session_id_from_request(request)
     if session_id:
         delete_session(session_id)
+        await realtime_hub.revoke_session(session_id)
     cancel_challenge(request.cookies.get(AUTH_CHALLENGE_COOKIE))
     response = JSONResponse({"success": True, "message": gettext("Signed out successfully.")})
     response.delete_cookie(key=cfg.SESSION_COOKIE, path="/")

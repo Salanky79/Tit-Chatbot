@@ -17,6 +17,8 @@ from pydantic import BaseModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 
 from api.compat import AppValueProxy, app_callable, app_value
+from services.realtime import hub as realtime_hub
+from services.project_events import publish_project_change, snapshot_user_audiences
 from api.dependencies import (
     _admin_api_error,
     _delete_user_avatars,
@@ -91,6 +93,8 @@ async def admin_set_user_status(user_id: str, request: Request):
         if user_id.lower() == str(admin["id"]).lower() and not data["is_active"]:
             raise ValueError("You cannot disable your own account.")
         user = set_user_active(user_id, data["is_active"])
+        if not data["is_active"]:
+            await realtime_hub.revoke_user(user_id)
         return {"success": True, "user": _serialize_user(user)}
     except ValueError as exc:
         return JSONResponse({"success": False, "error": str(exc)}, status_code=400)
@@ -113,6 +117,7 @@ async def admin_delete_user(user_id: str, request: Request):
     try:
         # Khóa tài khoản và thu hồi session trước để có thể thử lại nếu dọn dữ liệu lỗi.
         set_user_active(user_id, False)
+        await realtime_hub.revoke_user(user_id)
     except ValueError as exc:
         return JSONResponse({"success": False, "error": str(exc)}, status_code=400)
     except Exception:
@@ -122,6 +127,7 @@ async def admin_delete_user(user_id: str, request: Request):
             status_code=500,
         )
 
+    audiences = await snapshot_user_audiences(user_id)
     try:
         thread_ids = list_user_thread_ids(user_id)
         checkpoints_deleted = delete_user_checkpoints(thread_ids)
@@ -129,6 +135,9 @@ async def admin_delete_user(user_id: str, request: Request):
         _delete_user_avatars(user_id)
         deleted_user = delete_user(user_id)
     except Exception:
+        # A cascade can fail after some Projects have already been removed.
+        for project_id, audience in audiences.items():
+            await publish_project_change(project_id, "user_deleted", audience=audience, include_invitees=True)
         logger.exception("Could not complete deletion for user %s", user_id)
         return JSONResponse(
             {
@@ -140,6 +149,8 @@ async def admin_delete_user(user_id: str, request: Request):
             status_code=500,
         )
 
+    for project_id, audience in audiences.items():
+        await publish_project_change(project_id, "user_deleted", audience=audience, include_invitees=True)
     cleanup["checkpoints_deleted"] = checkpoints_deleted
     return {
         "success": True,

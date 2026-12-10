@@ -19,7 +19,7 @@ Hệ thống được thiết kế hướng tới khả năng tự chủ của A
 |---|---|---|
 | Điểm chạy | [app.py](app.py) | Nạp môi trường, tạo app, phục vụ static và đăng ký router |
 | HTTP API | [api/](api/) | Đọc request, xác thực/quyền truy cập và trả response |
-| Nghiệp vụ | [services/](services/) | RAG, tóm tắt, context, email, OTP, retry và thông báo SSE |
+| Nghiệp vụ | [services/](services/) | RAG, tóm tắt, context, email, OTP, retry và thông báo Project qua Socket.IO |
 | Persistence | [storage/](storage/) | MongoDB, bộ lọc dữ liệu, index và thao tác lưu/đọc |
 | Agent | [agent.py](agent.py), [agent_tools/](agent_tools/) | Đồ thị LangGraph, công cụ và context của request |
 | Prompt | [prompts/](prompts/) | Nội dung hướng dẫn và schema prompt cho model |
@@ -35,12 +35,20 @@ JavaScript được tải bằng classic script tại đúng vị trí giữa DO
 
 Các facade [tools.py](tools.py), [storage/database.py](storage/database.py) và [api/compat.py](api/compat.py) giữ các export/điểm patch cũ. Cần kiểm tra nơi sử dụng trước khi xóa một import có vẻ không được gọi trực tiếp.
 
+Thông báo lời mời Project dùng Socket.IO: backend phát event sau thao tác, FE cập
+nhật chuông và số lời mời đang chờ. Cài dependency từ `requirements.txt` trước khi
+chạy `python app.py`, hoặc chạy `python -m uvicorn app:app --workers 1`.
+Realtime hiện hỗ trợ **một tiến trình backend**, chưa hỗ trợ nhiều worker/replica.
+SSE streaming câu trả lời chat vẫn dùng luồng riêng. Xem [thiết kế, API và kiểm tra
+thông báo Project](research/project-notifications.md).
+
 Kiểm tra sau khi tổ chức hoặc di chuyển code:
 
 ```powershell
 python -m unittest discover -s tests -q
 python -m unittest discover -s evaluation/rag_eval/tests -q
 node --check static/js/chat.js
+node --check static/js/notifications.js
 node --check static/js/admin.js
 ```
 
@@ -237,7 +245,7 @@ flowchart TD
 Khi người dùng yêu cầu tóm tắt toàn bộ file (ví dụ sách, tiểu luận, giáo trình):
 1. Tool `summarize_uploaded_document` kiểm tra tên file cần tóm tắt trong thread hiện tại và tiếp nhận tham số `target_language: str = "auto"`.
 2. Hàm `get_document_chunks` đọc **toàn bộ các chunk** của file trong ChromaDB (sắp xếp tuần tự theo `page`, `start_index`, `chunk_index`), không dùng similarity search để tránh bỏ sót thông tin.
-3. Chuyển giao các chunk cho pipeline [`summarize_documents`](summarization.py):
+3. Chuyển giao các chunk cho pipeline [`summarize_documents`](services/summarization.py):
    - **Tách biệt ngữ cảnh tuyệt đối (Step 3):** Hàm `validate_and_isolate_summarization_context` lọc sạch các chunk, chỉ truyền nội dung tài liệu và metadata trang vào pipeline, **tuyệt đối không đưa lịch sử chat vào**.
    - **Tự động bảo toàn ngôn ngữ gốc (`target_language="auto"`):** Nếu tài liệu gốc là tiếng Anh, bản tóm tắt được viết bằng tiếng Anh chuẩn xác; nếu tài liệu là tiếng Việt, viết bằng tiếng Việt. Nếu người dùng chỉ định rõ ngôn ngữ (ví dụ: *"tóm tắt bằng tiếng Việt"*), tool truyền `target_language="Vietnamese"`.
    - **Cơ chế Thích ứng (Single-Pass Stuffing):** Nếu tài liệu vừa và nhỏ ($\le 4.500$ tokens input budget, như bài tiểu luận ngắn), hệ thống thực hiện tóm tắt trong **1 lượt gọi LLM duy nhất**, hoàn thành chỉ trong ~4-6 giây.

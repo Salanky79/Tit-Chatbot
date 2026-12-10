@@ -3,23 +3,23 @@
 | Tầng | File Path | Vai trò chính trong luồng Projects |
 | :--- | :--- | :--- |
 | **App Entry** | [`app.py`](../app.py#L136) | Mount routers `projects`, `conversations`, `chat`, `documents` và khởi tạo Mongo indexes. |
-| **Storage Core** | [`storage/projects.py`](../storage/projects.py#L1-L567) | CRUD Project, RBAC (`get_membership`, `can_edit_project`), cascade `delete_project`, mời/duyệt token SHA-256, `project_update_state`, `project_files`, `project_memory`. |
+| **Storage Core** | [`storage/projects.py`](../storage/projects.py) | CRUD Project, RBAC (`get_membership`, `can_edit_project`), cascade `delete_project`, mời/duyệt token SHA-256, `project_event_audience`, `project_files`, `project_memory`. |
 | **Storage Indexes** | [`storage/mongo_client.py`](../storage/mongo_client.py#L148-L189) | Định nghĩa toàn bộ indexes cho `projects`, `project_members`, `project_files`, `conversations`, `chat_messages`, `long_term_memory`. |
 | **Storage Chat** | [`storage/conversations.py`](../storage/conversations.py#L29-L655) | Phân tách chat cá nhân/Project, giữ `user_id` là creator gốc + `last_actor_id`, gán `sender_id`, `assign_conversation_to_project`, `search_user_conversations`. |
 | **Storage Memory** | [`storage/memories.py`](../storage/memories.py#L47-L373) | `_memory_scope_filter` tách biệt `project_id` vs `user_id`; `clear_user_memories` bảo toàn memory của Project. |
 | **Storage Users** | [`storage/users.py`](../storage/users.py#L260-L304) | Xóa tài khoản chỉ xóa hội thoại cá nhân, giữ lại hội thoại user đã tạo trong Project của người khác. |
-| **API Projects** | [`api/projects.py`](../api/projects.py#L1-L391) | 19 REST + SSE endpoints quản lý Project, lời mời, thành viên và files dùng chung. |
+| **API Projects** | [`api/projects.py`](../api/projects.py) | 18 REST endpoints quản lý Project, lời mời, thành viên và files dùng chung. |
 | **API Chat** | [`api/chat.py`](../api/chat.py#L247-L529) | Validate membership, chặn temporary chat trong Project, dựng `project_context`, bind `ContextVar` vào `stream_ctx`. |
 | **API Conversations** | [`api/conversations.py`](../api/conversations.py#L49-L315) | Kiểm tra quyền quản lý hội thoại (`_can_manage_project_conversation`), resolve `sender_name` khi tải lịch sử, chuyển chat vào Project, tìm kiếm liên Project. |
 | **API Documents** | [`api/documents.py`](../api/documents.py#L57-L170) | Kiểm tra quyền `owner`/`editor` khi upload vào Project, đánh index vector theo `project_id` và ghi `project_files`. |
-| **Service SSE** | [`services/project_events.py`](../services/project_events.py#L1-L51) | Stream SSE phát hiện thay đổi quyền/project theo SHA-256 state hash. |
+| **Service Project events** | [`services/project_events.py`](../services/project_events.py) | Phát event sau thay đổi Project; Socket.IO runtime tại [services/realtime.py](../services/realtime.py). |
 | **Service Context** | [`services/project_context.py`](../services/project_context.py#L1-L79) | Tổng hợp ngữ cảnh tối đa 9,000 ký tự từ các thread cùng Project và top 5 Project Memories. |
 | **Service RAG** | [`services/rag.py`](../services/rag.py#L263-L897) | Filter RAG/Image theo `project_id` và `current_chat_only`, xóa file Project, migrate chunks từ chat cá nhân sang Project. |
 | **Service Email** | [`services/email_service.py`](../services/email_service.py#L67-L121) | Gửi email HTML + text lời mời Project qua SMTP với link `#project-invite=...`. |
 | **Service Summary** | [`services/summary_jobs.py`](../services/summary_jobs.py#L54) | Lưu `project_id` vào context của các tác vụ tóm tắt tài liệu dài (`summary_jobs`). |
 | **Agent & Tools** | [`agent.py`](../agent.py#L200-L285) | Inject `[Instructions for this project]` + `[Relevant context from this project only]`, tắt Personalization cá nhân. |
 | **Agent Context & Tools** | [`agent_tools/context.py`](../agent_tools/context.py#L1-L113)<br>[`agent_tools/project_memory.py`](../agent_tools/project_memory.py#L1-L155)<br>[`agent_tools/memory.py`](../agent_tools/memory.py#L33-L34)<br>[`agent_tools/documents.py`](../agent_tools/documents.py#L55-L239) | Truyền `ContextVar` xuống tools; cung cấp `remember_project_fact`, `search_project_facts`, `update_project_fact`, `forget_project_fact`; khóa/mở personal memory theo `memory_mode`. |
-| **Frontend UI** | [`templates/index.html`](../templates/index.html#L58-L439) | Sidebar Project, Workspace bar, Files panel, SSE client, Invitation banner/modal, Members modal, Add-to-Project modal. |
+| **Frontend UI** | [`templates/index.html`](../templates/index.html) | Sidebar Project, Workspace bar, Files panel, Socket.IO client, chuông Thông báo, Invitation modal, Members modal, Add-to-Project modal. |
 
 ---
 
@@ -135,7 +135,7 @@ erDiagram
     - Nếu không: lọc theo `{"project_id": project_id}` trên toàn Project.
     - Không fallback về lọc cá nhân `user_id` khi `project_id` tồn tại, tránh rò rỉ tài liệu riêng tư của thành viên vào Project.
 - **Bảo vệ Path Traversal khi tải hoặc xóa file vật lý**:
-  - Endpoint download [`api/projects.py#L348-L364`](../api/projects.py#L348-L364) và hàm xóa [`storage/projects.py#L247-L259`](../storage/projects.py#L247-L259) luôn `.resolve()` đường dẫn và kiểm tra `file_path.is_relative_to(upload_root)` (nằm trong thư mục `uploads/`).
+  - Endpoint download [`api/projects.py`](../api/projects.py) và hàm xóa [`storage/projects.py`](../storage/projects.py) luôn `.resolve()` đường dẫn và kiểm tra `file_path.is_relative_to(upload_root)` (nằm trong thư mục `uploads/`).
   - Hàm `delete_project_document` ([`services/rag.py#L712-L730`](../services/rag.py#L712-L730)) xóa file vật lý trên đĩa **trước**, nếu thất bại sẽ raise `RuntimeError` và giữ nguyên vector chunks trong ChromaDB để tránh mất liên kết đồng bộ.
 
 ---
@@ -144,7 +144,7 @@ erDiagram
 
 ### 3.1. Ma trận Phân quyền theo Vai trò
 
-Hệ thống định nghĩa 3 vai trò thực tế tại [`storage/projects.py#L19`](../storage/projects.py#L19) và [`storage/projects.py#L163-L182`](../storage/projects.py#L163-L182):
+Hệ thống định nghĩa 3 vai trò thực tế tại [`storage/projects.py`](../storage/projects.py) và [`storage/projects.py`](../storage/projects.py):
 
 - `owner`: Xác định động bằng `project.owner_id == user_oid` (không lưu trong `project_members`).
 - `editor`: Bản ghi `project_members` có `status="accepted"`, `role="editor"`.
@@ -152,16 +152,16 @@ Hệ thống định nghĩa 3 vai trò thực tế tại [`storage/projects.py#L
 
 | Hành động / API | `owner` | `editor` | `chat_only` | Người ngoài / `invited` | Ghi chú nguồn |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| Xem thông tin Project, danh sách chat, lịch sử chat | Có | Có | Có | Không (`404`) | [`api/projects.py#L189-L252`](../api/projects.py#L189-L252) |
-| Xem danh sách thành viên (`GET /members`) | Đầy đủ + pending + expired | Chỉ thành viên `accepted` | Chỉ thành viên `accepted` | Không (`404`) | [`storage/projects.py#L320-L336`](../storage/projects.py#L320-L336) |
-| Chỉnh sửa tên, mô tả, Instructions, `memory_mode` | Có | Có | Không (`403`) | Không (`404`) | [`storage/projects.py#L179-L214`](../storage/projects.py#L179-L214) |
-| Xóa vĩnh viễn Project (`DELETE /projects/{id}`) | Có | Không (`403`) | Không (`403`) | Không | [`storage/projects.py#L217-L227`](../storage/projects.py#L217-L227) |
-| Mời thành viên, đổi role, xóa thành viên | Có | Không (`403`) | Không (`403`) | Không | [`api/projects.py#L266-L324`](../api/projects.py#L266-L324) |
+| Xem thông tin Project, danh sách chat, lịch sử chat | Có | Có | Có | Không (`404`) | [`api/projects.py`](../api/projects.py) |
+| Xem danh sách thành viên (`GET /members`) | Đầy đủ + pending + expired | Chỉ thành viên `accepted` | Chỉ thành viên `accepted` | Không (`404`) | [`storage/projects.py`](../storage/projects.py) |
+| Chỉnh sửa tên, mô tả, Instructions, `memory_mode` | Có | Có | Không (`403`) | Không (`404`) | [`storage/projects.py`](../storage/projects.py) |
+| Xóa vĩnh viễn Project (`DELETE /projects/{id}`) | Có | Không (`403`) | Không (`403`) | Không | [`storage/projects.py`](../storage/projects.py) |
+| Mời thành viên, đổi role, xóa thành viên | Có | Không (`403`) | Không (`403`) | Không | [`api/projects.py`](../api/projects.py) |
 | Gửi tin nhắn chat trong Project (`/chat/stream`) | Có | Có | Có | Không (`404`) | [`api/chat.py#L470-L481`](../api/chat.py#L470-L481) |
 | Ghim / Đổi tên / Xóa một conversation trong Project | Mọi chat | Mọi chat | **Chỉ chat do chính mình tạo** (`conv.user_id == user.id`) | Không (`403`) | [`api/conversations.py#L49-L62`](../api/conversations.py#L49-L62) |
 | Chuyển chat cá nhân vào Project (`POST /conversations/{id}/project`) | Có | Có | Không (`403`) | Không | [`api/conversations.py#L268-L315`](../api/conversations.py#L268-L315) |
-| Upload file vào Project / Xóa file Project | Có | Có | Không (`403`) | Không | [`api/documents.py#L57-L170`](../api/documents.py#L57-L170), [`api/projects.py#L367-L390`](../api/projects.py#L367-L390) |
-| Tải xuống & Hỏi đáp RAG trên Project files | Có | Có | Có | Không | [`api/projects.py#L348-L365`](../api/projects.py#L348-L365) |
+| Upload file vào Project / Xóa file Project | Có | Có | Không (`403`) | Không | [`api/documents.py#L57-L170`](../api/documents.py#L57-L170), [`api/projects.py`](../api/projects.py) |
+| Tải xuống & Hỏi đáp RAG trên Project files | Có | Có | Có | Không | [`api/projects.py`](../api/projects.py) |
 | Tìm kiếm (`search_project_facts`) | Có | Có | Có | Không | [`agent_tools/project_memory.py#L81-L92`](../agent_tools/project_memory.py#L81-L92) |
 | Lưu / Sửa / Xóa Project fact (`remember`/`update`/`forget`) | Có | Có | Không (trả thông báo từ chối) | Không | [`agent_tools/project_memory.py#L58-L155`](../agent_tools/project_memory.py#L58-L155) |
 
@@ -188,9 +188,9 @@ def _can_manage_project_conversation(conv: dict, user: dict | None) -> bool:
 
 ## 4. Luồng 1: Vòng đời Project (Tạo, Cập nhật & Cascade Delete)
 
-1. **Tạo Project ([`storage/projects.py#L103-L123`](../storage/projects.py#L103-L123))**: Giới hạn `name[:100]` (bắt buộc không rỗng), `description[:500]`, mặc định `instructions=""` và `memory_mode="project_only"`.
-2. **Cập nhật Project ([`storage/projects.py#L190-L214`](../storage/projects.py#L190-L214))**: Kiểm tra `can_edit_project(project_id, user_id)`. Chỉ chấp nhận `name[:100]`, `description[:500]`, `instructions[:8000]`, `memory_mode` thuộc `{"project_only", "project_and_personal", "current_chat_only"}`.
-3. **Xóa Project Cascade ([`storage/projects.py#L217-L265`](../storage/projects.py#L217-L265))**: Chỉ `owner` mới được phép xóa. Hệ thống dọn sạch đồng bộ toàn bộ 9 loại tài nguyên liên quan theo trình tự:
+1. **Tạo Project ([`storage/projects.py`](../storage/projects.py))**: Giới hạn `name[:100]` (bắt buộc không rỗng), `description[:500]`, mặc định `instructions=""` và `memory_mode="project_only"`.
+2. **Cập nhật Project ([`storage/projects.py`](../storage/projects.py))**: Kiểm tra `can_edit_project(project_id, user_id)`. Chỉ chấp nhận `name[:100]`, `description[:500]`, `instructions[:8000]`, `memory_mode` thuộc `{"project_only", "project_and_personal", "current_chat_only"}`.
+3. **Xóa Project Cascade ([`storage/projects.py`](../storage/projects.py))**: Chỉ `owner` mới được phép xóa. Hệ thống dọn sạch đồng bộ toàn bộ 9 loại tài nguyên liên quan theo trình tự:
 
 ```mermaid
 flowchart TD
@@ -214,7 +214,7 @@ flowchart TD
 
 ### 5.1. Máy trạng thái Thành viên (`project_members`)
 
-Trạng thái thực tế trong DB chỉ lưu 3 giá trị (`invited`, `accepted`, `declined`). Riêng trạng thái `expired` không lưu cứng trong DB mà được [`_member_public()`](../storage/projects.py#L58-L65) tính động khi đọc nếu `status == "invited"` và `expires_at <= now` (giúp membership đã `accepted` không bao giờ bị xóa nhầm bởi TTL index).
+Trạng thái thực tế trong DB chỉ lưu 3 giá trị (`invited`, `accepted`, `declined`). Riêng trạng thái `expired` không lưu cứng trong DB mà được [`_member_public()`](../storage/projects.py) tính động khi đọc nếu `status == "invited"` và `expires_at <= now` (giúp membership đã `accepted` không bao giờ bị xóa nhầm bởi TTL index).
 
 ```mermaid
 stateDiagram-v2
@@ -277,17 +277,17 @@ sequenceDiagram
     API-->>UI_Guest: {success: true, project_id}
     UI_Guest->>UI_Guest: queueProjectRefresh(true) va selectProject(project_id)
 
-    Note over Guest,UI_Guest: Kenh B - Guest nhan truc tiep trong sidebar app
-    UI_Guest->>API: GET /api/projects (hoac SSE projects_changed kich hoat)
+    Note over Guest,UI_Guest: Kenh B - Guest mo chuong Thong bao trong app
+    UI_Guest->>API: GET /api/projects/invitations (tai trang hoac nhan event)
     API->>Storage: list_pending_invitations(user_id)
-    Guest->>UI_Guest: Nhan Accept/Decline tren sidebar
+    Guest->>UI_Guest: Nhan Accept/Decline trong Thong bao
     UI_Guest->>API: POST /api/projects/invitations/{invitation_id}/accept
     API->>Storage: respond_to_invitation() cung $unset invitation_token_hash
 ```
 
 ### 5.3. Diễn giải Từng Bước & Code Chi tiết
 
-#### Bước 1: Owner gửi lời mời từ Modal Thành viên ([`static/js/chat.js#L1132-L1187`](../static/js/chat.js#L1132-L1187))
+#### Bước 1: Owner gửi lời mời từ Modal Thành viên ([`static/js/chat.js`](../static/js/chat.js))
 - Khi Owner mở `#projectMembersModal` và submit form `#projectInviteForm`, hàm `submitProjectInvitation()` đọc `identifier` (email hoặc username), `role` (`"editor"` hoặc `"chat_only"`), và `expiry_days` (`1`, `3`, `7`, `14`, `30`).
 - Hàm gọi `runProjectMemberAction(state, "", "POST", {identifier, role, expiry_days}, ...)` gửi tới `POST /api/projects/{project_id}/members`.
 - Sau khi thành công:
@@ -295,7 +295,7 @@ sequenceDiagram
   - Hiển thị phản hồi rõ gửi email thành công hay thất bại (nếu SMTP lỗi vẫn báo Owner copy link hoặc nhắc Guest xem trong app).
   - Tự động nhắc: *"Gửi lại sẽ vô hiệu hóa link cũ"* vì mỗi lần mời mới sẽ ghi đè `invitation_token_hash`.
 
-#### Bước 2: Route API validate URL & gửi Email fallback ([`api/projects.py#L50-L56`](../api/projects.py#L50-L56), [`api/projects.py#L268-L300`](../api/projects.py#L268-L300))
+#### Bước 2: Route API validate URL & gửi Email fallback ([`api/projects.py`](../api/projects.py), [`api/projects.py`](../api/projects.py))
 1. **Kiểm tra cấu hình URL trước khi ghi DB**: Gọi `_invitation_url(request, "")` ngay đầu request để đảm bảo `PUBLIC_APP_URL` hợp lệ (`http`/`https`, không chứa query/fragment/userinfo) trước khi tạo token.
 2. **Đưa token vào URL Hash Fragment (`#project-invite=`)**:
 ```python
@@ -310,12 +310,12 @@ def _invitation_url(request: Request, token: str) -> str:
 
 3. **Tách biệt tạo lời mời DB và gửi email SMTP**: Nếu `send_project_invitation()` ([`services/email_service.py#L67-L90`](../services/email_service.py#L67-L90)) ném exception (do chưa cấu hình SMTP hoặc lỗi mạng), API chỉ log warning và **vẫn trả `201 Created`** kèm `invitation_url` và `email_sent: False` để lời mời không bị mất.
 
-#### Bước 3: Lưu DB an toàn, băm SHA-256 & chống Race Condition ([`storage/projects.py#L52-L65`](../storage/projects.py#L52-L65), [`storage/projects.py#L273-L317`](../storage/projects.py#L273-L317))
+#### Bước 3: Lưu DB an toàn, băm SHA-256 & chống Race Condition ([`storage/projects.py`](../storage/projects.py), [`storage/projects.py`](../storage/projects.py))
 - Validate theo thứ tự: Project tồn tại & `owner_id == inviter_oid` -> `role in {"editor", "chat_only"}` -> `expiry_days in {1, 3, 7, 14, 30}` -> tìm user active theo `email` hoặc `username` (lowercase) -> chặn tự mời chính mình -> chặn người đã là `accepted`.
 - Sinh `token = secrets.token_urlsafe(32)` (256-bit entropy) nhưng **chỉ lưu bản băm SHA-256** (`invitation_token_hash`) qua `_token_hash()`, token gốc chỉ trả về một lần trong dictionary kết quả rồi bị `member.pop("invitation_token")` ở tầng API.
 - Dùng `find_one_and_update(..., filter={"project_id": project_oid, "user_id": target_oid, "status": {"$ne": "accepted"}}, upsert=True)`:
   - Cho phép Owner **gửi lại/mời lại** nếu lời mời trước đang `invited`, `declined`, hoặc `expired`, tự động ghi đè token hash mới và `expires_at` mới.
-  - Nếu có race condition (Guest vừa bấm Accept đúng tích tắc Owner bấm Invite) làm đụng unique index `(project_id, user_id)` và ném `DuplicateKeyError`, code bắt ngoại lệ và báo lỗi user đã là thành viên ([`storage/projects.py#L301-L317`](../storage/projects.py#L301-L317)):
+  - Nếu có race condition (Guest vừa bấm Accept đúng tích tắc Owner bấm Invite) làm đụng unique index `(project_id, user_id)` và ném `DuplicateKeyError`, code bắt ngoại lệ và báo lỗi user đã là thành viên ([`storage/projects.py`](../storage/projects.py)):
 ```python
     token = secrets.token_urlsafe(32)
     try:
@@ -332,17 +332,17 @@ def _invitation_url(request: Request, token: str) -> str:
         raise ValueError("This user is already a project member.") from exc
 ```
 
-#### Bước 4: Guest mở Link Mời & Xác thực Preview ([`static/js/chat.js#L1234-L1279`](../static/js/chat.js#L1234-L1279), [`api/projects.py#L129-L146`](../api/projects.py#L129-L146), [`storage/projects.py#L377-L393`](../storage/projects.py#L377-L393))
+#### Bước 4: Guest mở Link Mời & Xác thực Preview ([`static/js/chat.js`](../static/js/chat.js), [`api/projects.py`](../api/projects.py), [`storage/projects.py`](../storage/projects.py))
 1. Ngay khi load trang, `captureProjectInvitationLink()` đọc `project-invite` từ `location.hash`, cất vào `pendingProjectInvitationToken` và `sessionStorage("pending_project_invitation")`, rồi xóa tham số này khỏi URL bằng `history.replaceState` để không lộ token trên thanh địa chỉ hoặc khi reload.
 2. `showProjectInvitationLink()` mở `#projectInvitationModal`:
    - Nếu chưa đăng nhập: giữ token trong `sessionStorage`, yêu cầu đăng nhập đúng tài khoản được mời.
    - Sau khi có `currentUser`: gọi `POST /api/projects/invitations/preview`.
-3. Backend [`preview_project_invitation()`](../storage/projects.py#L377-L393) băm SHA-256 token gửi lên và truy vấn **ràng buộc theo cả `invitation_token_hash` lẫn `user_id == current_user` và `status == "invited"`**:
+3. Backend [`preview_project_invitation()`](../storage/projects.py) băm SHA-256 token gửi lên và truy vấn **ràng buộc theo cả `invitation_token_hash` lẫn `user_id == current_user` và `status == "invited"`**:
    - Nếu người đăng nhập là tài khoản khác -> trả `None` -> API trả `404` (không để lộ tên Project hay bất kỳ thông tin nào cho tài khoản sai).
    - Nếu đã quá hạn `_invitation_expiry(row) <= _now()` -> `raise ValueError` -> API trả `410 Gone`.
 
-#### Bước 5: Chấp nhận / Từ chối & Hủy Token Atomic ([`storage/projects.py#L360-L407`](../storage/projects.py#L360-L407), [`api/projects.py#L149-L188`](../api/projects.py#L149-L188))
-- **Qua Link (`respond_to_invitation_token`)** ([`storage/projects.py#L396-L407`](../storage/projects.py#L396-L407)):
+#### Bước 5: Chấp nhận / Từ chối & Hủy Token Atomic ([`storage/projects.py`](../storage/projects.py), [`api/projects.py`](../api/projects.py))
+- **Qua Link (`respond_to_invitation_token`)** ([`storage/projects.py`](../storage/projects.py)):
 ```python
 def respond_to_invitation_token(token: str, user_id: str, accept: bool) -> str | None:
     invitation = preview_project_invitation(token, user_id)
@@ -358,59 +358,58 @@ def respond_to_invitation_token(token: str, user_id: str, accept: bool) -> str |
     return invitation["project_id"] if result.modified_count == 1 else None
 ```
 
-- **Qua danh sách chờ trong ứng dụng (`respond_to_invitation`)** ([`storage/projects.py#L360-L374`](../storage/projects.py#L360-L374)):
-  - Khi user đang mở sẵn app, [`list_pending_invitations()`](../storage/projects.py#L339-L352) trả về các lời mời còn hạn; user bấm Accept/Decline ngay trên sidebar (`respondProjectInvite()` tại [`static/js/chat.js#L1207-L1231`](../static/js/chat.js#L1207-L1231)) gọi `POST /api/projects/invitations/{invitation_id}/accept` hoặc `/decline`.
+- **Qua danh sách chờ trong ứng dụng (`respond_to_invitation`)** ([`storage/projects.py`](../storage/projects.py)):
+  - Khi user đang mở sẵn app, [`list_pending_invitations()`](../storage/projects.py) trả về các lời mời còn hạn; user bấm Accept/Decline trong panel Thông báo (`respondProjectInvite()` tại [`static/js/chat.js`](../static/js/chat.js)) gọi `POST /api/projects/invitations/{invitation_id}/accept` hoặc `/decline`.
   - Cả hai hàm `respond_to_invitation` và `respond_to_invitation_token` đều dùng bộ lọc `status == "invited"` + `**_valid_invitation(now)` và thực hiện **`$unset: {"invitation_token_hash": ""}`** trong cùng một lệnh `update_one` -> đảm bảo token chỉ dùng được **đúng 1 lần**, không thể replay link email sau khi đã xử lý trong app hoặc ngược lại.
-- Sau khi `respondProjectInvitationLink(accept)` thành công ([`static/js/chat.js#L1301-L1326`](../static/js/chat.js#L1301-L1326)), UI đóng modal, xóa `sessionStorage`, gọi `queueProjectRefresh(true)`, và nếu `accept == true` thì gọi `selectProject(data.project_id)` mở thẳng vào Project mới.
+- Sau khi `respondProjectInvitationLink(accept)` thành công ([`static/js/chat.js`](../static/js/chat.js)), UI đóng modal, xóa `sessionStorage`, gọi `queueProjectRefresh(true)`, và nếu `accept == true` thì gọi `selectProject(data.project_id)` mở thẳng vào Project mới.
 
-#### Bước 6: Quản lý Thành viên sau khi mời ([`static/js/chat.js#L1045-L1130`](../static/js/chat.js#L1045-L1130), [`api/projects.py#L303-L325`](../api/projects.py#L303-L325))
+#### Bước 6: Quản lý Thành viên sau khi mời ([`static/js/chat.js`](../static/js/chat.js), [`api/projects.py`](../api/projects.py))
 - **Danh sách hiển thị**: `GET /api/projects/{project_id}/members` trả danh sách owner + toàn bộ `project_members`.
 - **Đổi quyền (`PATCH /members/{member_id}`)**: Chỉ `owner` được phép chuyển giữa `chat_only` <-> `editor` khi thành viên đang ở trạng thái `accepted`.
 - **Gửi lại / Mời lại**: Nút **Gửi lại** (`invited`) hoặc **Mời lại** (`declined`/`expired`) trên UI tự điền sẵn email/username và role lên form để Owner phát sinh token mới.
-- **Thu hồi lời mời / Xóa thành viên (`DELETE /members/{member_id}`)**: Gọi `remove_project_member()`, xóa bản ghi trong `project_members`; qua luồng SSE (Mục 7), tab của người bị xóa sẽ nhận `projects_changed` và tự thoát khỏi Project nếu đang mở.
+- **Thu hồi lời mời / Xóa thành viên (`DELETE /members/{member_id}`)**: Gọi `remove_project_member()`, xóa bản ghi trong `project_members`; qua Socket.IO (Mục 6), tab của người bị xóa sẽ nhận `projects_changed` và tự thoát khỏi Project nếu đang mở.
 
 ---
 
-## 6. Luồng 3: Đồng bộ Realtime đa Worker qua SSE (`/api/projects/events`)
+## 6. Luồng 3: Đồng bộ Project và Thông báo qua Socket.IO
 
-Để mọi tab/trình duyệt của Owner và các Member cập nhật ngay lập tức khi có lời mời mới, đổi quyền (`editor` <-> `chat_only`), bị xóa khỏi Project, hoặc hết phiên đăng nhập mà không cần cài Redis Pub/Sub:
+Backend phát event ngay sau thay đổi dữ liệu thành công, dùng room theo tài khoản.
+Không còn endpoint SSE Project, vòng hash trạng thái hoặc polling DB/API định kỳ.
+Thiết kế hiện hỗ trợ **một tiến trình backend**.
 
 ```mermaid
 sequenceDiagram
-    participant Client as "Browser (EventSource /api/projects/events)"
-    participant API as "api/projects.py (/projects/events)"
-    participant Stream as "services/project_events.py"
-    participant Mongo as "storage/projects.py (project_update_state)"
-
-    Client->>API: GET /api/projects/events
-    API->>Stream: StreamingResponse(project_event_stream)
-    Stream->>Mongo: project_update_state(user_id) tra ve revision va members_revision
-    Stream-->>Client: event: projects_changed (lan dau khoi tao)
-
-    loop Mỗi 2 giây (tối đa STREAM_SECONDS = 300s)
-        Stream->>Stream: Kiểm tra lại session token trong MongoDB
-        alt Session bị revoke / không khớp user
-            Stream-->>Client: event: session_expired {reason}
-            Note over Client: Đóng EventSource & reset UI về trạng thái chưa đăng nhập
-        else Session hợp lệ
-            Stream->>Mongo: project_update_state(user_id)
-            alt revision hoặc members_revision thay đổi
-                Stream-->>Client: event: projects_changed {revision, members_revision}
-                Note over Client: queueProjectRefresh() (hoặc hiện nút Refresh nếu đang sửa form/modal)
-            else Mỗi 15s không có thay đổi
-                Stream-->>Client: SSE comment keep-alive
-            end
-        end
-    end
-    Stream-->>Client: event: retry_later (sau 300s để client reconnect sạch)
+    participant A as Owner A
+    participant API as API Project
+    participant Mongo as MongoDB
+    participant Socket as Socket.IO
+    participant B as Các tab của B
+    B->>Socket: Kết nối với session cookie
+    Socket->>Socket: Xác thực và vào room user:B
+    A->>API: POST /api/projects/{id}/members
+    API->>Mongo: Lưu lời mời
+    API->>Socket: publish_project_change(reason=invited)
+    Socket-->>B: project_invitation_changed
+    B->>API: GET /api/projects/invitations
+    API-->>B: Danh sách lời mời hiện tại
+    B->>B: Cập nhật chuông và badge
 ```
 
-- **Tính toán State Digest ([`storage/projects.py#L415-L437`](../storage/projects.py#L415-L437))**:
-  - `project_update_state(user_id)` hash SHA-256 danh sách các Project mà user sở hữu hoặc từng được mời (`_id`, `name`, `owner_id`, `updated_at`) cùng các bản ghi `project_members` liên quan (`_id`, `project_id`, `user_id`, `role`, `status`, `created_at`, `expires_at` sau khi qua `_member_public()`, tức tự đổi sang `"expired"` nếu quá hạn).
-  - Nhờ tách riêng `revision` (toàn cục) và `members_revision`, frontend biết chính xác khi nào cần reload danh sách Project hay reload danh sách Members.
-- **Chống mất dữ liệu form đang thao tác trên UI ([`static/js/chat.js#L781-L854`](../static/js/chat.js#L781-L854))**:
-  - Khi nhận `projects_changed`, `refreshProjectMembersWhenSafe()` kiểm tra `state.busy || !state.loaded || list.querySelector('[data-save-role]:not(:disabled), .project-member-confirm')`: nếu Owner đang chọn `<select>` đổi role (nút Lưu đã sáng) hoặc đang mở xác nhận xóa, frontend **không tự render đè DOM** mà bật nút `#projectMembersRefreshBtn` ("Có thay đổi mới · Tải lại").
-  - Khi tab bị ẩn (`document.hidden`) hoặc `EventSource` lỗi, frontend tự chuyển sang polling dự phòng mỗi 10 giây và kết nối lại SSE khi tab được bật lại.
+- [`RealtimeHub`](../services/realtime.py) xác thực kết nối bằng cookie, gán room
+  `user:{id}`, kiểm tra session khi gửi event, hẹn hết phiên và ngắt socket khi thu hồi.
+- [`publish_project_change()`](../services/project_events.py) gửi `projects_changed`
+  tới owner/thành viên accepted và `project_invitation_changed` tới người có lời mời
+  bị ảnh hưởng. Thu hồi/xóa dùng snapshot người nhận trước khi xóa dữ liệu.
+- [`ProjectNotifications`](../static/js/notifications.js) quản lý chuông trên topbar,
+  danh sách, badge số lời mời chờ, lỗi/thử lại và timer UI theo hạn lời mời.
+- [`syncProjectEvents()`](../static/js/chat.js) đăng ký listener một lần cho mỗi
+  kết nối; reconnect, mở app/panel và quay lại tab tải lại dữ liệu qua HTTP API.
+  `queueProjectRefresh()` và `refreshProjectMembersWhenSafe()` bảo vệ form đang sửa.
+- Socket.IO tự quản lý heartbeat; heartbeat không query DB. Event không lưu vào
+  DB để phát lại. B offline vẫn lấy được lời mời khi mở app vì membership đã lưu.
+
+Chi tiết event/API, ví dụ hai tài khoản, DB, cấu hình, kiểm tra và giới hạn:
+[Thông báo lời mời Project](project-notifications.md).
 
 ---
 
@@ -485,7 +484,7 @@ flowchart TD
 - **Upload ([`api/documents.py#L57-L170`](../api/documents.py#L57-L170))**:
   - Khi request `/upload-document` có `project_id`, API kiểm tra đăng nhập (`401`), sự tồn tại Project (`404`) và quyền chỉnh sửa `can_edit_project(project_id, user_id)` (`403` nếu là `chat_only`).
   - Vector chunks (tài liệu qua `add_document_to_rag` hoặc ảnh qua `add_image_to_rag`) được gắn `project_id`, `scope="project"`, `document_id`.
-  - Đồng thời lưu metadata bản ghi vào Mongo collection `project_files` qua `register_project_file()` ([`storage/projects.py#L542-L550`](../storage/projects.py#L542-L550)).
+  - Đồng thời lưu metadata bản ghi vào Mongo collection `project_files` qua `register_project_file()` ([`storage/projects.py`](../storage/projects.py)).
 - **Truy vấn RAG & Tóm tắt ([`agent_tools/documents.py#L55-L239`](../agent_tools/documents.py#L55-L239), [`services/summary_jobs.py#L54`](../services/summary_jobs.py#L54))**:
   - Cả 3 tools `search_uploaded_documents`, `summarize_uploaded_document`, và `analyze_uploaded_image` đều đọc `project_id = get_current_project_id() or None` và `current_chat_only = get_current_project_memory_mode() == "current_chat_only"` rồi chuyển xuống [`services/rag.py`](../services/rag.py#L314-L929).
   - Với tài liệu dài cần tóm tắt nhiều bước (`summary_jobs`), `project_id` được lưu vào `job["context"]["project_id"]` ([`services/summary_jobs.py#L54`](../services/summary_jobs.py#L54)) để khi xóa Project hay chuyển thread vào Project, các checkpoint tóm tắt được dọn dẹp hoặc gán đúng ngữ cảnh.
@@ -515,25 +514,25 @@ Code API điều phối quá trình migrate tại [`api/conversations.py#L268-L3
 
 | Method & Path | Quyền yêu cầu | Trạng thái / Output chính | Định nghĩa tại |
 | :--- | :--- | :--- | :--- |
-| `GET /api/projects` | User đăng nhập | `{projects, invitations}` | [`api/projects.py#L81-L87`](../api/projects.py#L81-L87) |
-| `POST /api/projects` | User đăng nhập | `201 Created` `{project}` | [`api/projects.py#L90-L101`](../api/projects.py#L90-L101) |
-| `GET /api/projects/invitations` | User đăng nhập | `{invitations}` (chỉ lời mời còn hạn) | [`api/projects.py#L109-L115`](../api/projects.py#L109-L115) |
-| `GET /api/projects/events` | User đăng nhập | `text/event-stream` (`projects_changed`, `session_expired`, `retry_later`) | [`api/projects.py#L118-L124`](../api/projects.py#L118-L124) |
-| `POST /api/projects/invitations/preview` | Đúng user được mời | `{invitation}` / `404` / `410 Gone` | [`api/projects.py#L127-L144`](../api/projects.py#L127-L144) |
-| `POST /api/projects/invitations/respond` | Đúng user được mời | `{success, accepted, project_id}` / `410` | [`api/projects.py#L147-L164`](../api/projects.py#L147-L164) |
-| `POST /api/projects/invitations/{id}/accept` | Đúng user được mời | `{success: true}` | [`api/projects.py#L167-L175`](../api/projects.py#L167-L175) |
-| `POST /api/projects/invitations/{id}/decline` | Đúng user được mời | `{success: true}` | [`api/projects.py#L178-L186`](../api/projects.py#L178-L186) |
-| `GET /api/projects/{project_id}` | Member `accepted` | `{project}` | [`api/projects.py#L189-L203`](../api/projects.py#L189-L203) |
-| `PATCH /api/projects/{project_id}` | `owner` hoặc `editor` | `{project}` / `400` / `403` | [`api/projects.py#L206-L219`](../api/projects.py#L206-L219) |
-| `DELETE /api/projects/{project_id}` | Chỉ `owner` | `{success, deleted}` | [`api/projects.py#L222-L234`](../api/projects.py#L222-L234) |
-| `GET /api/projects/{project_id}/conversations` | Member `accepted` | `{conversations}` | [`api/projects.py#L237-L251`](../api/projects.py#L237-L251) |
-| `GET /api/projects/{project_id}/members` | Member `accepted` | `{members}` (lọc ẩn `invited`/`declined` với non-owner) | [`api/projects.py#L254-L263`](../api/projects.py#L254-L263) |
-| `POST /api/projects/{project_id}/members` | Chỉ `owner` | `201` `{member, invitation_url, email_sent, delivery_warning}` | [`api/projects.py#L266-L298`](../api/projects.py#L266-L298) |
-| `PATCH /api/projects/{project_id}/members/{member_id}` | Chỉ `owner` | `{success: true}` | [`api/projects.py#L301-L312`](../api/projects.py#L301-L312) |
-| `DELETE /api/projects/{project_id}/members/{member_id}` | Chỉ `owner` | `{success: true}` | [`api/projects.py#L315-L323`](../api/projects.py#L315-L323) |
-| `GET /api/projects/{project_id}/files` | Member `accepted` | `{files}` | [`api/projects.py#L326-L345`](../api/projects.py#L326-L345) |
-| `GET /api/projects/{project_id}/files/{doc_id}/download` | Member `accepted` | `FileResponse` (kiểm tra `is_relative_to(uploads)`) | [`api/projects.py#L348-L364`](../api/projects.py#L348-L364) |
-| `DELETE /api/projects/{project_id}/files/{doc_id}` | `owner` hoặc `editor` | `{success, deleted}` (disk + Chroma + Mongo) | [`api/projects.py#L367-L390`](../api/projects.py#L367-L390) |
+| `GET /api/projects` | User đăng nhập | `{projects, invitations}` | [`api/projects.py`](../api/projects.py) |
+| `POST /api/projects` | User đăng nhập | `201 Created` `{project}` | [`api/projects.py`](../api/projects.py) |
+| `GET /api/projects/invitations` | User đăng nhập | `{invitations}` (chỉ lời mời còn hạn) | [`api/projects.py`](../api/projects.py) |
+| `Socket.IO /socket.io/` | Session cookie hợp lệ | `projects_changed`, `project_invitation_changed`, `session_expired` | [app.py](../app.py), [RealtimeHub](../services/realtime.py) |
+| `POST /api/projects/invitations/preview` | Đúng user được mời | `{invitation}` / `404` / `410 Gone` | [`api/projects.py`](../api/projects.py) |
+| `POST /api/projects/invitations/respond` | Đúng user được mời | `{success, accepted, project_id}` / `410` | [`api/projects.py`](../api/projects.py) |
+| `POST /api/projects/invitations/{id}/accept` | Đúng user được mời | `{success: true}` | [`api/projects.py`](../api/projects.py) |
+| `POST /api/projects/invitations/{id}/decline` | Đúng user được mời | `{success: true}` | [`api/projects.py`](../api/projects.py) |
+| `GET /api/projects/{project_id}` | Member `accepted` | `{project}` | [`api/projects.py`](../api/projects.py) |
+| `PATCH /api/projects/{project_id}` | `owner` hoặc `editor` | `{project}` / `400` / `403` | [`api/projects.py`](../api/projects.py) |
+| `DELETE /api/projects/{project_id}` | Chỉ `owner` | `{success, cleanup}` | [`api/projects.py`](../api/projects.py) |
+| `GET /api/projects/{project_id}/conversations` | Member `accepted` | `{conversations}` | [`api/projects.py`](../api/projects.py) |
+| `GET /api/projects/{project_id}/members` | Member `accepted` | `{members}` (owner và các bản ghi membership hiện có) | [`api/projects.py`](../api/projects.py) |
+| `POST /api/projects/{project_id}/members` | Chỉ `owner` | `201` `{invitation, invitation_url, email_sent, email_error}` | [`api/projects.py`](../api/projects.py) |
+| `PATCH /api/projects/{project_id}/members/{member_id}` | Chỉ `owner` | `{success: true}` | [`api/projects.py`](../api/projects.py) |
+| `DELETE /api/projects/{project_id}/members/{member_id}` | Chỉ `owner` | `{success: true}` | [`api/projects.py`](../api/projects.py) |
+| `GET /api/projects/{project_id}/files` | Member `accepted` | `{files}` | [`api/projects.py`](../api/projects.py) |
+| `GET /api/projects/{project_id}/files/{doc_id}/download` | Member `accepted` | `FileResponse` (kiểm tra `is_relative_to(uploads)`) | [`api/projects.py`](../api/projects.py) |
+| `DELETE /api/projects/{project_id}/files/{doc_id}` | `owner` hoặc `editor` | `{success, deleted}` (disk + Chroma + Mongo) | [`api/projects.py`](../api/projects.py) |
 | `POST /api/conversations/{thread_id}/project` | `owner` hoặc `editor` của Project đích + sở hữu chat nguồn | `{success, conversation, migrated_files}` | [`api/conversations.py#L268-L315`](../api/conversations.py#L268-L315) |
 | `GET /api/conversations/search` | User đăng nhập | `{conversations, ...}` (cá nhân + Project) | [`api/conversations.py#L94-L103`](../api/conversations.py#L94-L103) |
 | `POST /chat/stream` | Member `accepted` (nếu có `project_id`) | SSE stream câu trả lời | [`api/chat.py#L425-L529`](../api/chat.py#L425-L529) |
@@ -543,7 +542,7 @@ Code API điều phối quá trình migrate tại [`api/conversations.py#L268-L3
 
 ## 10. Ràng buộc Kỹ thuật & Lưu ý Vận hành
 
-1. **Multi-worker SSE Polling Load**: [`services/project_events.py`](../services/project_events.py#L13-L51) giữ kết nối mở tối đa 300 giây và query MongoDB mỗi 2 giây cho mỗi client đang mở tab. Khi số lượng user đồng thời tăng lớn (hàng nghìn kết nối), nên thay vòng polling này bằng MongoDB Change Streams hoặc Redis Pub/Sub.
+1. **Socket.IO một tiến trình**: Event được phát ngay sau thao tác, không polling DB. Nhiều worker/replica cần cơ chế chuyển event giữa các tiến trình trước khi sử dụng. Không có hàng đợi phát lại event; FE khôi phục từ API khi đồng bộ. Xem [giới hạn và cấu hình](project-notifications.md).
 2. **Kiểm tra Quyền theo Request (Per-request Authorization)**: Quyền thành viên (`get_membership`) được kiểm tra ở đầu mỗi HTTP request/SSE turn. Nếu Owner thu hồi quyền hoặc xóa một thành viên **trong khi** phiên `/chat/stream` của người đó đang chạy dở, stream hiện tại sẽ hoàn tất nốt lượt đó và request tiếp theo mới bị chặn `404`.
 3. **Tính nguyên tử giữa MongoDB, ChromaDB & Disk**: Vì ba hệ lưu trữ tách rời, `delete_project` và `migrate_thread_documents_to_project` không nằm trong một distributed transaction duy nhất; hệ thống ưu tiên xóa/cập nhật file vật lý và Chroma trước hoặc theo thứ tự an toàn để hạn chế bản ghi mồ côi.
 4. **Giới hạn ngữ cảnh tĩnh 9,000 ký tự**: `build_project_context()` ([`services/project_context.py#L11-L79`](../services/project_context.py#L11-L79)) ghép tối đa 24 tin nhắn mới nhất từ tối đa 12 thread anh em thay vì semantic search trên toàn bộ lịch sử chat Project; các hội thoại cũ hơn vẫn có thể được lưu dưới dạng Project Facts thông qua `remember_project_fact` để duy trì dài hạn.

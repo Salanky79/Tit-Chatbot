@@ -6,7 +6,6 @@ from config import N_
 
 import config as cfg
 import hashlib
-import json
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -412,38 +411,51 @@ def respond_to_invitation_token(token: str, user_id: str, accept: bool) -> str |
 
 
 # =============================================================================
-# 08. Revision cho thông báo SSE
+# 08. Người nhận sự kiện Project
 # =============================================================================
 
-def project_update_state(user_id: str) -> dict[str, str]:
-    """Hash a user's visible state; works across workers without a local event bus."""
+def project_event_audience(project_id: str) -> dict[str, list[str]]:
+    """Snapshot only routing IDs; invitees do not receive member-only events."""
+    project_oid = _oid(project_id)
+    project = get_collection("projects").find_one({"_id": project_oid}, {"owner_id": 1}) if project_oid else None
+    if not project:
+        return {"members": [], "invitees": []}
+    members = {str(project["owner_id"])}
+    invitees = set()
+    for row in get_collection("project_members").find(
+        {"project_id": project_oid}, {"user_id": 1, "status": 1}
+    ):
+        if row.get("user_id") and row.get("status") == "accepted":
+            members.add(str(row["user_id"]))
+        elif row.get("user_id") and row.get("status") == "invited":
+            invitees.add(str(row["user_id"]))
+    return {"members": sorted(members), "invitees": sorted(invitees)}
+
+
+# dùng để tìm các Project liên quan đến một user, rồi lấy danh sách người cần được báo ở từng Project.
+def user_project_event_audiences(user_id: str) -> dict[str, dict[str, list[str]]]:
+    """Capture recipients before user deletion cascades through Projects."""
     user_oid = _oid(user_id)
     if not user_oid:
-        return {"revision": "", "members_revision": ""}
-    # Lấy các Project user tham gia hoặc được mời để gom phạm vi cần theo dõi
-    own_rows = list(get_collection("project_members").find({"user_id": user_oid}, {"project_id": 1, "status": 1}))
-    project_ids = [r["project_id"] for r in own_rows if r.get("project_id")]
-    projects = list(get_collection("projects").find(
-        {"$or": [{"owner_id": user_oid}, {"_id": {"$in": project_ids}}]},
-        {"name": 1, "owner_id": 1, "updated_at": 1},
-    ).sort("_id", 1))
-    # Chỉ thành viên đã accepted hoặc owner mới thấy biến động thành viên của Project đó
-    accepted_ids = {r["project_id"] for r in own_rows if r.get("status") == "accepted"}
-    visible_ids = [p["_id"] for p in projects if p.get("owner_id") == user_oid or p["_id"] in accepted_ids]
-    members = [_member_public(r) for r in get_collection("project_members").find(
-        {"$or": [{"user_id": user_oid}, {"project_id": {"$in": visible_ids}}]},
-        {"project_id": 1, "user_id": 1, "role": 1, "status": 1, "created_at": 1, "expires_at": 1},
-    ).sort("_id", 1)]
-    def digest(value: Any) -> str:
-        # sort_keys=True đảm bảo cùng dữ liệu luôn cho ra cùng 1 mã hash SHA-256
-        # chuyển dữ liệu python (list/dict lấy từ MongoDB) thành 1 chuỗi JSON chuẩn
-        # sắp xếp theo thứ tự A -> Z
-        # default=str để chuyển các giá trị không phải kiểu JSON (ví dụ datetime) thành chuỗi
-        # .encode() để chuyển chuỗi JSON thành bytes trước khi băm
-        # Băm mảng byte đó bằng SHA-256 và dùng .hexdigest() đổi ra chuỗi 64 ký tự hex gọn nhẹ (ví dụ "a3f8c2...").
-        return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
-    return {"revision": digest([projects, members]), "members_revision": digest(members)}
+        return {}
+    project_ids = {row["_id"] for row in get_collection("projects").find(
+        {"owner_id": user_oid}, {"_id": 1}
+    )}
+    project_ids.update(row["project_id"] for row in get_collection("project_members").find(
+        {"user_id": user_oid}, {"project_id": 1}
+    ) if row.get("project_id"))
+    return {str(pid): project_event_audience(str(pid)) for pid in project_ids}
 
+
+def get_invitation_for_user(invitation_id: str, user_id: str) -> dict[str, Any] | None:
+    """Resolve routing metadata without revealing another user's invitation."""
+    invitation_oid, user_oid = _oid(invitation_id), _oid(user_id)
+    if not invitation_oid or not user_oid:
+        return None
+    return _public(get_collection("project_members").find_one(
+        {"_id": invitation_oid, "user_id": user_oid, "status": "invited"},
+        {"project_id": 1, "user_id": 1},
+    ))
 
 
 # =============================================================================

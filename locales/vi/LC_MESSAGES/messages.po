@@ -2771,3 +2771,23 @@ msgstr "Hoàn thành"
 #: static/js/chat.js:2414
 msgid "The image stream was interrupted."
 msgstr "Luồng xử lý ảnh đã bị gián đoạn."
+
+#: templates/index.html:108 templates/index.html:114
+msgid "Notifications"
+msgstr "Thông báo"
+
+#: static/js/notifications.js:103
+msgid "Notifications: %(count)s pending invitations"
+msgstr "Thông báo: %(count)s lời mời đang chờ"
+
+#: static/js/notifications.js:68 static/js/notifications.js:72
+msgid "Could not load invitations."
+msgstr "Không tải được lời mời."
+
+#: static/js/notifications.js:104
+msgid "Loading invitations…"
+msgstr "Đang tải lời mời…"
+
+#: static/js/notifications.js:104
+msgid "No pending invitations."
+msgstr "Không có lời mời đang chờ."

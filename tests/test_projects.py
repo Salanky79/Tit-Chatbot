@@ -1,4 +1,4 @@
-"""Project invitation lifecycle, API delivery, and cross-worker notification checks."""
+"""Project invitation lifecycle, API delivery, and event routing checks."""
 
 import asyncio
 import copy
@@ -223,21 +223,22 @@ class ProjectInvitationTests(unittest.TestCase):
         self.db["project_members"].rows[0]["status"] = "accepted"
         self.assertIsNone(projects.get_membership(str(self.project), str(self.recipient)))
 
-    def test_realtime_revision_tracks_expiry_roles_acceptance_and_revocation(self):
-        before = projects.project_update_state(str(self.recipient))
-        invite = self.invite(days=1)
-        pending = projects.project_update_state(str(self.recipient))
-        self.assertNotEqual(before, pending)
-        self.assertEqual(pending, projects.project_update_state(str(self.recipient)))
-        self.now += timedelta(days=1)
-        self.assertNotEqual(pending, projects.project_update_state(str(self.recipient)))
-        invite = self.invite()
-        projects.respond_to_invitation(invite["_id"], str(self.recipient), True)
-        accepted = projects.project_update_state(str(self.owner))
-        projects.update_member_role(str(self.project), str(self.owner), str(self.recipient), "editor")
-        self.assertNotEqual(accepted["members_revision"], projects.project_update_state(str(self.owner))["members_revision"])
-        projects.remove_project_member(str(self.project), str(self.owner), str(self.recipient))
-        self.assertNotEqual(accepted, projects.project_update_state(str(self.owner)))
+    def test_event_audience_separates_invitees_and_accepted_members(self):
+        pid, uid, owner = str(self.project), str(self.recipient), str(self.owner)
+        self.assertEqual(projects.project_event_audience(pid), {"members": [owner], "invitees": []})
+        invitation = self.invite()
+        self.assertEqual(projects.project_event_audience(pid), {"members": [owner], "invitees": [uid]})
+        self.assertIsNone(projects.get_invitation_for_user(invitation["_id"], str(self.stranger)))
+        self.assertEqual(projects.get_invitation_for_user(invitation["_id"], uid)["project_id"], pid)
+        projects.respond_to_invitation(invitation["_id"], uid, True)
+        self.assertEqual(set(projects.project_event_audience(pid)["members"]), {owner, uid})
+        self.assertEqual(projects.project_event_audience(pid)["invitees"], [])
+        self.assertIn(pid, projects.user_project_event_audiences(uid))
+        self.assertIn(pid, projects.user_project_event_audiences(owner))
+        snapshot = projects.project_event_audience(pid)
+        projects.remove_project_member(pid, owner, uid)
+        self.assertIn(uid, snapshot["members"])
+        self.assertNotIn(uid, projects.project_event_audience(pid)["members"])
 
 
 class ProjectEmailTests(unittest.TestCase):
@@ -270,6 +271,7 @@ class ProjectAPITests(unittest.TestCase):
         self.addCleanup(self.fixture.doCleanups)
         self.user = patch.object(api, "get_current_user", return_value={"id": str(self.fixture.owner), "full_name": "Owner"}).start()
         self.mail = patch.object(api, "send_project_invitation").start()
+        self.publish = patch.object(api, "publish_project_change", new=AsyncMock()).start()
         patch.dict(os.environ, {"PUBLIC_APP_URL": "https://chat.example"}).start()
         app = FastAPI()
         app.include_router(api.router, prefix="/api")
@@ -296,6 +298,7 @@ class ProjectAPITests(unittest.TestCase):
         self.assertEqual(preview.json()["invitation"]["project_name"], "Project <One>")
         accepted = self.client.post("/api/projects/invitations/respond", json={"token": token, "accept": True})
         self.assertEqual(accepted.json()["project_id"], str(self.fixture.project))
+        self.publish.assert_any_await(str(self.fixture.project), "invitation_responded", invitation_user_ids=[str(self.fixture.recipient)])
         self.assertEqual(self.client.post("/api/projects/invitations/respond", json={"token": token, "accept": True}).status_code, 404)
 
     def test_delivery_failure_keeps_invitation_and_copyable_link(self):
@@ -309,7 +312,7 @@ class ProjectAPITests(unittest.TestCase):
 
     def test_authentication_and_owner_permissions(self):
         self.user.return_value = None
-        for path in ["/api/projects/events", "/api/projects/invitations"]:
+        for path in ["/api/projects/invitations"]:
             self.assertEqual(self.client.get(path).status_code, 401)
         self.assertEqual(self.client.post("/api/projects/invitations/preview", json={"token": "x"}).status_code, 401)
         self.assertEqual(self.create().status_code, 401)
@@ -337,36 +340,61 @@ class ProjectAPITests(unittest.TestCase):
         self.assertEqual(self.fixture.db["project_members"].rows, [])
         self.mail.assert_not_called()
 
-    def test_events_route_is_registered_before_project_detail_and_disables_buffering(self):
-        async def events(*args):
-            yield 'event: projects_changed\ndata: {}\n\n'
-        with patch.object(self.api, "project_event_stream", events):
-            response = self.client.get("/api/projects/events")
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("text/event-stream", response.headers["content-type"])
-        self.assertEqual(response.headers["x-accel-buffering"], "no")
-        self.assertIn("projects_changed", response.text)
+    def test_invite_and_id_response_publish_after_success(self):
+        response = self.create()
+        self.publish.assert_awaited_once_with(str(self.fixture.project), "invited", invitation_user_ids=[str(self.fixture.recipient)])
+        invitation_id = response.json()["invitation"]["_id"]
+        self.user.return_value = {"id": str(self.fixture.recipient)}
+        self.publish.reset_mock()
+        result = self.client.post(f"/api/projects/invitations/{invitation_id}/accept")
+        self.assertEqual(result.status_code, 200)
+        self.publish.assert_awaited_once_with(str(self.fixture.project), "invitation_responded", invitation_user_ids=[str(self.fixture.recipient)])
+        self.publish.reset_mock()
+        self.assertEqual(self.client.post(f"/api/projects/invitations/{invitation_id}/accept").status_code, 404)
+        self.publish.assert_not_awaited()
+
+    def test_failed_invitation_does_not_publish(self):
+        self.assertEqual(self.create(expiry_days=500).status_code, 400)
+        self.publish.assert_not_awaited()
+
+    def test_revoke_captures_recipients_before_deleting(self):
+        self.create()
+        audience = projects.project_event_audience(str(self.fixture.project))
+        self.publish.reset_mock()
+        with patch.object(self.api, "snapshot_project_audience", new=AsyncMock(return_value=audience)):
+            result = self.client.delete(f"/api/projects/{self.fixture.project}/members/{self.fixture.recipient}")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(self.fixture.db["project_members"].rows, [])
+        self.publish.assert_awaited_once_with(str(self.fixture.project), "member_removed", audience=audience, invitation_user_ids=[str(self.fixture.recipient)])
 
 
 class ProjectEventTests(unittest.IsolatedAsyncioTestCase):
-    async def test_stream_emits_only_changes_and_stops_when_session_expires(self):
-        request = Mock(is_disconnected=AsyncMock(return_value=False))
-        user = Mock(side_effect=[{"id": "u"}, {"id": "u"}, {"id": "u"}, None])
-        states = [{"revision": "a", "members_revision": "x"}, {"revision": "a", "members_revision": "x"}, {"revision": "b", "members_revision": "y"}]
-        with patch.object(project_events, "project_update_state", side_effect=states), patch.object(project_events.asyncio, "sleep", new=AsyncMock()):
-            events = [event async for event in project_events.project_event_stream(request, "u", user)]
-        self.assertEqual(len(events), 3)
-        self.assertIn('"revision": "a"', events[0])
-        self.assertIn('"revision": "b"', events[1])
-        self.assertIn("session_expired", events[2])
+    async def test_publish_targets_members_and_only_requested_invitees(self):
+        fake = SimpleNamespace(connections={"connected": object()}, emit_to_users=AsyncMock())
+        audience = {"members": ["a", "c"], "invitees": ["b", "d"]}
+        with patch.object(project_events, "hub", fake):
+            await project_events.publish_project_change("p", "invited", audience=audience, invitation_user_ids=["b"])
+        calls = fake.emit_to_users.await_args_list
+        self.assertEqual(calls[0].args[0], "projects_changed")
+        self.assertEqual(calls[0].args[2], ["a", "c"])
+        self.assertEqual(calls[1].args[0], "project_invitation_changed")
+        self.assertEqual(calls[1].args[2], {"b"})
+        fake.emit_to_users.reset_mock()
+        with patch.object(project_events, "hub", fake):
+            await project_events.publish_project_change("p", "deleted", audience=audience, include_invitees=True)
+        self.assertEqual(fake.emit_to_users.await_args_list[1].args[2], {"b", "d"})
 
-    async def test_stream_stops_on_disconnect_and_reports_retry_on_database_failure(self):
-        request = Mock(is_disconnected=AsyncMock(return_value=True))
-        self.assertEqual([event async for event in project_events.project_event_stream(request, "u", Mock())], [])
-        request.is_disconnected = AsyncMock(return_value=False)
-        with patch.object(project_events, "project_update_state", side_effect=RuntimeError("offline")), patch.object(project_events.logger, "warning"):
-            events = [event async for event in project_events.project_event_stream(request, "u", Mock(return_value={"id": "u"}))]
-        self.assertIn("retry_later", events[0])
+    async def test_emit_failure_does_not_fail_successful_mutation(self):
+        fake = SimpleNamespace(connections={"connected": object()}, emit_to_users=AsyncMock(side_effect=RuntimeError("offline")))
+        with patch.object(project_events, "hub", fake), patch.object(project_events.logger, "warning"):
+            await project_events.publish_project_change("p", "updated", audience={"members": ["a"], "invitees": []})
+
+    async def test_no_clients_requires_no_audience_queries(self):
+        fake = SimpleNamespace(connections={})
+        with patch.object(project_events, "hub", fake), patch.object(project_events, "project_event_audience") as query:
+            await project_events.publish_project_change("p", "created")
+            self.assertEqual(await project_events.snapshot_project_audience("p"), {"members": [], "invitees": []})
+        query.assert_not_called()
 
 
 if __name__ == "__main__":

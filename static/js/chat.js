@@ -329,9 +329,8 @@
     let pendingAddThreadId = "";
     let projectMembersState = null;
     let projectLoadVersion = 0;
-    let projectEventsSource = null;
+    let projectEventsSocket = null;
     let projectEventsUserId = "";
-    let projectEventsFallback = null;
     let projectRefreshRunning = false;
     let projectRefreshPending = false;
     let projectMembersRefreshPending = false;
@@ -813,13 +812,12 @@
         const userId = currentUser?.id;
         const section = document.getElementById("projectSection");
         const list = document.getElementById("projectList");
-        const invitationBox = document.getElementById("projectInvitations");
+        projectNotifications.setUser(userId);
         if (!section || !list) return;
         if (!currentUser) {
             stopProjectEvents();
             section.style.display = "none";
             list.innerHTML = "";
-            if (invitationBox) invitationBox.innerHTML = "";
             cachedProjects = [];
             activeProjectId = "";
             activeProject = null;
@@ -829,20 +827,19 @@
         }
         section.style.display = "block";
         try {
-            const [projectResponse, inviteResponse] = await Promise.all([
-                fetch("/api/projects"), fetch("/api/projects/invitations")
+            const [projectResponse] = await Promise.all([
+                fetch("/api/projects", {cache: "no-store"}), projectNotifications.load()
             ]);
             const projectData = await projectResponse.json();
-            const inviteData = await inviteResponse.json();
             if (version !== projectLoadVersion || currentUser?.id !== userId) return;
-            if (projectResponse.status === 401 || inviteResponse.status === 401) {
+            if (projectResponse.status === 401) {
                 currentUser = null;
                 renderUserUI();
                 await loadProjects();
                 await newChat();
                 return;
             }
-            if (!projectResponse.ok || !inviteResponse.ok) throw new Error(projectData.error || inviteData.error || gettext("Could not load projects."));
+            if (!projectResponse.ok) throw new Error(projectData.error || gettext("Could not load projects."));
             const projects = projectData.projects || [];
             // Lưu danh sách Project kèm membership role để dùng lại cho modal Add to Project.
             cachedProjects = projects;
@@ -856,18 +853,6 @@
             });
             if (projects.length === 0) {
                 list.innerHTML = `<div style="padding:6px 8px;color:var(--text-muted);font-size:12px">${escapeHtml(gettext("No projects yet"))}</div>`;
-            }
-            if (invitationBox) {
-                invitationBox.innerHTML = "";
-                (inviteData.invitations || []).forEach(invite => {
-                    const row = document.createElement("div");
-                    row.className = "project-invite-row";
-                    row.innerHTML = `<div>${escapeHtml(invite.project?.name || gettext("Project invitation"))} · ${invite.role === "editor" ? gettext("Can edit") : gettext("Chat only")}</div><div class="project-invitation-expiry">${invite.expires_at ? escapeHtml(gettext("Expires: %(deadline)s", {deadline: new Date(invite.expires_at).toLocaleString(uiLocale)})) : ""}</div><div style="margin-top:6px"><button class="project-tool-btn">${escapeHtml(gettext("Accept"))}</button> <button class="project-tool-btn">${escapeHtml(gettext("Decline"))}</button></div>`;
-                    const [accept, decline] = row.querySelectorAll("button");
-                    accept.onclick = () => respondProjectInvite(invite._id, true, row);
-                    decline.onclick = () => respondProjectInvite(invite._id, false, row);
-                    invitationBox.appendChild(row);
-                });
             }
             if (activeProjectId) {
                 const found = projects.find(item => item._id === activeProjectId);
@@ -897,54 +882,42 @@
         if (currentUser?.id === userId) syncProjectEvents();
     }
 
-    // Đóng kết nối SSE và xóa timer polling dự phòng
-    // === KHỐI 10: Kết nối SSE và hàng đợi đồng bộ Project ===
+    // Socket.IO only carries change hints. All state is fetched through APIs.
     function stopProjectEvents() {
-        projectEventsSource?.close();
-        projectEventsSource = null;
+        projectEventsSocket?.removeAllListeners();
+        projectEventsSocket?.disconnect();
+        projectEventsSocket = null;
         projectEventsUserId = "";
-        clearInterval(projectEventsFallback);
-        projectEventsFallback = null;
     }
 
-    // Quản lý luồng SSE /api/projects/events; tự chuyển sang polling 10s khi SSE lỗi
     function syncProjectEvents() {
-        // Ngắt kết nối nếu chưa đăng nhập hoặc tab đang bị ẩn để tiết kiệm tài nguyên
-        if (!currentUser || document.hidden) { stopProjectEvents(); return; }
+        if (!currentUser) { stopProjectEvents(); return; }
         const userId = String(currentUser.id);
-        if (projectEventsUserId === userId) return; // Đang kết nối đúng user -> không mở lại
+        if (projectEventsUserId === userId && projectEventsSocket) return;
         stopProjectEvents();
+        if (typeof io !== "function") return;
         projectEventsUserId = userId;
-        const fallback = () => {
-            if (!currentUser || projectEventsUserId !== userId || document.hidden) return;
-            // Khi SSE rớt/không hỗ trợ -> tải lại định kỳ mỗi 10 giây
-            if (!projectEventsFallback) projectEventsFallback = setInterval(() => queueProjectRefresh(true), 10000);
-        };
-        if (typeof EventSource === "undefined") { fallback(); return; }
-        const source = new EventSource("/api/projects/events");
-        projectEventsSource = source;
-        let membersRevision = "";
-        source.addEventListener("projects_changed", event => {
-            if (projectEventsSource !== source || String(currentUser?.id) !== userId) return;
-            try {
-                const update = JSON.parse(event.data);
-                // So sánh members_revision để biết có cần reload luôn modal thành viên không
-                const membersChanged = membersRevision !== update.members_revision;
-                membersRevision = update.members_revision;
-                queueProjectRefresh(membersChanged);
-            } catch (error) { console.error("Invalid Project notification", error); }
+        const socket = io({path: document.getElementById("projectNotifications").dataset.socketPath, autoConnect: false});
+        projectEventsSocket = socket;
+        const isCurrent = () => projectEventsSocket === socket && String(currentUser?.id) === userId;
+        socket.on("connect", () => {
+            if (isCurrent()) queueProjectRefresh(true);
         });
-        source.addEventListener("session_expired", async () => {
-            if (projectEventsSource !== source) return;
+        socket.on("projects_changed", update => {
+            if (isCurrent()) queueProjectRefresh(Boolean(update?.members_changed));
+        });
+        socket.on("project_invitation_changed", () => {
+            if (isCurrent()) projectNotifications.load();
+        });
+        socket.on("session_expired", async () => {
+            if (!isCurrent()) return;
             stopProjectEvents();
+            projectNotifications.setUser("");
             await checkAuthStatus();
             await loadProjects();
             if (!currentUser) await newChat();
         });
-        source.addEventListener("retry_later", fallback);
-        // SSE mở lại thành công -> tắt timer polling 10s
-        source.onopen = () => { clearInterval(projectEventsFallback); projectEventsFallback = null; };
-        source.onerror = fallback;
+        socket.connect();
     }
 
     // Gom các yêu cầu refresh liên tiếp thành 1 hàng đợi tuần tự, tránh gọi API chồng chéo
@@ -959,10 +932,13 @@
                 const refreshMembers = projectMembersRefreshPending;
                 projectMembersRefreshPending = false;
                 const previousProject = activeProjectId;
+                const userId = currentUser?.id;
                 await loadProjects();
+                if (currentUser?.id !== userId) continue;
                 // Nếu đang mở một Project nhưng bị thu hồi quyền/xóa mất -> quay về chat mới
                 if (previousProject && !activeProjectId) await newChat();
                 await loadConversations();
+                if (currentUser?.id !== userId) continue;
                 if (refreshMembers && projectMembersState) await refreshProjectMembersWhenSafe(projectMembersState);
             }
         } finally { projectRefreshRunning = false; }
@@ -980,8 +956,10 @@
     }
 
     document.addEventListener("visibilitychange", () => {
-        syncProjectEvents();
-        if (!document.hidden && currentUser) queueProjectRefresh(true);
+        if (!document.hidden && currentUser) {
+            syncProjectEvents();
+            queueProjectRefresh(true);
+        }
     });
     window.addEventListener("pagehide", stopProjectEvents);
     window.addEventListener("pageshow", () => { if (currentUser) syncProjectEvents(); });
@@ -1362,7 +1340,7 @@
         }
     }
 
-    // === KHỐI 13: Xóa Project và xử lý lời mời ở sidebar ===
+    // === KHỐI 13: Xóa Project và phản hồi lời mời ===
     async function deleteActiveProject() {
         if (!activeProjectId || activeProject?.membership?.role !== "owner") return;
         const projectId = activeProjectId;
@@ -1389,21 +1367,17 @@
         await loadProjects();
     }
 
-    async function respondProjectInvite(invitationId, accept, row) {
+    async function respondProjectInvite(invitationId, accept) {
         const action = accept ? "accept" : "decline";
-        row?.querySelectorAll("button").forEach(button => { button.disabled = true; });
-        try {
-            const response = await fetch(`/api/projects/invitations/${encodeURIComponent(invitationId)}/${action}`, {method:"POST"});
-            const data = await response.json();
-            if (!response.ok || !data.success) throw new Error(data.error || gettext("Could not complete the action. Please try again."));
-            await queueProjectRefresh(true);
-        } catch (error) {
-            if (row) {
-                let message = row.querySelector('[role="status"]');
-                if (!message) { message = document.createElement("div"); message.setAttribute("role", "status"); row.appendChild(message); }
-                message.textContent = error.message || gettext("Could not respond to the invitation. Please try again.");
-            }
-        } finally { row?.querySelectorAll("button").forEach(button => { button.disabled = false; }); }
+        const userId = currentUser?.id;
+        const response = await fetch(`/api/projects/invitations/${encodeURIComponent(invitationId)}/${action}`, {method:"POST"});
+        const data = await response.json();
+        if (currentUser?.id !== userId) return;
+        if (!response.ok || !data.success) {
+            if (response.status === 404) await projectNotifications.load();
+            throw new Error(data.error || gettext("Could not complete the action. Please try again."));
+        }
+        await queueProjectRefresh(true);
     }
 
     // === KHỐI 14: Mở link mời và tiếp tục sau đăng nhập ===
@@ -2651,6 +2625,14 @@
     // User Authentication & Session Management
     // ==========================================
     let currentUser = null;
+    const projectNotifications = new ProjectNotifications({
+        onRespond: respondProjectInvite,
+        onUnauthorized: async () => {
+            await checkAuthStatus();
+            await loadProjects();
+            if (!currentUser) await newChat();
+        }
+    });
 
     // === KHỐI 21: Session và hiển thị người dùng ===
     async function checkAuthStatus() {
@@ -2670,6 +2652,8 @@
     }
 
     function renderUserUI() {
+        projectNotifications.setUser(currentUser?.id);
+        if (projectEventsUserId && projectEventsUserId !== String(currentUser?.id || "")) stopProjectEvents();
         const adminTitle = escapeHtml(gettext("Open admin panel"));
         const openAccountMenuLabel = escapeHtml(gettext("Open account menu"));
         const accountOptionsLabel = escapeHtml(gettext("Account options"));

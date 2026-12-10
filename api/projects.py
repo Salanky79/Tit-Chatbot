@@ -11,19 +11,20 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from api.compat import app_callable
 from api.dependencies import get_current_user
 from services.email_service import send_project_invitation
-from services.project_events import project_event_stream
+from services.project_events import publish_project_change, snapshot_project_audience
 from storage.projects import (
     can_edit_project,
     create_project,
     delete_project,
     delete_project_file_record,
     get_membership,
+    get_invitation_for_user,
     get_project,
     get_project_file,
     invite_project_member,
@@ -102,6 +103,7 @@ async def create_project_route(request: Request):
     try:
         body = await request.json()
         project = create_project(str(user["id"]), body.get("name", ""), body.get("description", ""))
+        await publish_project_change(project["_id"], "created")
         return JSONResponse({"success": True, "project": project}, status_code=201)
     except ValueError as exc:
         return _error(gettext(str(exc)), 400)
@@ -109,7 +111,7 @@ async def create_project_route(request: Request):
 
 
 # =============================================================================
-# 03. Lời mời, SSE và phản hồi của người nhận
+# 03. Lời mời và phản hồi của người nhận
 # =============================================================================
 
 @router.get("/projects/invitations")
@@ -119,18 +121,6 @@ async def invitations(request: Request):
     if isinstance(user, JSONResponse):
         return user
     return {"success": True, "invitations": list_pending_invitations(str(user["id"]))}
-
-
-@router.get("/projects/events")
-async def project_events(request: Request):
-    """Mở kết nối SSE đẩy thông báo thay đổi Project/quyền về browser theo thời gian thực."""
-    user = _user(request)
-    if isinstance(user, JSONResponse):
-        return user
-    # Tắt cache & X-Accel-Buffering để Nginx/proxy đẩy từng event ngay, không giữ buffer
-    
-    return StreamingResponse(project_event_stream(request, str(user["id"]), get_current_user),
-                             media_type="text/event-stream", headers={"Cache-Control": "no-cache, no-store", "X-Accel-Buffering": "no"})
 
 
 @router.post("/projects/invitations/preview")
@@ -170,6 +160,7 @@ async def respond_invitation_link(request: Request):
         return _error(gettext(str(exc)), 410, code="INVITATION_EXPIRED")
     if not project_id:
         return _error(gettext("Invitation not found, revoked, already handled, or belongs to another account."), 404)
+    await publish_project_change(project_id, "invitation_responded", invitation_user_ids=[str(user["id"])])
     return {"success": True, "project_id": project_id}
 
 
@@ -179,8 +170,10 @@ async def accept_invitation(invitation_id: str, request: Request):
     user = _user(request)
     if isinstance(user, JSONResponse):
         return user
-    if not respond_to_invitation(invitation_id, str(user["id"]), True):
+    invitation = await run_in_threadpool(get_invitation_for_user, invitation_id, str(user["id"]))
+    if not invitation or not respond_to_invitation(invitation_id, str(user["id"]), True):
         return _error(gettext("Invitation not found, expired, or already handled."), 404)
+    await publish_project_change(invitation["project_id"], "invitation_responded", invitation_user_ids=[str(user["id"])])
     return {"success": True}
 
 
@@ -190,8 +183,10 @@ async def decline_invitation(invitation_id: str, request: Request):
     user = _user(request)
     if isinstance(user, JSONResponse):
         return user
-    if not respond_to_invitation(invitation_id, str(user["id"]), False):
+    invitation = await run_in_threadpool(get_invitation_for_user, invitation_id, str(user["id"]))
+    if not invitation or not respond_to_invitation(invitation_id, str(user["id"]), False):
         return _error(gettext("Invitation not found, expired, or already handled."), 404)
+    await publish_project_change(invitation["project_id"], "invitation_responded", invitation_user_ids=[str(user["id"])])
     return {"success": True}
 
 
@@ -223,6 +218,8 @@ async def patch_project(project_id: str, request: Request):
     try:
         body = await request.json()
         project = update_project(project_id, str(user["id"]), body)
+        if project:
+            await publish_project_change(project_id, "updated", include_invitees=True)
         return {"success": True, "project": project}
     except ValueError as exc:
         return _error(gettext(str(exc)), 400)
@@ -237,9 +234,11 @@ async def remove_project(project_id: str, request: Request):
     project = get_project(project_id)
     if not project or str(project.get("owner_id")) != str(user["id"]):
         return _error(gettext("Only the owner can delete this project."), 403)
+    audience = await snapshot_project_audience(project_id)
     result = delete_project(project_id, str(user["id"]))
     if result is None:
         return _error(gettext("Project not found."), 404)
+    await publish_project_change(project_id, "deleted", audience=audience, include_invitees=True)
     return {"success": True, "cleanup": result}
 
 
@@ -288,6 +287,7 @@ async def invite_member(project_id: str, request: Request):
             invite_project_member, project_id, str(user["id"]), body.get("identifier", ""),
             body.get("role", cfg.DEFAULT_INVITE_ROLE), body.get("expiry_days", cfg.DEFAULT_INVITATION_DAYS)
         )
+        await publish_project_change(project_id, "invited", invitation_user_ids=[member["user_id"]])
         token = member.pop("invitation_token")
         invitation_url = _invitation_url(request, token)
         project_name = member.pop("project_name")
@@ -318,6 +318,8 @@ async def patch_member(project_id: str, member_id: str, request: Request):
         success = update_member_role(project_id, str(user["id"]), member_id, body.get("role", ""))
     except Exception:
         success = False
+    if success:
+        await publish_project_change(project_id, "role_changed")
     return {"success": success} if success else _error(gettext("Member or project not found, or only the owner may change roles."), 403)
 
 
@@ -327,8 +329,10 @@ async def delete_member(project_id: str, member_id: str, request: Request):
     user = _user(request)
     if isinstance(user, JSONResponse):
         return user
+    audience = await snapshot_project_audience(project_id)
     if not remove_project_member(project_id, str(user["id"]), member_id):
         return _error(gettext("Member not found, or only the owner may remove members."), 403)
+    await publish_project_change(project_id, "member_removed", audience=audience, invitation_user_ids=[member_id])
     return {"success": True}
 
 

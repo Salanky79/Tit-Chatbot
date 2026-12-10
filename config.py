@@ -266,9 +266,8 @@ MEMORY_SIMILARITY_THRESHOLD = 0.38
 MEMORY_TEMPERATURE = 0.2
 MEMORY_SUMMARY_TOKENS = 700
 MEMORY_UPDATE_TOKENS = 800
-POLL_SECONDS = 2
-STREAM_SECONDS = 300
-PROJECT_HEARTBEAT_SECONDS = 15
+# Socket.IO delivery currently requires one backend process.
+SOCKET_IO_PATH = "/socket.io"
 
 
 # Đánh giá RAG. Prompt của từng metric và các case mẫu nằm trong evaluation/rag_eval.
