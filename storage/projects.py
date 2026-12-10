@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from config import N_
-
+import json
 import config as cfg
 import hashlib
 import secrets
@@ -432,7 +432,6 @@ def project_event_audience(project_id: str) -> dict[str, list[str]]:
     return {"members": sorted(members), "invitees": sorted(invitees)}
 
 
-# dùng để tìm các Project liên quan đến một user, rồi lấy danh sách người cần được báo ở từng Project.
 def user_project_event_audiences(user_id: str) -> dict[str, dict[str, list[str]]]:
     """Capture recipients before user deletion cascades through Projects."""
     user_oid = _oid(user_id)
