@@ -1,0 +1,2 @@
+# Preserve the downloaded bytes and source offsets on Windows checkouts.
+data/*.txt -text

@@ -1,0 +1,32 @@
+{
+  "version": "http-rfc-v1",
+  "documents": [
+    {
+      "document_id": "rfc9110",
+      "filename": "rfc9110.txt",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.txt",
+      "sha256": "21c1cdce6ab0e5509b04d84a28000836c7a087cf786efe6f04877ebfff47232a",
+      "bytes": 502941,
+      "published": "2022-06",
+      "license_url": "https://trustee.ietf.org/license-info/"
+    },
+    {
+      "document_id": "rfc9111",
+      "filename": "rfc9111.txt",
+      "url": "https://www.rfc-editor.org/rfc/rfc9111.txt",
+      "sha256": "aeb52adb3279d5f23dae34f68af11bd5cef0a0aff7ffcd014c9ca93c5302cf3e",
+      "bytes": 84477,
+      "published": "2022-06",
+      "license_url": "https://trustee.ietf.org/license-info/"
+    },
+    {
+      "document_id": "rfc9112",
+      "filename": "rfc9112.txt",
+      "url": "https://www.rfc-editor.org/rfc/rfc9112.txt",
+      "sha256": "e4f426bac6206b67fdf9e0da826154f70588db2133a0a86b15cde4ff725d8937",
+      "bytes": 109913,
+      "published": "2022-06",
+      "license_url": "https://trustee.ietf.org/license-info/"
+    }
+  ]
+}

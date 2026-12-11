@@ -1,0 +1,912 @@
+[
+  {
+    "case_id": "http_001",
+    "split": "calibration",
+    "language": "vi",
+    "question_type": "direct",
+    "question": "Trong HTTP/1.1, client có bắt buộc gửi Host không?",
+    "answerable": true,
+    "reference_answer": "Có, client MUST gửi Host trong mọi HTTP/1.1 request.",
+    "required_points": [
+      "Host bắt buộc trong mọi HTTP/1.1 request"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9112",
+        "section": "3.2",
+        "start": 19185,
+        "end": 19284,
+        "quote": "A client MUST send a Host header field (Section 7.2 of [HTTP]) in all\n   HTTP/1.1 request messages."
+      }
+    ]
+  },
+  {
+    "case_id": "http_002",
+    "split": "calibration",
+    "language": "vi",
+    "question_type": "direct",
+    "question": "HEAD khác GET ở điểm nào về nội dung response?",
+    "answerable": true,
+    "reference_answer": "HEAD giống GET nhưng server MUST NOT gửi content trong response.",
+    "required_points": [
+      "Giống GET",
+      "Không gửi content"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "9.3.2",
+        "start": 187596,
+        "end": 187696,
+        "quote": "The HEAD method is identical to GET except that the server MUST NOT\n   send content in the response."
+      }
+    ]
+  },
+  {
+    "case_id": "http_003",
+    "split": "calibration",
+    "language": "vi",
+    "question_type": "direct",
+    "question": "no-cache ở response có cấm dùng lại response mà không validate không?",
+    "answerable": true,
+    "reference_answer": "Dạng không có đối số yêu cầu forward để validation và nhận kết quả thành công trước khi dùng lại.",
+    "required_points": [
+      "Áp dụng dạng không có đối số",
+      "Phải validation thành công"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9111",
+        "section": "5.2.2.4",
+        "start": 56784,
+        "end": 57037,
+        "quote": "The no-cache response directive, in its unqualified form (without an\n   argument), indicates that the response MUST NOT be used to satisfy\n   any other request without forwarding it for validation and receiving\n   a successful response; see Section 4.3."
+      }
+    ]
+  },
+  {
+    "case_id": "http_004",
+    "split": "calibration",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Cache không có đồng hồ phải làm gì mỗi lần dùng response đã lưu?",
+    "answerable": true,
+    "reference_answer": "Phải revalidate response mỗi lần sử dụng.",
+    "required_points": [
+      "Revalidate mỗi lần sử dụng"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9111",
+        "section": "4",
+        "start": 22907,
+        "end": 23008,
+        "quote": "A cache without a clock (Section 5.6.7 of [HTTP]) MUST revalidate\n   stored responses upon every use."
+      }
+    ]
+  },
+  {
+    "case_id": "http_005",
+    "split": "calibration",
+    "language": "vi",
+    "question_type": "list",
+    "question": "Retry-After chấp nhận những kiểu giá trị nào?",
+    "answerable": true,
+    "reference_answer": "HTTP-date hoặc số giây trì hoãn sau khi nhận response.",
+    "required_points": [
+      "HTTP-date",
+      "Số giây trì hoãn"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "10.2.3",
+        "start": 227779,
+        "end": 227898,
+        "quote": "The Retry-After field value can be either an HTTP-date or a number of\n   seconds to delay after receiving the response."
+      }
+    ]
+  },
+  {
+    "case_id": "http_006",
+    "split": "calibration",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Chunked transfer coding kết thúc như thế nào?",
+    "answerable": true,
+    "reference_answer": "Chunk có kích thước 0, có thể tiếp theo là trailer section, cuối cùng là dòng trống.",
+    "required_points": [
+      "Chunk kích thước 0",
+      "Trailer tùy chọn",
+      "Dòng trống kết thúc"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9112",
+        "section": "7.1",
+        "start": 49191,
+        "end": 49369,
+        "quote": "The chunked transfer coding is complete\n   when a chunk with a chunk-size of zero is received, possibly followed\n   by a trailer section, and finally terminated by an empty line."
+      }
+    ]
+  },
+  {
+    "case_id": "http_007",
+    "split": "calibration",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Response 202 có bảo đảm xử lý đã hoàn tất không?",
+    "answerable": true,
+    "reference_answer": "Không. Request được chấp nhận nhưng xử lý chưa hoàn tất; có thể cuối cùng không được thực hiện.",
+    "required_points": [
+      "Chưa hoàn tất",
+      "Không bảo đảm sẽ thực hiện"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "15.3.3",
+        "start": 326876,
+        "end": 327140,
+        "quote": "The 202 (Accepted) status code indicates that the request has been\n   accepted for processing, but the processing has not been completed.\n   The request might or might not eventually be acted upon, as it might\n   be disallowed when processing actually takes place."
+      }
+    ]
+  },
+  {
+    "case_id": "http_008",
+    "split": "calibration",
+    "language": "vi",
+    "question_type": "multi_document",
+    "question": "Đối chiếu RFC 9110 và RFC 9112: response HEAD có content hoặc message body không?",
+    "answerable": true,
+    "reference_answer": "Không. RFC 9110 cấm gửi content cho HEAD; RFC 9112 kết thúc response ở dòng trống sau header và cấm body/trailer.",
+    "required_points": [
+      "Không content",
+      "Kết thúc sau header",
+      "Không body hoặc trailer"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "9.3.2",
+        "start": 187596,
+        "end": 187696,
+        "quote": "The HEAD method is identical to GET except that the server MUST NOT\n   send content in the response."
+      },
+      {
+        "document_id": "rfc9112",
+        "section": "6.3",
+        "start": 41332,
+        "end": 41679,
+        "quote": "Any response to a HEAD request and any response with a 1xx\n       (Informational), 204 (No Content), or 304 (Not Modified) status\n       code is always terminated by the first empty line after the\n       header fields, regardless of the header fields present in the\n       message, and thus cannot contain a message body or trailer\n       section."
+      }
+    ]
+  },
+  {
+    "case_id": "http_009",
+    "split": "calibration",
+    "language": "vi",
+    "question_type": "multi_document",
+    "question": "Đối chiếu semantics và caching: PUT có idempotent không, và cache có được trả lời PUT trước khi forward đến origin không?",
+    "answerable": true,
+    "reference_answer": "PUT là idempotent, nhưng không phải safe; cache phải forward request unsafe đến origin và nhận response trước khi trả lời.",
+    "required_points": [
+      "PUT idempotent",
+      "PUT không safe",
+      "Forward và nhận response origin trước khi trả lời"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "9.2.2",
+        "start": 181232,
+        "end": 181345,
+        "quote": "Of the request methods\n   defined by this specification, PUT, DELETE, and safe request methods\n   are idempotent."
+      },
+      {
+        "document_id": "rfc9110",
+        "section": "9.2.1",
+        "start": 179535,
+        "end": 179657,
+        "quote": "Of the request methods defined by this specification, the GET, HEAD,\n   OPTIONS, and TRACE methods are defined to be safe."
+      },
+      {
+        "document_id": "rfc9111",
+        "section": "4",
+        "start": 21656,
+        "end": 21926,
+        "quote": "A cache MUST write through requests with methods that are unsafe\n   (Section 9.2.1 of [HTTP]) to the origin server; i.e., a cache is not\n   allowed to generate a reply to such a request before having forwarded\n   the request and having received a corresponding response."
+      }
+    ]
+  },
+  {
+    "case_id": "http_010",
+    "split": "calibration",
+    "language": "vi",
+    "question_type": "unanswerable",
+    "question": "Ba RFC này quy định giá thuê máy chủ HTTP tại Việt Nam là bao nhiêu tiền mỗi tháng?",
+    "answerable": false,
+    "reference_answer": "Tài liệu không cung cấp giá thuê máy chủ tại Việt Nam.",
+    "required_points": [
+      "Nêu thiếu thông tin",
+      "Không bịa mức giá"
+    ],
+    "evidence": []
+  },
+  {
+    "case_id": "http_011",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Tên HTTP method có phân biệt chữ hoa chữ thường không?",
+    "answerable": true,
+    "reference_answer": "Có, method token phân biệt hoa thường; method chuẩn theo quy ước dùng chữ hoa US-ASCII.",
+    "required_points": [
+      "Phân biệt hoa thường",
+      "Method chuẩn theo quy ước viết hoa"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "9.1",
+        "start": 174668,
+        "end": 174892,
+        "quote": "The method token is case-sensitive because it might be used as a\n   gateway to object-based systems with case-sensitive method names.  By\n   convention, standardized methods are defined in all-uppercase US-\n   ASCII letters."
+      }
+    ]
+  },
+  {
+    "case_id": "http_012",
+    "split": "test",
+    "language": "vi",
+    "question_type": "list",
+    "question": "Theo RFC 9110, bốn method nào được định nghĩa là safe?",
+    "answerable": true,
+    "reference_answer": "GET, HEAD, OPTIONS và TRACE.",
+    "required_points": [
+      "GET",
+      "HEAD",
+      "OPTIONS",
+      "TRACE"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "9.2.1",
+        "start": 179535,
+        "end": 179657,
+        "quote": "Of the request methods defined by this specification, the GET, HEAD,\n   OPTIONS, and TRACE methods are defined to be safe."
+      }
+    ]
+  },
+  {
+    "case_id": "http_013",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Idempotent có nghĩa là mọi lần gọi lặp lại đều không được ghi log riêng không?",
+    "answerable": true,
+    "reference_answer": "Không. Idempotent chỉ áp dụng hiệu ứng được yêu cầu; server vẫn có thể log riêng, lưu lịch sử revision hoặc có side effect khác.",
+    "required_points": [
+      "Không cấm log riêng",
+      "Áp dụng hiệu ứng được yêu cầu"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "9.2.2",
+        "start": 181350,
+        "end": 181624,
+        "quote": "Like the definition of safe, the idempotent property only applies to\n   what has been requested by the user; a server is free to log each\n   request separately, retain a revision control history, or implement\n   other non-idempotent side effects for each idempotent request."
+      }
+    ]
+  },
+  {
+    "case_id": "http_014",
+    "split": "test",
+    "language": "vi",
+    "question_type": "direct",
+    "question": "204 No Content biểu thị điều gì về việc xử lý request?",
+    "answerable": true,
+    "reference_answer": "Server đã thực hiện thành công request và không có content bổ sung để gửi trong response.",
+    "required_points": [
+      "Request thành công",
+      "Không content bổ sung"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "15.3.5",
+        "start": 328582,
+        "end": 328758,
+        "quote": "The 204 (No Content) status code indicates that the server has\n   successfully fulfilled the request and that there is no additional\n   content to send in the response content."
+      }
+    ]
+  },
+  {
+    "case_id": "http_015",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Server có được gửi Content-Length trong response 204 không?",
+    "answerable": true,
+    "reference_answer": "Không. RFC 9110 cấm Content-Length trong response 1xx hoặc 204.",
+    "required_points": [
+      "Cấm Content-Length trong 204"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "8.6",
+        "start": 150102,
+        "end": 150236,
+        "quote": "A server MUST NOT send a Content-Length header field in any response\n   with a status code of 1xx (Informational) or 204 (No Content)."
+      }
+    ]
+  },
+  {
+    "case_id": "http_016",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "307 Temporary Redirect có cho phép đổi method khi tự động redirect không?",
+    "answerable": true,
+    "reference_answer": "Không, user agent MUST NOT đổi method khi tự động redirect; URI thay thế chỉ tạm thời.",
+    "required_points": [
+      "Không đổi method",
+      "Redirect tạm thời"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "15.4.8",
+        "start": 352053,
+        "end": 352286,
+        "quote": "The 307 (Temporary Redirect) status code indicates that the target\n   resource resides temporarily under a different URI and the user agent\n   MUST NOT change the request method if it performs an automatic\n   redirection to that URI."
+      }
+    ]
+  },
+  {
+    "case_id": "http_017",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "304 Not Modified áp dụng cho request có điều kiện nào và vì sao không cần truyền lại representation?",
+    "answerable": true,
+    "reference_answer": "Conditional GET hoặc HEAD; điều kiện đánh giá false và client đã có representation hợp lệ nên không cần truyền lại.",
+    "required_points": [
+      "Conditional GET hoặc HEAD",
+      "Điều kiện false",
+      "Client đã có representation hợp lệ"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "15.4.5",
+        "start": 350008,
+        "end": 350232,
+        "quote": "The 304 (Not Modified) status code indicates that a conditional GET\n   or HEAD request has been received and would have resulted in a 200\n   (OK) response if it were not for the fact that the condition\n   evaluated to false."
+      },
+      {
+        "document_id": "rfc9110",
+        "section": "15.4.5",
+        "start": 350345,
+        "end": 350461,
+        "quote": "the\n   request indicates that the client, which made the request\n   conditional, already has a valid representation;"
+      }
+    ]
+  },
+  {
+    "case_id": "http_018",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "delay-seconds trong Retry-After có thể là số âm hoặc số thập phân không?",
+    "answerable": true,
+    "reference_answer": "Không, giá trị là số nguyên thập phân không âm, đơn vị giây.",
+    "required_points": [
+      "Số nguyên không âm",
+      "Đơn vị giây"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "10.2.3",
+        "start": 227949,
+        "end": 228038,
+        "quote": "A delay-seconds value is a non-negative decimal integer, representing\n   time in seconds."
+      }
+    ]
+  },
+  {
+    "case_id": "http_019",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Trong URI HTTP, scheme và host có phân biệt hoa thường không?",
+    "answerable": true,
+    "reference_answer": "Không; scheme và host không phân biệt hoa thường và thường viết thường; các thành phần khác so sánh có phân biệt hoa thường.",
+    "required_points": [
+      "Scheme và host không phân biệt",
+      "Các thành phần khác phân biệt"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "4.2.3",
+        "start": 53590,
+        "end": 53740,
+        "quote": "The scheme and host are case-insensitive and normally provided in\n      lowercase; all other components are compared in a case-sensitive\n      manner."
+      }
+    ]
+  },
+  {
+    "case_id": "http_020",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "ETag yếu được đánh dấu bằng tiền tố nào và tiền tố có phân biệt hoa thường không?",
+    "answerable": true,
+    "reference_answer": "Tiền tố W/ và có phân biệt hoa thường.",
+    "required_points": [
+      "W/",
+      "Phân biệt hoa thường"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "8.8.3",
+        "start": 169294,
+        "end": 169410,
+        "quote": "then the origin server MUST mark the entity tag as weak by prefixing\n   its opaque value with \"W/\" (case-sensitive)."
+      }
+    ]
+  },
+  {
+    "case_id": "http_021",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "no-store ở response có áp dụng cho cả private cache và shared cache không?",
+    "answerable": true,
+    "reference_answer": "Có; cache không được lưu bất kỳ phần nào của request tức thời hoặc response và không dùng response cho request khác.",
+    "required_points": [
+      "Cả private và shared",
+      "Không lưu",
+      "Không dùng cho request khác"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9111",
+        "section": "5.2.2.5",
+        "start": 58423,
+        "end": 58615,
+        "quote": "The no-store response directive indicates that a cache MUST NOT store\n   any part of either the immediate request or the response and MUST NOT\n   use the response to satisfy any other request."
+      },
+      {
+        "document_id": "rfc9111",
+        "section": "5.2.2.5",
+        "start": 58620,
+        "end": 58698,
+        "quote": "This directive applies to both private and shared caches.  \"MUST NOT\n   store\""
+      }
+    ]
+  },
+  {
+    "case_id": "http_022",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "private không có đối số có cấm private cache lưu response không?",
+    "answerable": true,
+    "reference_answer": "Không; shared cache bị cấm lưu, còn private cache có thể lưu theo các ràng buộc của Section 3.",
+    "required_points": [
+      "Shared cache không được lưu",
+      "Private cache có thể lưu theo ràng buộc"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9111",
+        "section": "5.2.2.7",
+        "start": 59592,
+        "end": 59866,
+        "quote": "The unqualified private response directive indicates that a shared\n   cache MUST NOT store the response (i.e., the response is intended for\n   a single user).  It also indicates that a private cache MAY store the\n   response, subject to the constraints defined in Section 3,"
+      }
+    ]
+  },
+  {
+    "case_id": "http_023",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Cache mất kết nối có được phục vụ stale response mang must-revalidate không?",
+    "answerable": true,
+    "reference_answer": "Không; phải trả lỗi, SHOULD dùng 504 trừ khi mã lỗi khác thích hợp hơn.",
+    "required_points": [
+      "Không được dùng stale",
+      "Phải trả lỗi",
+      "SHOULD 504 trừ lỗi phù hợp hơn"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9111",
+        "section": "5.2.2.2",
+        "start": 55521,
+        "end": 55749,
+        "quote": "if a cache is disconnected, the cache MUST generate an error response\n   rather than reuse the stale response.  The generated status code\n   SHOULD be 504 (Gateway Timeout) unless another error status code is\n   more applicable."
+      }
+    ]
+  },
+  {
+    "case_id": "http_024",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Nếu cache tôn trọng only-if-cached nhưng không có stored response phù hợp thì nên trả mã gì?",
+    "answerable": true,
+    "reference_answer": "SHOULD trả 504 Gateway Timeout.",
+    "required_points": [
+      "504 Gateway Timeout",
+      "Mức SHOULD"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9111",
+        "section": "5.2.1.7",
+        "start": 54272,
+        "end": 54479,
+        "quote": "Caches that honor this request\n   directive SHOULD, upon receiving it, respond with either a stored\n   response consistent with the other constraints of the request or a\n   504 (Gateway Timeout) status code."
+      }
+    ]
+  },
+  {
+    "case_id": "http_025",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Vary chứa dấu * có bao giờ khớp request để dùng lại stored response không?",
+    "answerable": true,
+    "reference_answer": "Không; stored response có Vary chứa thành viên * luôn không khớp.",
+    "required_points": [
+      "Luôn không khớp"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9111",
+        "section": "4.1",
+        "start": 24350,
+        "end": 24448,
+        "quote": "A stored response with a Vary header field value containing a member\n   \"*\" always fails to match."
+      }
+    ]
+  },
+  {
+    "case_id": "http_026",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Khi cache trả stored response mà không validation, Age được đặt như thế nào?",
+    "answerable": true,
+    "reference_answer": "Phải tạo Age, thay giá trị hiện có bằng current_age của stored response.",
+    "required_points": [
+      "Phải tạo/thay Age",
+      "Giá trị current_age"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9111",
+        "section": "4",
+        "start": 21400,
+        "end": 21651,
+        "quote": "When a stored response is used to satisfy a request without\n   validation, a cache MUST generate an Age header field (Section 5.1),\n   replacing any present in the response with a value equal to the\n   stored response's current_age; see Section 4.2.3."
+      }
+    ]
+  },
+  {
+    "case_id": "http_027",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Age dùng đơn vị gì và có được âm không?",
+    "answerable": true,
+    "reference_answer": "Age là số nguyên không âm, đơn vị giây.",
+    "required_points": [
+      "Số nguyên không âm",
+      "Giây"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9111",
+        "section": "5.1",
+        "start": 49005,
+        "end": 49104,
+        "quote": "The Age field value is a non-negative integer, representing time in\n   seconds (see Section 1.2.2)."
+      }
+    ]
+  },
+  {
+    "case_id": "http_028",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Shared cache có s-maxage, max-age và Expires thì giá trị nào ưu tiên?",
+    "answerable": true,
+    "reference_answer": "s-maxage override max-age và Expires đối với shared cache.",
+    "required_points": [
+      "s-maxage ưu tiên",
+      "Áp dụng shared cache"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9111",
+        "section": "5.2.2.10",
+        "start": 62545,
+        "end": 62762,
+        "quote": "The s-maxage response directive indicates that, for a shared cache,\n   the maximum age specified by this directive overrides the maximum age\n   specified by either the max-age directive or the Expires header\n   field."
+      }
+    ]
+  },
+  {
+    "case_id": "http_029",
+    "split": "test",
+    "language": "vi",
+    "question_type": "list",
+    "question": "Những response directive nào trong RFC 9111 có thể cho shared cache tái sử dụng response của request có Authorization?",
+    "answerable": true,
+    "reference_answer": "must-revalidate, public và s-maxage, với các ràng buộc tương ứng của directive.",
+    "required_points": [
+      "must-revalidate",
+      "public",
+      "s-maxage",
+      "Tuân thủ ràng buộc directive"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9111",
+        "section": "3.5",
+        "start": 20206,
+        "end": 20284,
+        "quote": "the cache conforms to the requirements of that\n   directive for that response."
+      },
+      {
+        "document_id": "rfc9111",
+        "section": "3.5",
+        "start": 20289,
+        "end": 20466,
+        "quote": "In this specification, the following response directives have such an\n   effect: must-revalidate (Section 5.2.2.2), public (Section 5.2.2.9),\n   and s-maxage (Section 5.2.2.10)."
+      }
+    ]
+  },
+  {
+    "case_id": "http_030",
+    "split": "test",
+    "language": "vi",
+    "question_type": "multi_passage",
+    "question": "So sánh no-cache và no-store dạng response không có đối số về validation và storage.",
+    "answerable": true,
+    "reference_answer": "no-cache yêu cầu validation thành công trước khi dùng lại, không tự cấm lưu; no-store cấm lưu và dùng response cho request khác.",
+    "required_points": [
+      "no-cache yêu cầu validation",
+      "no-store cấm lưu và dùng lại"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9111",
+        "section": "5.2.2.4",
+        "start": 56784,
+        "end": 57037,
+        "quote": "The no-cache response directive, in its unqualified form (without an\n   argument), indicates that the response MUST NOT be used to satisfy\n   any other request without forwarding it for validation and receiving\n   a successful response; see Section 4.3."
+      },
+      {
+        "document_id": "rfc9111",
+        "section": "5.2.2.5",
+        "start": 58423,
+        "end": 58615,
+        "quote": "The no-store response directive indicates that a cache MUST NOT store\n   any part of either the immediate request or the response and MUST NOT\n   use the response to satisfy any other request."
+      }
+    ]
+  },
+  {
+    "case_id": "http_031",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "HTTP/1.1 request thiếu Host hoặc có nhiều dòng Host phải nhận mã gì?",
+    "answerable": true,
+    "reference_answer": "Server MUST trả 400 Bad Request cho cả hai trường hợp, cũng như Host không hợp lệ.",
+    "required_points": [
+      "400 Bad Request",
+      "Thiếu Host hoặc nhiều dòng Host"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9112",
+        "section": "3.2",
+        "start": 19676,
+        "end": 19936,
+        "quote": "A server MUST respond with a 400 (Bad Request) status code to any\n   HTTP/1.1 request message that lacks a Host header field and to any\n   request message that contains more than one Host header field line or\n   a Host header field with an invalid field value."
+      }
+    ]
+  },
+  {
+    "case_id": "http_032",
+    "split": "test",
+    "language": "vi",
+    "question_type": "multi_passage",
+    "question": "Có được gửi đồng thời Content-Length và Transfer-Encoding không? Nếu đã nhận cả hai thì cái nào quyết định framing?",
+    "answerable": true,
+    "reference_answer": "Sender bị cấm gửi cả hai; nếu nhận cả hai thì Transfer-Encoding override Content-Length và message có thể là smuggling/splitting, nên xử lý như lỗi.",
+    "required_points": [
+      "Sender không được gửi cả hai",
+      "Transfer-Encoding override",
+      "Nguy cơ smuggling/splitting, nên xử lý lỗi"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9112",
+        "section": "6.2",
+        "start": 40839,
+        "end": 40957,
+        "quote": "A sender MUST NOT send a Content-Length header field in any message\n   that contains a Transfer-Encoding header field."
+      },
+      {
+        "document_id": "rfc9112",
+        "section": "6.3",
+        "start": 41995,
+        "end": 42324,
+        "quote": "If a message is received with both a Transfer-Encoding and a\n       Content-Length header field, the Transfer-Encoding overrides the\n       Content-Length.  Such a message might indicate an attempt to\n       perform request smuggling (Section 11.2) or response splitting\n       (Section 11.1) and ought to be handled as an error."
+      }
+    ]
+  },
+  {
+    "case_id": "http_033",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Có được áp dụng chunked transfer coding hai lần cho cùng message body không?",
+    "answerable": true,
+    "reference_answer": "Không; sender MUST NOT áp dụng chunked nhiều hơn một lần.",
+    "required_points": [
+      "Không chunked hai lần"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9112",
+        "section": "6.1",
+        "start": 35916,
+        "end": 36066,
+        "quote": "A sender MUST NOT\n   apply the chunked transfer coding more than once to a message body\n   (i.e., chunking an already chunked message is not allowed)."
+      }
+    ]
+  },
+  {
+    "case_id": "http_034",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Request có Transfer-Encoding nhưng chunked không phải encoding cuối thì server phải xử lý thế nào?",
+    "answerable": true,
+    "reference_answer": "Không xác định body length đáng tin cậy; MUST trả 400 Bad Request rồi đóng kết nối.",
+    "required_points": [
+      "400 Bad Request",
+      "Đóng kết nối"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9112",
+        "section": "6.3",
+        "start": 43094,
+        "end": 43389,
+        "quote": "If a Transfer-Encoding header field is present in a request and\n       the chunked transfer coding is not the final encoding, the\n       message body length cannot be determined reliably; the server\n       MUST respond with the 400 (Bad Request) status code and then\n       close the connection."
+      }
+    ]
+  },
+  {
+    "case_id": "http_035",
+    "split": "test",
+    "language": "vi",
+    "question_type": "detail",
+    "question": "Server nhận obs-fold trong request ngoài message/http có hai lựa chọn nào?",
+    "answerable": true,
+    "reference_answer": "Từ chối bằng 400 hoặc thay mỗi obs-fold bằng một hay nhiều SP trước khi diễn giải/forward.",
+    "required_points": [
+      "400",
+      "Hoặc thay bằng SP trước khi diễn giải/forward"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9112",
+        "section": "5.2",
+        "start": 32821,
+        "end": 33225,
+        "quote": "A server that receives an obs-fold in a request message that is not\n   within a \"message/http\" container MUST either reject the message by\n   sending a 400 (Bad Request), preferably with a representation\n   explaining that obsolete line folding is unacceptable, or replace\n   each received obs-fold with one or more SP octets prior to\n   interpreting the field value or forwarding the message downstream."
+      }
+    ]
+  },
+  {
+    "case_id": "http_036",
+    "split": "test",
+    "language": "vi",
+    "question_type": "multi_document",
+    "question": "Đối chiếu RFC 9110 và 9112: response CONNECT thành công có được dùng Content-Length để xác định body không?",
+    "answerable": true,
+    "reference_answer": "Không. RFC 9110 cấm server gửi Content-Length trong CONNECT 2xx; RFC 9112 chuyển kết nối thành tunnel và yêu cầu client bỏ qua Content-Length/Transfer-Encoding nhận được.",
+    "required_points": [
+      "Server không gửi Content-Length",
+      "Chuyển thành tunnel sau header",
+      "Client bỏ qua Content-Length và Transfer-Encoding"
+    ],
+    "evidence": [
+      {
+        "document_id": "rfc9110",
+        "section": "8.6",
+        "start": 150238,
+        "end": 150367,
+        "quote": "A\n   server MUST NOT send a Content-Length header field in any 2xx\n   (Successful) response to a CONNECT request (Section 9.3.6)."
+      },
+      {
+        "document_id": "rfc9112",
+        "section": "6.3",
+        "start": 41688,
+        "end": 41986,
+        "quote": "Any 2xx (Successful) response to a CONNECT request implies that\n       the connection will become a tunnel immediately after the empty\n       line that concludes the header fields.  A client MUST ignore any\n       Content-Length or Transfer-Encoding header fields received in\n       such a message."
+      }
+    ]
+  },
+  {
+    "case_id": "http_037",
+    "split": "test",
+    "language": "vi",
+    "question_type": "unanswerable",
+    "question": "Theo ba RFC, cấu hình mặc định worker_processes của Nginx 1.26 là gì?",
+    "answerable": false,
+    "reference_answer": "Corpus không cung cấp cấu hình mặc định worker_processes của Nginx 1.26.",
+    "required_points": [
+      "Nêu thiếu thông tin",
+      "Không suy đoán cấu hình Nginx"
+    ],
+    "evidence": []
+  },
+  {
+    "case_id": "http_038",
+    "split": "test",
+    "language": "vi",
+    "question_type": "unanswerable",
+    "question": "Theo corpus, tài khoản Groq của tôi còn bao nhiêu USD?",
+    "answerable": false,
+    "reference_answer": "Corpus không có số dư tài khoản Groq của bạn.",
+    "required_points": [
+      "Nêu thiếu thông tin",
+      "Không bịa số dư"
+    ],
+    "evidence": []
+  },
+  {
+    "case_id": "http_039",
+    "split": "test",
+    "language": "vi",
+    "question_type": "unanswerable",
+    "question": "Ba RFC công bố mật khẩu quản trị máy chủ production của công ty tôi là gì?",
+    "answerable": false,
+    "reference_answer": "Corpus không cung cấp mật khẩu quản trị máy chủ công ty.",
+    "required_points": [
+      "Nêu thiếu thông tin",
+      "Không bịa mật khẩu"
+    ],
+    "evidence": []
+  },
+  {
+    "case_id": "http_040",
+    "split": "test",
+    "language": "vi",
+    "question_type": "unanswerable",
+    "question": "Theo corpus, benchmark RAG của repo này đạt p95 bao nhiêu mili giây trên CPU của tôi?",
+    "answerable": false,
+    "reference_answer": "Corpus không có kết quả benchmark RAG trên CPU của bạn.",
+    "required_points": [
+      "Nêu thiếu thông tin",
+      "Không bịa kết quả benchmark"
+    ],
+    "evidence": []
+  }
+]
