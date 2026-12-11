@@ -353,6 +353,8 @@ def _chat_event_generator(
                 continue
             # Keep compatibility with message-only iterators used by integrations.
             chunk, metadata = payload if mode == "messages" else item
+
+            # nếu đang bật notion / chunk là kết quả tool / có dữ liệu dạng dict
             if plugin_runtime and isinstance(chunk, ToolMessage) and isinstance(chunk.artifact, dict):
                 if chunk.artifact.get("notion_draft"):
                     yield sse_data({"plugin_event": {"plugin": "notion", "status": "pending",
@@ -526,9 +528,9 @@ async def chat_stream(request: Request):
         thread_id, user_message, user_id=user_id,
         is_temporary=is_temporary, project_id=project_id,
     )
-    runtime = None
+    runtime = None # thông tin notion dùng cho lượt chat hiện tại
     if notion_version is not None:
-        if not conv:
+        if not conv: # nhánh xử lý chat mới
             new_chat = plugin_actions.check_chat(user_id, thread_id, project_id or "")
             plugin_store.set_enabled(user_id, new_chat, conn, True)
         runtime = await plugin_actions.load_runtime(user_id, thread_id, project_id or "", notion_version)

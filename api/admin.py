@@ -127,6 +127,7 @@ async def admin_delete_user(user_id: str, request: Request):
             status_code=500,
         )
 
+    # Lưu lại danh sách các project và audience trước khi xóa để gửi event thông báo.
     audiences = await snapshot_user_audiences(user_id)
     try:
         thread_ids = list_user_thread_ids(user_id)

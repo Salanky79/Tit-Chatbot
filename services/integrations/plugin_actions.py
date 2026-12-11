@@ -78,7 +78,7 @@ def draft(name, page, content, title=""):
         raise notion.PluginError(N_("Enable your current Notion connection in this chat."))
     conn = checked_connection(ctx.user_id, ctx.thread_id, ctx.project_id, ctx.connection_version)
     target = notion.page_id(page)
-    schema = ctx.schemas[name]
+    schema = ctx.schemas[name] # lấy schema của từng tool notion theo name
     args = notion.write_arguments(name, schema, target, content, title)
     timestamp = store.now()
     record = {
