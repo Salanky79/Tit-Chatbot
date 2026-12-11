@@ -7,7 +7,7 @@ import config as cfg
 from typing import Any, Sequence
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
-from services.prompt_context import REFERENCE_RULES, present_tool_results, reference_messages
+from services.llm.prompt_context import REFERENCE_RULES, present_tool_results, reference_messages
 
 
 # Giữ lại số lượt trò chuyện gần nhất (mặc định 10 lượt, thoải mái trong context window lớn của LLM)

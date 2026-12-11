@@ -32,7 +32,7 @@ Hệ thống `evaluation/rag_eval/` áp dụng mô hình đánh giá **RAG Triad
 
 | Thành Phần Trên Hình | Thành Phần Trong Code (`evaluation/rag_eval/`) | Mô Tả Chi Tiết |
 | :--- | :--- | :--- |
-| **Documents** | `RAG_TEST_DOCUMENTS` ([dataset.py](file:///d:/Tit-Chatbot/evaluation/rag_eval/dataset.py#L17-L49)) | 2 văn bản mẫu (`eval_manual`, `eval_security`) được nạp qua `services.rag.add_document_to_rag()`. |
+| **Documents** | `RAG_TEST_DOCUMENTS` ([dataset.py](file:///d:/Tit-Chatbot/evaluation/rag_eval/dataset.py#L17-L49)) | 2 văn bản mẫu (`eval_manual`, `eval_security`) được nạp qua `services.documents.rag.add_document_to_rag()`. |
 | **Search** | `search_rag()` qua [target.py](../evaluation/rag_eval/target.py) | Đọc trực tiếp danh sách chunk đạt threshold từ ChromaDB đánh giá riêng, cách ly kho ứng dụng. |
 | **Question** | `example["inputs"]["question"]` ([dataset.py](file:///d:/Tit-Chatbot/evaluation/rag_eval/dataset.py#L51-L161)) | Câu hỏi đầu vào từ bộ 10 test cases tiếng Việt. |
 | **Relevant documents** | `outputs["contexts"]` ([target.py](file:///d:/Tit-Chatbot/evaluation/rag_eval/target.py#L164-L188)) | Danh sách chunks mà `RecordingVectorStore` ghi lại trực tiếp từ kết quả `similarity_search()`. |
@@ -50,7 +50,7 @@ Bốn mũi tên màu trên sơ đồ tương ứng **1–1** với 4 Evaluator t
 
 ## 2. KIẾN TRÚC LUỒNG THỰC THI & CƠ CHẾ CÁCH LY DỮ LIỆU
 
-Trước khi chấm điểm 4 metrics, hệ thống thực thi một kiến trúc cách ly chặt chẽ nhằm bảo đảm quá trình đánh giá **dùng đúng logic thật của sản phẩm (`services/rag.py`)** nhưng **tuyệt đối không làm bẩn cơ sở dữ liệu thật (`chroma_db_hf/`)**.
+Trước khi chấm điểm 4 metrics, hệ thống thực thi một kiến trúc cách ly chặt chẽ nhằm bảo đảm quá trình đánh giá **dùng đúng logic thật của sản phẩm (`services/documents/rag.py`)** nhưng **tuyệt đối không làm bẩn cơ sở dữ liệu thật (`chroma_db_hf/`)**.
 
 ```mermaid
 flowchart LR
@@ -66,7 +66,7 @@ flowchart LR
     end
 
     subgraph Execution["3. Target Pipeline (target.py)"]
-        Index["index_documents()\nGọi services.rag.add_document_to_rag()"]
+        Index["index_documents()\nGọi services.documents.rag.add_document_to_rag()"]
         Retrieve["search_rag()\nNhận trực tiếp tất cả chunk đạt threshold"]
         Generate["ChatGroq (temperature=0)\nSinh answer chỉ từ contexts"]
     end
@@ -87,7 +87,7 @@ flowchart LR
 2. **Bảo vệ đường dẫn ([target.py L20-L33](file:///d:/Tit-Chatbot/evaluation/rag_eval/target.py#L20-L33) & [L74-L91](file:///d:/Tit-Chatbot/evaluation/rag_eval/target.py#L74-L91)):** `ensure_eval_run_dir()` và `create_chroma_store()` kiểm tra `is_relative_to(...)`, từ chối mọi đường dẫn nằm ngoài `evaluation/rag_eval/results/` và không cho ghi đè lên thư mục đã tồn tại.
 3. **Đánh tráo an toàn bằng Context Manager ([target.py L55-L71](file:///d:/Tit-Chatbot/evaluation/rag_eval/target.py#L55-L71)):**
    - `use_eval_vectorstore(rag_module, eval_store)` kiểm tra `if eval_store is cached_store: raise ValueError(...)` để chắc chắn không trỏ nhầm vào ChromaDB thật.
-   - Bọc `services.rag.get_vectorstore` bằng `RecordingVectorStore(eval_store)` trong khối `try...finally`, luôn khôi phục hàm gốc kể cả khi xảy ra lỗi.
+   - Bọc `services.documents.rag.get_vectorstore` bằng `RecordingVectorStore(eval_store)` trong khối `try...finally`, luôn khôi phục hàm gốc kể cả khi xảy ra lỗi.
 4. **Chặn upload trace ngoài ý muốn ([runner.py L30-L44](file:///d:/Tit-Chatbot/evaluation/rag_eval/runner.py#L30-L44)):** Khi chạy `--run-eval` (local), `disable_langsmith_tracing()` tạm đặt `LANGSMITH_TRACING=false`, `LANGCHAIN_TRACING_V2=false`, `LANGCHAIN_TRACING=false` và khôi phục lại khi xong.
 5. **Ghi kết quả bền vững theo từng dòng ([runner.py L88-L122](file:///d:/Tit-Chatbot/evaluation/rag_eval/runner.py#L88-L122)):** Mở file `results.jsonl` ở mode `"x"` (tạo mới độc quyền), sau mỗi case ghi ngay 1 dòng JSON và `flush()`. Nếu có lỗi ở case #7, kết quả các case #1–#6 vẫn được bảo toàn. Nếu target hoặc evaluator ném ngoại lệ ở 1 case, lỗi được ghi vào `errors[]` và gán `score: None` thay vì làm sập cả đợt chạy.
 

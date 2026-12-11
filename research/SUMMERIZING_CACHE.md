@@ -11,9 +11,9 @@ trong đó không còn áp dụng.
 | Thành phần | Trách nhiệm |
 | --- | --- |
 | `agent_tools/documents.py` | Chọn đúng một file theo scope, gọi service, định dạng câu trả lời và chuyển lỗi thành thông báo an toàn |
-| `services/summarization.py` | Kiểm tra cấu hình, chia nhóm, chạy single/map/reduce, điều phối cache và resume |
-| `services/summary_model.py` | Tạo model, retry theo chính sách chung, failover và ghi token usage |
-| `services/summary_jobs.py` | Định danh và lưu trạng thái job, kết quả từng nhóm vào MongoDB |
+| `services/documents/summarization.py` | Kiểm tra cấu hình, chia nhóm, chạy single/map/reduce, điều phối cache và resume |
+| `services/documents/summary_model.py` | Tạo model, retry theo chính sách chung, failover và ghi token usage |
+| `services/documents/summary_jobs.py` | Định danh và lưu trạng thái job, kết quả từng nhóm vào MongoDB |
 | `services/summary_result.py` | Hợp đồng kết quả `SummaryResult` và chuẩn hóa ngôn ngữ |
 | `agent.py` | Đọc metadata của tool, trả kết quả qua `emit_summary` |
 
@@ -73,8 +73,8 @@ cache, giới hạn nhóm, ContextVar và hai unique index cũ. Chưa bao gồm 
 ## MỤC LỤC TỔNG QUAN
 
 1. [Bức Tranh Toàn Cảnh: Vấn Đề Của Code Cũ & Giải Pháp Mới](#1-bức-tranh-toàn-cảnh-vấn-đề-của-code-cũ--giải-pháp-mới)
-2. [File Mới 100%: `services/summary_jobs.py` – Bộ Não Lưu Trữ Tiến Độ](#2-file-mới-100-servicessummary_jobspy--bộ-não-lưu-trữ-tiến-độ)
-3. [Nâng Cấp Động Cơ Tóm Tắt: `services/summarization.py`](#3-nâng-cấp-động-cơ-tóm-tắt-servicessummarizationpy)
+2. [File Mới 100%: `services/documents/summary_jobs.py` – Bộ Não Lưu Trữ Tiến Độ](#2-file-mới-100-servicesdocumentssummary_jobspy--bộ-não-lưu-trữ-tiến-độ)
+3. [Nâng Cấp Động Cơ Tóm Tắt: `services/documents/summarization.py`](#3-nâng-cấp-động-cơ-tóm-tắt-servicesdocumentssummarizationpy)
 4. [Truyền Ngữ Cảnh Xuyên Suốt: `tools.py` & `app.py`](#4-truyền-ngữ-cảnh-xuyên-suốt-toolspy--apppy)
 5. [Quản Trị Cơ Sở Dữ Liệu & Tự Động Dọn Rác: `storage/database.py` & `storage/mongo_client.py`](#5-quản-trị-cơ-sở-dữ-liệu--tự-động-dọn-rác-storagedatabasepy--storagemongo_clientpy)
 6. [Dạy AI Biết Nối Tiếp Tiến Độ: `prompts/agent.py`](#6-dạy-ai-biết-nối-tiếp-tiến-độ-promptsagentpy)
@@ -103,7 +103,7 @@ Hãy tưởng tượng bạn thuê một dịch giả (AI Model) dịch và tóm
 
 ---
 
-## 2. FILE MỚI 100%: `services/summary_jobs.py` – BỘ NÃO LƯU TRỮ TIẾN ĐỘ
+## 2. FILE MỚI 100%: `services/documents/summary_jobs.py` – BỘ NÃO LƯU TRỮ TIẾN ĐỘ
 
 File này hoàn toàn mới, chưa từng tồn tại ở phiên bản trước. Đây là lớp dịch vụ đóng vai trò là "Thủ thư kiêm Quản đốc", chịu trách nhiệm giao tiếp trực tiếp với cơ sở dữ liệu MongoDB để ghi chép và đọc tiến độ tóm tắt.
 
@@ -141,7 +141,7 @@ erDiagram
 
 ---
 
-### 2.2. Phân Tích Chi Tiết Từng Khối Code Trong `services/summary_jobs.py`
+### 2.2. Phân Tích Chi Tiết Từng Khối Code Trong `services/documents/summary_jobs.py`
 
 #### Khối 1: Hằng số phiên bản đường ống (`PIPELINE_VERSION`)
 ```python
@@ -284,7 +284,7 @@ def pause(self, reason: str = "") -> None:
 
 ---
 
-## 3. NÂNG CẤP ĐỘNG CƠ TÓM TẮT: `services/summarization.py`
+## 3. NÂNG CẤP ĐỘNG CƠ TÓM TẮT: `services/documents/summarization.py`
 
 Đây là file thực hiện thuật toán Map-Reduce tóm tắt tài liệu. File này nhận được các sửa đổi mang tính bước ngoặt.
 
@@ -666,8 +666,8 @@ sequenceDiagram
     participant App as app.py (Web API)
     participant Agent as prompts/agent.py (AI Agent)
     participant Tool as tools.py
-    participant Engine as services/summarization.py
-    participant Store as services/summary_jobs.py
+    participant Engine as services/documents/summarization.py
+    participant Store as services/documents/summary_jobs.py
     participant DB as MongoDB
     participant Groq as Groq API (LLM)
 

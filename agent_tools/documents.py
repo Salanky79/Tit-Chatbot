@@ -18,9 +18,9 @@ from agent_tools.context import (
     get_current_thread_id as _get_current_thread_id,
     get_current_user_id as _get_current_user_id,
 )
-from services.image_analysis import analyze_image as _analyze_image
-from services.language import normalize_summary_language
-from services.rag import (
+from services.images.image_analysis import analyze_image as _analyze_image
+from services.localization.language import normalize_summary_language
+from services.documents.rag import (
     complete_document_summary,
     get_document_chunks as _get_document_chunks,
     list_text_uploads,
@@ -28,8 +28,8 @@ from services.rag import (
     prepare_rag_context,
     search_rag as _search_rag,
 )
-from services.summarization import SummaryResult, summarize_documents as _summarize_documents
-from services.token_limit_handler import (
+from services.documents.summarization import SummaryResult, summarize_documents as _summarize_documents
+from services.llm.token_limit_handler import (
     format_tool_limit_notice as _format_tool_limit_notice,
     is_daily_token_limit as _is_daily_token_limit,
 )

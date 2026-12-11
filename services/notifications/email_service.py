@@ -11,7 +11,7 @@ import smtplib
 import ssl
 
 from babel.dates import format_datetime
-from services.i18n import get_ui_locale, gettext
+from services.localization.i18n import get_ui_locale, gettext
 
 
 

@@ -160,7 +160,7 @@ def ensure_indexes() -> None:
         conv.create_index([("project_id", ASCENDING), ("updated_at", DESCENDING)], background=True)
         msgs.create_index([("project_id", ASCENDING), ("created_at", ASCENDING)], background=True)
 
-        from services.summary_jobs import ensure_summary_indexes
+        from services.documents.summary_jobs import ensure_summary_indexes
         from storage.plugins import ensure_indexes as ensure_plugin_indexes
         ensure_plugin_indexes()
         ensure_summary_indexes()

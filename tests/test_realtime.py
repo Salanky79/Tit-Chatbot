@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import config as cfg
-from services import project_events, realtime
+from services.notifications import project_events, realtime
 
 
 class RealtimeTests(unittest.IsolatedAsyncioTestCase):

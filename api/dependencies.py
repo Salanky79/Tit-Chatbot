@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from services.i18n import gettext
+from services.localization.i18n import gettext
 
 import config as cfg
 import logging
@@ -14,15 +14,15 @@ from fastapi.responses import JSONResponse
 
 from api.compat import AppValueProxy, app_callable
 from agent import delete_user_checkpoints, get_agent, normalize_model_name
-from services.followups import FOLLOWUPS_ENABLED, generate_followup_questions
-from services.image_analysis import MAX_IMAGE_BYTES, SUPPORTED_IMAGE_TYPES
-from services.language import is_vietnamese, resolve_request_language, set_current_language
-from services.token_limit_handler import (
+from services.chat.followups import FOLLOWUPS_ENABLED, generate_followup_questions
+from services.images.image_analysis import MAX_IMAGE_BYTES, SUPPORTED_IMAGE_TYPES
+from services.localization.language import is_vietnamese, resolve_request_language, set_current_language
+from services.llm.token_limit_handler import (
     handle_partial_stream,
     is_daily_token_limit,
     is_rate_limit,
 )
-from services.authentication import (
+from services.accounts.authentication import (
     allow_immediate_resend,
     cancel_challenge,
     get_challenge,
@@ -30,7 +30,7 @@ from services.authentication import (
     start_challenge,
     verify_challenge,
 )
-from services.email_service import send_verification_code
+from services.notifications.email_service import send_verification_code
 from storage.database import (
     authenticate_user,
     create_or_update_conversation,
@@ -59,7 +59,7 @@ from storage.projects import (
     can_edit_project as _can_edit_project_impl, 
     get_membership as _get_project_membership_impl,
 )
-from services.rag import (
+from services.documents.rag import (
     add_document_to_rag,
     add_image_to_rag,
     delete_admin_document,

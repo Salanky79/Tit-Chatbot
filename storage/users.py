@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from services.i18n import gettext
+from services.localization.i18n import gettext
 
 import config as cfg
 from typing import Any
 
 from bson import ObjectId
 
-from services.summary_jobs import delete_summary_jobs
+from services.documents.summary_jobs import delete_summary_jobs
 from storage.mongo_client import get_collection as _mongo_get_collection
 from storage._helpers import (
     MAX_CUSTOM_INSTRUCTIONS_LEN,

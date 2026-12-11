@@ -27,10 +27,10 @@ flowchart TD
 | Thành phần | Trách nhiệm |
 |---|---|
 | [Upload](../api/documents.py) và [giao diện chat](../static/js/chat.js) | Cấp UUID cho lần upload và gửi ID tài liệu đính kèm ở lượt chat. |
-| [Tool tài liệu](../agent_tools/documents.py) và [RAG](../services/rag.py) | Chọn đúng file trong thread, tài khoản hoặc Project. Ảnh đi qua tool xử lý ảnh. File được yêu cầu rõ ràng có ưu tiên trước gợi ý từ file đính kèm. |
-| [Lập kế hoạch](../services/summary_planning.py) | Ghép văn bản theo vị trí, tính ngân sách và tạo các nhóm xác định. |
-| [Điều phối](../services/summarization.py) và [gọi model](../services/summary_model.py) | Chạy single, map, reduce, xử lý quota và dùng model dự phòng theo cấu hình. |
-| [Repository MongoDB](../services/summary_jobs.py) | Tìm job, lưu kết quả từng nhóm, chốt bản cuối và dọn dữ liệu. |
+| [Tool tài liệu](../agent_tools/documents.py) và [RAG](../services/documents/rag.py) | Chọn đúng file trong thread, tài khoản hoặc Project. Ảnh đi qua tool xử lý ảnh. File được yêu cầu rõ ràng có ưu tiên trước gợi ý từ file đính kèm. |
+| [Lập kế hoạch](../services/documents/summary_planning.py) | Ghép văn bản theo vị trí, tính ngân sách và tạo các nhóm xác định. |
+| [Điều phối](../services/documents/summarization.py) và [gọi model](../services/documents/summary_model.py) | Chạy single, map, reduce, xử lý quota và dùng model dự phòng theo cấu hình. |
+| [Repository MongoDB](../services/documents/summary_jobs.py) | Tìm job, lưu kết quả từng nhóm, chốt bản cuối và dọn dữ liệu. |
 | [Agent](../agent.py) và [API chat](../api/chat.py) | Định tuyến theo artifact của tool. Theo cấu hình mặc định, node `emit_summary` phát câu trả lời. `_chat_event_generator` gửi SSE và lưu nội dung hiển thị vào lịch sử. |
 
 ## 2. Hai collection trong MongoDB
@@ -116,7 +116,7 @@ Checkpoint dưới đây ghi kết quả của **nhóm map thứ ba**. Để tì
 | `expires_at` và TTL index | Khi conversation có hạn lưu, job lấy hạn tại thời điểm tạo. Mỗi checkpoint nhận cùng hạn với job. |
 | Index trên `document_id` | Hỗ trợ dọn các job dùng cùng file, kể cả job tạo từ một thread khác qua fallback của tài khoản. |
 
-Bộ trường trên đủ để tìm job và xác định vị trí của một nhóm. Tên model thuộc lượt thực thi nên người dùng có thể đổi model giữa chừng. Một bản cuối vì thế có thể tổng hợp các nhóm do nhiều model khác nhau xử lý. [Code tạo index và job](../services/summary_jobs.py)
+Bộ trường trên đủ để tìm job và xác định vị trí của một nhóm. Tên model thuộc lượt thực thi nên người dùng có thể đổi model giữa chừng. Một bản cuối vì thế có thể tổng hợp các nhóm do nhiều model khác nhau xử lý. [Code tạo index và job](../services/documents/summary_jobs.py)
 
 ## 3. Vì sao cache hit không cần đọc text?
 
@@ -130,7 +130,7 @@ settings = SummarySettings.from_env(input_token_budget)
 chunks = documents() if callable(documents) else documents
 ```
 
-Tool đã tra metadata Chroma để kiểm tra scope và chọn `document_id`. Nó truyền một hàm đọc chunk cho service. Đoạn trên chỉ gọi hàm đó sau khi đã kiểm tra bản cuối. Vì vậy lượt đọc cache vẫn kiểm tra được tài liệu nào đang được phép truy cập, đồng thời tiết kiệm việc tải text và gọi model summary. [Tool chọn file](../agent_tools/documents.py) · [Điểm vào pipeline](../services/summarization.py)
+Tool đã tra metadata Chroma để kiểm tra scope và chọn `document_id`. Nó truyền một hàm đọc chunk cho service. Đoạn trên chỉ gọi hàm đó sau khi đã kiểm tra bản cuối. Vì vậy lượt đọc cache vẫn kiểm tra được tài liệu nào đang được phép truy cập, đồng thời tiết kiệm việc tải text và gọi model summary. [Tool chọn file](../agent_tools/documents.py) · [Điểm vào pipeline](../services/documents/summarization.py)
 
 ## 4. Chia nhóm như thế nào?
 
@@ -142,7 +142,7 @@ overhead = estimate_prompt_tokens(summary_system_prompt(language) + instruction)
 return limit - output_tokens - overhead - 32
 ```
 
-`text_budget()` tính số token ước lượng còn dành cho dữ liệu sau khi dành chỗ cho hướng dẫn, ngôn ngữ, output và biên an toàn 32 token. Mặc định tổng ngân sách single/map là 3.200, reduce là 5.500. Output trung gian dành 350 token, output cuối dành 900. Đây là ước lượng theo ký tự nên chi phí provider đo được có thể khác. Cả việc chọn single lẫn quyết định gộp thêm một tầng đều dùng ngân sách của prompt tương ứng. [Lập kế hoạch](../services/summary_planning.py) · [Giới hạn output và prompt hệ thống](../services/summary_model.py)
+`text_budget()` tính số token ước lượng còn dành cho dữ liệu sau khi dành chỗ cho hướng dẫn, ngôn ngữ, output và biên an toàn 32 token. Mặc định tổng ngân sách single/map là 3.200, reduce là 5.500. Output trung gian dành 350 token, output cuối dành 900. Đây là ước lượng theo ký tự nên chi phí provider đo được có thể khác. Cả việc chọn single lẫn quyết định gộp thêm một tầng đều dùng ngân sách của prompt tương ứng. [Lập kế hoạch](../services/documents/summary_planning.py) · [Giới hạn output và prompt hệ thống](../services/documents/summary_model.py)
 
 ## 5. Lưu ngay khi một nhóm hoàn thành
 
@@ -158,7 +158,7 @@ text = future.result()
 results[group] = job_store.save_result(stage, group, text) if job_store else text
 ```
 
-Executor mặc định giữ tối đa hai tác vụ đang chạy. Khi một future trả kết quả, vòng điều phối ghi MongoDB rồi mới cấp tiếp việc trong chỗ trống. `copy_context()` mang ngữ cảnh request sang worker. Khi thấy một lỗi, vòng điều phối dừng cấp nhóm mới và thu nốt kết quả của tác vụ đã gửi. Cuối tầng, `[results[i] for i in range(len(prompts))]` khôi phục thứ tự tài liệu, kể cả khi nhóm sau hoàn thành sớm hơn. [Vòng thực thi nhóm](../services/summarization.py)
+Executor mặc định giữ tối đa hai tác vụ đang chạy. Khi một future trả kết quả, vòng điều phối ghi MongoDB rồi mới cấp tiếp việc trong chỗ trống. `copy_context()` mang ngữ cảnh request sang worker. Khi thấy một lỗi, vòng điều phối dừng cấp nhóm mới và thu nốt kết quả của tác vụ đã gửi. Cuối tầng, `[results[i] for i in range(len(prompts))]` khôi phục thứ tự tài liệu, kể cả khi nhóm sau hoàn thành sớm hơn. [Vòng thực thi nhóm](../services/documents/summarization.py)
 
 ```python
 key = {"job_id": self.job_id, "stage": stage, "group_index": index}
@@ -166,7 +166,7 @@ checkpoints = get_collection(CHECKPOINTS)
 row = _get_or_insert(checkpoints, key, {"content": content, **self.expiry})
 ```
 
-`_get_or_insert()` dùng upsert với `$setOnInsert` và trả lại bản ghi thực tế từ MongoDB. Hai request có thể cùng tiêu token cho một nhóm. Unique index và quy tắc ghi đầu tiên khiến cả hai dùng cùng `row["content"]` khi reduce. Nếu process dừng sau khi provider trả lời nhưng trước khi MongoDB xác nhận ghi, lần resume phải gọi lại nhóm đó. [Ghi checkpoint](../services/summary_jobs.py)
+`_get_or_insert()` dùng upsert với `$setOnInsert` và trả lại bản ghi thực tế từ MongoDB. Hai request có thể cùng tiêu token cho một nhóm. Unique index và quy tắc ghi đầu tiên khiến cả hai dùng cùng `row["content"]` khi reduce. Nếu process dừng sau khi provider trả lời nhưng trước khi MongoDB xác nhận ghi, lần resume phải gọi lại nhóm đó. [Ghi checkpoint](../services/documents/summary_jobs.py)
 
 ## 6. Reduce, kết quả dở và bản cuối
 
@@ -189,7 +189,7 @@ Khi toàn bộ kết quả map vừa ngân sách tổng hợp cuối, pipeline g
 | Gặp lỗi DB hoặc cấu hình | Tool trả trạng thái `error`. Checkpoint đã ghi vẫn dùng được | Sửa nguyên nhân rồi gọi lại |
 | Đã hoàn thành | Bản cuối được lưu vào lịch sử chat | Đọc cache |
 
-Việc chốt bản cuối dùng điều kiện `{"_id": self.job_id, "final_summary": None}`. Nếu một request khác đã ghi trước, request hiện tại đọc và trả bản cuối đó. Khi xóa job, repository xóa parent rồi dọn checkpoint. Worker trả về sau khi parent đã bị xóa sẽ dọn checkpoint vừa ghi và báo lỗi. [Điều phối](../services/summarization.py) · [Repository](../services/summary_jobs.py) · [Thông báo quota](../services/token_limit_handler.py)
+Việc chốt bản cuối dùng điều kiện `{"_id": self.job_id, "final_summary": None}`. Nếu một request khác đã ghi trước, request hiện tại đọc và trả bản cuối đó. Khi xóa job, repository xóa parent rồi dọn checkpoint. Worker trả về sau khi parent đã bị xóa sẽ dọn checkpoint vừa ghi và báo lỗi. [Điều phối](../services/documents/summarization.py) · [Repository](../services/documents/summary_jobs.py) · [Thông báo quota](../services/llm/token_limit_handler.py)
 
 ## 7. Kiểm chứng
 

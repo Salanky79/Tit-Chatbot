@@ -7,7 +7,8 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from app import app
-from services import email_service, i18n
+from services.notifications import email_service
+from services.localization import i18n
 
 
 class InterfaceLanguageTests(unittest.TestCase):
@@ -86,7 +87,7 @@ class InterfaceLanguageTests(unittest.TestCase):
         self.assertEqual(english.json()["error"], "Sign-in required.")
 
     def test_sse_localizes_system_error_with_a_separate_chat_language(self):
-        from services.language import get_current_language
+        from services.localization.language import get_current_language
 
         seen = []
 

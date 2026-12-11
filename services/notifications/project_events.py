@@ -4,7 +4,7 @@ import logging
 
 from starlette.concurrency import run_in_threadpool
 
-from services.realtime import hub
+from services.notifications.realtime import hub
 from storage.projects import project_event_audience, user_project_event_audiences
 
 logger = logging.getLogger(__name__)

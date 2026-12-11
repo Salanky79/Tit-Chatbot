@@ -19,10 +19,10 @@ from api import chat
 from evaluation.prompt_injection.harness import (
     ScriptedModel, instrumented_tools, load_cases, request_context, review_authority_claim, run_case,
 )
-from services.context_manager import prepare_context_for_llm
-from services.image_analysis import analyze_image
-from services.prompt_context import present_tool_results, reference_messages, reference_packet, tool_source
-from services.summary_model import _invoke
+from services.chat.context_manager import prepare_context_for_llm
+from services.images.image_analysis import analyze_image
+from services.llm.prompt_context import present_tool_results, reference_messages, reference_packet, tool_source
+from services.documents.summary_model import _invoke
 
 
 class ReferencePresentationTests(unittest.TestCase):
@@ -116,7 +116,7 @@ class SourceWorkerTests(unittest.TestCase):
         model = Mock()
         model.invoke.return_value = AIMessage(content="42 người")
         image = b"synthetic image bytes"
-        with patch("services.image_analysis.read_image_file", return_value=(image, "image/png")):
+        with patch("services.images.image_analysis.read_image_file", return_value=(image, "image/png")):
             result = analyze_image("fixture.png", "Có bao nhiêu người?", model)
         self.assertEqual(result, "42 người")
         messages = model.invoke.call_args.args[0]

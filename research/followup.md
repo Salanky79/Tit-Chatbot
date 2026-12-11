@@ -253,7 +253,7 @@ Hệ thống đã triển khai thành công việc tái cấu trúc endpoint `/c
 
 Hệ thống đã nâng cấp toàn diện từ giải pháp ThreadPool sang **Native Async 100%**:
 
-1. `services/followups.py`: `generate_followup_questions` là hàm `async def`; structured model được gọi trực tiếp bằng `await structured_model.ainvoke(...)`.
+1. `services/chat/followups.py`: `generate_followup_questions` là hàm `async def`; structured model được gọi trực tiếp bằng `await structured_model.ainvoke(...)`.
 2. `app.py`: `chat_followups` là `async def` và gọi `await generate_followup_questions(...)`. Không còn `asyncio.to_thread` trong toàn bộ luồng.
 3. `FollowupRequest` (Pydantic Model) tiếp tục tự động parse dữ liệu JSON từ body request.
 4. **Kết quả:** Request chờ Groq qua Socket non-blocking ở tầng Kernel, **chiếm dụng 0 luồng phụ**, triệt tiêu 100% rủi ro nghẽn ThreadPool.
@@ -442,7 +442,7 @@ Hãy hình dung qua ẩn dụ đời thực: **"Tòa nhà Ngân hàng"** và **"
 Trong mã nguồn dự án `Tit-Chatbot`, bạn hoàn toàn **không thấy file nào tên là `socket.py` hay lệnh `import socket`**. Lý do là vì toàn bộ tầng giao tiếp socket cấp thấp đã được **bọc (abstracted) qua nhiều tầng thư viện**:
 
 ```
-[Code của bạn]       -> await structured_model.ainvoke(...)  (trong services/followups.py)
+[Code của bạn]       -> await structured_model.ainvoke(...)  (trong services/chat/followups.py)
        ↓
 [LangChain / Groq]   -> httpx.AsyncClient.post(...)
        ↓

@@ -296,7 +296,7 @@ def finish(user_id, state, code, issuer):
 def access_token(conn):
     """Lấy access_token còn hạn; nếu còn <= 30 giây thì khóa tạm trên DB để đi xin token mới.
 
-    Được gọi ở: services/plugin_actions.py trong load_runtime() và decide().
+    Được gọi ở: services/integrations/plugin_actions.py trong load_runtime() và decide().
     """
     secret = _open(conn["encrypted_credentials"])
     expiry = conn.get("token_expires_at")

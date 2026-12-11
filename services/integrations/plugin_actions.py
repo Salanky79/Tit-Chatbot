@@ -9,7 +9,7 @@ from pymongo import ReturnDocument
 from starlette.concurrency import run_in_threadpool
 
 from plugins import notion
-from services import mcp_auth
+from services.integrations import mcp_auth
 from storage import plugins as store
 from config import N_
 from storage.conversations import get_conversation

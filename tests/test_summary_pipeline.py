@@ -9,9 +9,9 @@ os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 
 from langchain_core.documents import Document
-from services import summarization as summary
-from services.summary_jobs import SummaryJobStore
-from services.summarization import SummaryResult
+from services.documents import summarization as summary
+from services.documents.summary_jobs import SummaryJobStore
+from services.documents.summarization import SummaryResult
 from utils.token_utils import estimate_tokens
 
 

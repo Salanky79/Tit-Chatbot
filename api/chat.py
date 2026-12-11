@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from config import N_
-from services.i18n import gettext
+from services.localization.i18n import gettext
 
 import config as cfg
 import contextvars
@@ -18,13 +18,13 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from agent_tools.context import set_current_attachment_source
-from services import plugin_actions
+from services.integrations import plugin_actions
 from storage import plugins as plugin_store
 from plugins.notion import PluginError
 
 from api.compat import AppValueProxy, app_callable, app_value
 from storage.projects import get_membership, get_project
-from services.project_context import build_project_context
+from services.chat.project_context import build_project_context
 from api.dependencies import (
     FOLLOWUPS_ENABLED,
     _can_access_conversation,

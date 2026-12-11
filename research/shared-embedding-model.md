@@ -6,16 +6,16 @@ RAG và toàn bộ long-term memory dùng duy nhất `BAAI/bge-m3`: dense vector
 
 Phạm vi này cập nhật quyết định giữ encoder riêng cho memory ở lần triển khai RAG trước. Không còn cấu hình model memory riêng, loader riêng hoặc fallback sang model khác. Prompt tóm tắt và thuật toán truy xuất tài liệu hai tầng tiếp tục như mô tả trong [document-summary-rag.md](document-summary-rag.md).
 
-Các luồng RAG nằm ở [services/rag.py](../services/rag.py), reader và helper ở [services/rag_helpers.py](../services/rag_helpers.py), còn loader dùng chung ở [services/rag_embeddings.py](../services/rag_embeddings.py). Việc tách helper không thay đổi encoder hoặc cách memory sử dụng model.
+Các luồng RAG nằm ở [services/documents/rag.py](../services/documents/rag.py), reader và helper ở [services/documents/rag_helpers.py](../services/documents/rag_helpers.py), còn loader dùng chung ở [services/llm/rag_embeddings.py](../services/llm/rag_embeddings.py). Việc tách helper không thay đổi encoder hoặc cách memory sử dụng model.
 
 ## Các bước triển khai và link code
 
 | Bước | Trước → sau | Lý do và cách kiểm tra |
 |---|---|---|
 | 1. Cấu hình | [config.py](../config.py): hai model → chỉ `EMBEDDING_MODEL=BAAI/bge-m3` cùng revision, device, cache, batch size và giới hạn token chung | Tránh hai không gian vector. Kiểm tra kwargs khởi tạo trong `SharedEmbeddingLoaderTests` |
-| 2. Loader | [services/rag_embeddings.py](../services/rag_embeddings.py): thay loader riêng của memory bằng `get_embeddings()`, chuyển loader BGE-M3 từ RAG về đây | Cùng một `_embeddings` và `_model_lock` cho mỗi process; kiểm tra một lần khởi tạo khi memory gọi trước và khi 16 caller đồng thời gọi |
-| 3. RAG | [services/rag.py](../services/rag.py): bỏ singleton model tại module RAG, import/re-export `get_embeddings()` dùng chung; `get_vectorstore()` dùng encoder đó | Giữ giao diện `rag.get_embeddings()` cho caller và bộ đánh giá; chạy test ingestion, threshold và upload |
-| 4. Memory | [storage/memories.py](../storage/memories.py): `_generate_embedding()` gọi `services.rag_embeddings.get_embeddings()` | Memory không cần import reader/OCR hoặc khởi tạo Chroma để tạo vector. Kiểm tra lưu, sửa và tìm memory 1.024 chiều |
+| 2. Loader | [services/llm/rag_embeddings.py](../services/llm/rag_embeddings.py): thay loader riêng của memory bằng `get_embeddings()`, chuyển loader BGE-M3 từ RAG về đây | Cùng một `_embeddings` và `_model_lock` cho mỗi process; kiểm tra một lần khởi tạo khi memory gọi trước và khi 16 caller đồng thời gọi |
+| 3. RAG | [services/documents/rag.py](../services/documents/rag.py): bỏ singleton model tại module RAG, import/re-export `get_embeddings()` dùng chung; `get_vectorstore()` dùng encoder đó | Giữ giao diện `rag.get_embeddings()` cho caller và bộ đánh giá; chạy test ingestion, threshold và upload |
+| 4. Memory | [storage/memories.py](../storage/memories.py): `_generate_embedding()` gọi `services.llm.rag_embeddings.get_embeddings()` | Memory không cần import reader/OCR hoặc khởi tạo Chroma để tạo vector. Kiểm tra lưu, sửa và tìm memory 1.024 chiều |
 | 5. Tài liệu và hồi quy | Cập nhật [README.md](../README.md), [tài liệu RAG](document-summary-rag.md), [test_rag_pipeline.py](../tests/test_rag_pipeline.py); thêm [test_memory_embeddings.py](../tests/test_memory_embeddings.py) | Bỏ kỳ vọng vector memory theo model trước; kiểm tra link tương đối, cú pháp và toàn bộ test |
 
 ## Load model, token và cache

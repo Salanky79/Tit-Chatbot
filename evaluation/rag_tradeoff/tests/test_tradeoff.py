@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from langchain_core.documents import Document
-from services import rag
+from services.documents import rag
 from tests.rag_support import MemoryRagStore
 
 from evaluation.rag_tradeoff.corpus import load_corpus, retrieval_metrics, validate_questions

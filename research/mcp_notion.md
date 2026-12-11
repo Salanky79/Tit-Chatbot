@@ -70,10 +70,10 @@ Phân biệt ba loại “session”:
 | [app.py](../app.py) | Gắn router với tiền tố `/api`; `plugin_error()` xử lý `PluginError` thành JSON. |
 | [api/dependencies.py](../api/dependencies.py) | `_session_id_from_request()`, `get_current_user()`, `_can_access_conversation()`. |
 | [api/plugins.py](../api/plugins.py) | `actor()`, `catalog()`, `connect()`, `callback()`, `select()`, `chat_settings()`, API `decide()`, `disconnect()`. |
-| [services/mcp_auth.py](../services/mcp_auth.py) | `configuration()`, `_client()`, `begin()`, `finish()`, `_credentials()`, `access_token()`, `disconnect()`; OAuth và token. |
+| [services/integrations/mcp_auth.py](../services/integrations/mcp_auth.py) | `configuration()`, `_client()`, `begin()`, `finish()`, `_credentials()`, `access_token()`, `disconnect()`; OAuth và token. |
 | [storage/plugins.py](../storage/plugins.py) | `user_key()`, `connection()`, `setting()`, `is_enabled()`, `set_enabled()`, `clear_thread()`, `ensure_indexes()`. |
 | [api/chat.py](../api/chat.py) | `chat_stream()`, `_chat_event_generator()`; nhận tin nhắn, nạp runtime, chạy agent và phát SSE. |
-| [services/plugin_actions.py](../services/plugin_actions.py) | `Runtime`, `check_chat()`, `checked_connection()`, `load_runtime()`, `draft()`, service `decide()`, `recent()`, `public_action()`, `result_url()`. |
+| [services/integrations/plugin_actions.py](../services/integrations/plugin_actions.py) | `Runtime`, `check_chat()`, `checked_connection()`, `load_runtime()`, `draft()`, service `decide()`, `recent()`, `public_action()`, `result_url()`. |
 | [plugins/notion.py](../plugins/notion.py) | `session()`, `schemas()`, `page_id()`, `write_arguments()`, `fingerprint()`, `PluginError`, `AccessDenied`. |
 | [agent.py](../agent.py) | `get_agent()`, `build_agent()`; chọn/cache graph và gắn local tool cho LLM. |
 | [agent_tools/notion.py](../agent_tools/notion.py) | `prepare_notion_page()`, `prepare_notion_append()`, `_prepare()`; chỉ tạo draft. |
@@ -162,7 +162,7 @@ FE không chạy Python trực tiếp. HTTP request làm backend gọi `begin()`
 
 ### 4.2. configuration đọc cấu hình callback và khóa
 
-`configuration()` trong [services/mcp_auth.py](../services/mcp_auth.py) đọc:
+`configuration()` trong [services/integrations/mcp_auth.py](../services/integrations/mcp_auth.py) đọc:
 
 | Cấu hình | Mục đích |
 |---|---|
@@ -680,7 +680,7 @@ return StreamingResponse(
 
 ### 8.1. load_runtime trả gói thông tin gì?
 
-[services/plugin_actions.py](../services/plugin_actions.py), `load_runtime()`:
+[services/integrations/plugin_actions.py](../services/integrations/plugin_actions.py), `load_runtime()`:
 
 ```python
 async def load_runtime(user_id, thread_id, project_id, version):
@@ -855,7 +855,7 @@ HumanMessage
 
 ### 9.3. draft kiểm tra và lưu payload
 
-`prepare_notion_page()` và `prepare_notion_append()` đều gọi `_prepare()`, rồi `draft()` trong [services/plugin_actions.py](../services/plugin_actions.py).
+`prepare_notion_page()` và `prepare_notion_append()` đều gọi `_prepare()`, rồi `draft()` trong [services/integrations/plugin_actions.py](../services/integrations/plugin_actions.py).
 
 `draft()` thực hiện:
 
@@ -944,7 +944,7 @@ Hai hàm cùng tên có vai trò khác: một hàm nhận HTTP request, một h�
 
 ### 10.2. Tìm đúng draft và kiểm tra quyền
 
-Service `decide()` trong [services/plugin_actions.py](../services/plugin_actions.py):
+Service `decide()` trong [services/integrations/plugin_actions.py](../services/integrations/plugin_actions.py):
 
 1. Kiểm tra action ID có dạng ObjectId hợp lệ.
 2. Tìm action theo `_id + user_id + plugin_id + expires_at > now`.

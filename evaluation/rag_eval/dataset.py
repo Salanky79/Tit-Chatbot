@@ -1,7 +1,7 @@
 """Small, reviewable RAG benchmark and explicit LangSmith sync helper.
 
 The benchmark is deliberately self-contained. Documents are indexed through
-the project's existing ``services.rag.add_document_to_rag`` function by the
+the project's existing ``services.documents.rag.add_document_to_rag`` function by the
 evaluation target; no separate corpus file is required.
 """
 

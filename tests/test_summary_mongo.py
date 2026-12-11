@@ -20,8 +20,8 @@ from bson import ObjectId
 from langchain_core.documents import Document
 from pymongo import MongoClient
 
-from services import summarization as summary
-from services import summary_jobs as repository
+from services.documents import summarization as summary
+from services.documents import summary_jobs as repository
 from utils.token_utils import CHARS_PER_TOKEN
 
 
@@ -146,7 +146,7 @@ class SummaryMongoTests(unittest.TestCase):
         from agent import AgentState, emit_summary_node
         from agent_tools.documents import summarize_uploaded_document
         from api import chat, documents
-        from services import rag
+        from services.documents import rag
         from storage import conversations
 
         vectors = Chroma(client=EphemeralClient(), collection_name=f"test-{ObjectId()}",

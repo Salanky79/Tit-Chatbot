@@ -15,9 +15,9 @@ import httpx
 from PIL import Image, ImageOps
 
 import config as cfg
-from services.i18n import gettext
-from services.image_analysis import read_image_file
-from services.rag import add_image_to_rag, discard_document_records
+from services.localization.i18n import gettext
+from services.images.image_analysis import read_image_file
+from services.documents.rag import add_image_to_rag, discard_document_records
 from storage.conversations import get_conversation
 from storage.projects import can_edit_project, delete_project_file_record, register_project_file
 

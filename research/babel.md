@@ -17,10 +17,10 @@ Babel hỗ trợ bước 2 và cung cấp công cụ định dạng ngày giờ 
 | Loại | Ví dụ | Chỗ quyết định |
 | --- | --- | --- |
 | **Ngôn ngữ giao diện** | Nút, thông báo API, lỗi SSE, email OTP | Cookie `tit_locale`, `LocaleMiddleware` và danh mục Babel |
-| **Ngữ cảnh ngôn ngữ của luồng chat** | Header `X-Language: vi-VN` được rút về `vi` | `services/language.py` và context của luồng chat. Câu trả lời của AI theo yêu cầu ngôn ngữ trong prompt hoặc ngôn ngữ tin nhắn mới nhất. |
+| **Ngữ cảnh ngôn ngữ của luồng chat** | Header `X-Language: vi-VN` được rút về `vi` | `services/localization/language.py` và context của luồng chat. Câu trả lời của AI theo yêu cầu ngôn ngữ trong prompt hoặc ngôn ngữ tin nhắn mới nhất. |
 | **Ngôn ngữ tóm tắt tài liệu** | `target_language="auto"` hoặc `"English"` | Tool tóm tắt, prompt map–reduce và ngôn ngữ nguồn. Giá trị đã chuẩn hóa tham gia khóa tra cứu summary job. |
 
-Ví dụ, bạn chọn giao diện **English**, nhắn **“Tóm tắt PDF này”** bằng tiếng Việt và đính kèm một PDF tiếng Anh. Nút trên trang dùng tiếng Anh, AI có thể trao đổi bằng tiếng Việt, còn bản tóm tắt trực tiếp từ tool mặc định theo tài liệu tiếng Anh. Đổi cookie giữa hai lượt giữ nguyên cách xác định `target_language` và khóa summary job. [Chọn ngôn ngữ luồng chat](../services/language.py) · [Prompt của agent](../prompts/agent.py) · [Tool tài liệu](../agent_tools/documents.py) · [Summary job](../services/summary_jobs.py)
+Ví dụ, bạn chọn giao diện **English**, nhắn **“Tóm tắt PDF này”** bằng tiếng Việt và đính kèm một PDF tiếng Anh. Nút trên trang dùng tiếng Anh, AI có thể trao đổi bằng tiếng Việt, còn bản tóm tắt trực tiếp từ tool mặc định theo tài liệu tiếng Anh. Đổi cookie giữa hai lượt giữ nguyên cách xác định `target_language` và khóa summary job. [Chọn ngôn ngữ luồng chat](../services/localization/language.py) · [Prompt của agent](../prompts/agent.py) · [Tool tài liệu](../agent_tools/documents.py) · [Summary job](../services/documents/summary_jobs.py)
 
 ## 2. Từ vựng cần biết
 
@@ -77,11 +77,11 @@ flowchart TD
 | [requirements.txt](../requirements.txt) | Khai báo `Babel==2.17.0`. |
 | [config.py](../config.py) | Locale mặc định, locale nguồn, danh sách lựa chọn, tên và tuổi thọ cookie, đường dẫn danh mục. |
 | [babel.cfg](../babel.cfg) | Chỉ định bộ trích xuất và đường dẫn cho từng loại mã nguồn. |
-| [services/i18n.py](../services/i18n.py) | Chọn locale, giữ context theo request, tải danh mục và cung cấp hàm dịch. |
+| [services/localization/i18n.py](../services/localization/i18n.py) | Chọn locale, giữ context theo request, tải danh mục và cung cấp hàm dịch. |
 | [app.py](../app.py) · [api/pages.py](../api/pages.py) | Đăng ký middleware, kết nối Jinja, render trang và xử lý request đổi ngôn ngữ. |
 | [Bộ chọn](../templates/_language_selector.html) · [Dữ liệu dịch](../templates/_i18n.html) · [JS dùng chung](../static/js/i18n.js) | Hiển thị lựa chọn, chuyển dữ liệu dịch sang trình duyệt, xử lý đổi locale và tra câu động. |
 | [chat.js](../static/js/chat.js) · [admin.js](../static/js/admin.js) | Dùng `gettext()` cho các nhãn tạo lúc chạy. Dùng `uiLocale` khi định dạng ngày giờ và số. |
-| [services/email_service.py](../services/email_service.py) | Dịch email và định dạng hạn lời mời. |
+| [services/notifications/email_service.py](../services/notifications/email_service.py) | Dịch email và định dạng hạn lời mời. |
 | [test_i18n.py](../tests/test_i18n.py) | Kiểm thử lựa chọn locale, trang chat và admin, lỗi API/SSE, email OTP và hai request song song. |
 
 ## 4. Từ lúc người dùng chọn ngôn ngữ đến lúc thấy trang mới
@@ -160,7 +160,7 @@ async def set_ui_language(request: Request, locale: str = Form(...)):
 | `auto` | `fr, vi-VN;q=0.3, en-US;q=0.8` | `en`, vì `fr` chưa được hỗ trợ và `en` có `q` cao hơn `vi` |
 | `auto` | `fr, en;q=0` | `vi` theo mặc định |
 
-`q` là mức ưu tiên do trình duyệt gửi. Mục thiếu `q` mặc định có trọng số `1`. Code bỏ mục có trọng số sai hoặc bằng `0`, rút mã vùng về mã chính, rồi chọn ứng viên được hỗ trợ có trọng số cao nhất. [services/i18n.py](../services/i18n.py)
+`q` là mức ưu tiên do trình duyệt gửi. Mục thiếu `q` mặc định có trọng số `1`. Code bỏ mục có trọng số sai hoặc bằng `0`, rút mã vùng về mã chính, rồi chọn ứng viên được hỗ trợ có trọng số cao nhất. [services/localization/i18n.py](../services/localization/i18n.py)
 
 ### 4.5. Vì sao dùng `ContextVar`?
 
@@ -174,7 +174,7 @@ finally:
     _ui_locale.reset(token)
 ```
 
-`token` ở đây là giá trị dùng để khôi phục context, khác với token phiên đăng nhập hay token lời mời. Khi ứng dụng có nhiều request đang chờ I/O, mỗi request vẫn tra bản dịch bằng locale của mình. `app.add_middleware(LocaleMiddleware)` là chỗ gắn logic đó vào ứng dụng. [Middleware](../services/i18n.py) · [Khởi tạo app](../app.py)
+`token` ở đây là giá trị dùng để khôi phục context, khác với token phiên đăng nhập hay token lời mời. Khi ứng dụng có nhiều request đang chờ I/O, mỗi request vẫn tra bản dịch bằng locale của mình. `app.add_middleware(LocaleMiddleware)` là chỗ gắn logic đó vào ứng dụng. [Middleware](../services/localization/i18n.py) · [Khởi tạo app](../app.py)
 
 ## 5. Backend tải danh mục và dịch câu như thế nào?
 
@@ -210,7 +210,7 @@ def _load_catalog(locale):
 1. **Tiếng Anh.** `NullTranslations()` trả lại `msgid` tiếng Anh. Bảng JS là `{}` vì trình duyệt cũng dùng câu gốc làm giá trị dự phòng.
 2. **Tiếng Việt.** `read_po()` đọc danh mục văn bản. `write_mo()` biên dịch vào `BytesIO`, một luồng byte trong RAM. `seek(0)` đưa con trỏ về đầu để `Translations` đọc dữ liệu vừa ghi.
 3. **Cache.** `lru_cache` lưu kết quả theo tham số `locale` trong từng process. Vì vậy các lần gọi sau không phải đọc đĩa và biên dịch lại. Sau khi sửa `.po`, khởi động lại ứng dụng để nạp bản dịch mới.
-4. **Dữ liệu JS.** Code lấy các mục có `message.id` là chuỗi và được tham chiếu dưới `static/js/`. Tên file Windows được đổi dấu `\` thành `/` khi kiểm tra. Nếu cùng một câu xuất hiện trong Python và JS, cả hai có thể dùng chung một mục. [services/i18n.py](../services/i18n.py)
+4. **Dữ liệu JS.** Code lấy các mục có `message.id` là chuỗi và được tham chiếu dưới `static/js/`. Tên file Windows được đổi dấu `\` thành `/` khi kiểm tra. Nếu cùng một câu xuất hiện trong Python và JS, cả hai có thể dùng chung một mục. [services/localization/i18n.py](../services/localization/i18n.py)
 
 Hàm dịch gọi bộ dịch theo locale hiện tại. Tham số `locale=` cho phép nơi gọi chọn riêng, ví dụ email được gửi cho người khác:
 
@@ -361,7 +361,7 @@ deadline = format_datetime(
 )
 ```
 
-**Locale** quyết định cách viết ngày giờ. **Timezone** quyết định giờ được biểu diễn ở múi giờ nào. Ví dụ cùng một thời điểm UTC có thể hiện theo thứ tự ngày/tháng ở tiếng Việt và tháng/ngày ở tiếng Anh. [Email service](../services/email_service.py) · [Định dạng ngày giờ Babel](https://babel.pocoo.org/en/stable/api/dates.html)
+**Locale** quyết định cách viết ngày giờ. **Timezone** quyết định giờ được biểu diễn ở múi giờ nào. Ví dụ cùng một thời điểm UTC có thể hiện theo thứ tự ngày/tháng ở tiếng Việt và tháng/ngày ở tiếng Anh. [Email service](../services/notifications/email_service.py) · [Định dạng ngày giờ Babel](https://babel.pocoo.org/en/stable/api/dates.html)
 
 ## 7. Hướng dẫn thêm một câu dịch mới
 
@@ -372,7 +372,7 @@ Giả sử cần hiển thị thông báo **Saved the project settings for Linh.
 Nếu thông báo do backend trả:
 
 ```python
-from services.i18n import gettext
+from services.localization.i18n import gettext
 
 message = gettext("Saved the project settings for %(name)s.") % {
     "name": display_name,
@@ -398,7 +398,7 @@ Gọi `gettext()` với câu gốc **cố định** giúp Babel nhìn thấy câ
 Khi một câu tiếng Anh cần hai dạng theo số lượng, có thể dùng `ngettext()` ở Python. Đây là ví dụ minh họa để thêm một câu mới:
 
 ```python
-from services.i18n import ngettext
+from services.localization.i18n import ngettext
 
 label = ngettext(
     "%(count)d file",

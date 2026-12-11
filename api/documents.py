@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from services.i18n import gettext
+from services.localization.i18n import gettext
 
 import config as cfg
 import json
@@ -28,9 +28,9 @@ from api.dependencies import (
     SUPPORTED_IMAGE_TYPES,
     _can_access_conversation,
 )
-from services.image_analysis import detect_image_format, read_image_file
-from services.rag import RagCleanupError, discard_document_records, publish_document, get_image_record
-from services.summary_jobs import delete_summary_jobs
+from services.images.image_analysis import detect_image_format, read_image_file
+from services.documents.rag import RagCleanupError, discard_document_records, publish_document, get_image_record
+from services.documents.summary_jobs import delete_summary_jobs
 from storage.projects import (
     can_edit_project, delete_project_file_record, get_membership, get_project, register_project_file,
 )

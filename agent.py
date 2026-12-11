@@ -36,8 +36,8 @@ from agent_tools.context import (
     get_current_project_instructions,
     is_project_chat,
 )
-from services.context_manager import prepare_context_for_llm
-from services.token_limit_handler import invoke_with_rate_limit_retry
+from services.chat.context_manager import prepare_context_for_llm
+from services.llm.token_limit_handler import invoke_with_rate_limit_retry
 from utils.usage_logging import log_token_usage
 
 

@@ -16,7 +16,7 @@ from pypdf import PdfReader
 import config as cfg
 from utils.token_utils import estimate_tokens
 
-logger = logging.getLogger("services.rag")
+logger = logging.getLogger("services.documents.rag")
 _LABEL = re.compile(r"\[Source (\d+)(?::[^\]]*)?\]")
 
 

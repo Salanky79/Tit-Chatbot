@@ -17,7 +17,7 @@ Trong toàn bộ hệ thống Tit-Chatbot, các HTTP Headers chỉ đến từ *
             ▼                                             ▼                                             ▼
   Gửi: X-Language, Accept-Lang                 Lưu vào ContextVar                            Trả: Retry-After, Date,
   👉 Nằm ở: request.headers                    👉 Dùng khi Groq sập                          x-ratelimit-reset-tokens
-  👉 File: templates/index.html                👉 File: services/language.py                 👉 Nằm ở: error.response.headers
+  👉 File: templates/index.html                👉 File: services/localization/language.py                 👉 Nằm ở: error.response.headers
                                                                                              👉 File: token_limit_handler.py
 ```
 
@@ -32,7 +32,7 @@ Khi Groq API từ chối phục vụ do quá tải (HTTP Status Code `429 Too Ma
 
 👉 **Mục đích duy nhất của Nhóm 1:** Trả lời câu hỏi kỹ thuật: *"Bot cần phải ngủ (`time.sleep` hoặc `await asyncio.sleep`) đúng bao nhiêu giây để tự động gọi lại API thành công mà không làm sập server?"*.
 
-### 1.2. Nhóm 2: HTTP Request Headers từ trình duyệt Client (`services/language.py`)
+### 1.2. Nhóm 2: HTTP Request Headers từ trình duyệt Client (`services/localization/language.py`)
 Khi người dùng bấm nút gửi tin nhắn trên giao diện web, trình duyệt gửi lên cổng API `/chat/stream` của server:
 
 | Tên Header | Nguồn gốc | Mục đích & Ý nghĩa trong code |
@@ -130,12 +130,12 @@ Xét chuỗi lỗi 3 tầng điển hình khi gọi qua LangGraph:
    - Là một hàm thuần túy (Pure Function), nhận vào Exception và số lần thử hiện tại (`attempt`), trả về một đối tượng bất biến **`RetryDecision`** (Toa thuốc).
    - Xác định chính xác hành động: `"retry"` (thử lại sau $N$ giây), `"fail_fast_tpd"` (ngắt ngay lập tức), `"exceeded_max_retries"` (vượt quá số lần thử), `"exceeded_max_wait"` (thời gian chờ vượt trần), hoặc `"not_rate_limit"` (lỗi khác).
 2. **Tay chân thực thi:**
-   - **Đồng bộ (`invoke_with_rate_limit_retry`):** Dành cho Map-Reduce tóm tắt tài liệu nặng (`services/summarization.py`), chia nhỏ giấc ngủ `wait_for_retry` để dễ kiểm soát luồng.
-   - **Bất đồng bộ (`ainvoke_with_rate_limit_retry`):** Dành cho luồng Chat Realtime, Follow-up, Agent Tool (`services/followups.py`, `services/image_analysis.py`, `agent.py`) sử dụng `await asyncio.sleep()` để **giải phóng Event Loop, tuyệt đối không làm nghẽn Main Thread**.
+   - **Đồng bộ (`invoke_with_rate_limit_retry`):** Dành cho Map-Reduce tóm tắt tài liệu nặng (`services/documents/summarization.py`), chia nhỏ giấc ngủ `wait_for_retry` để dễ kiểm soát luồng.
+   - **Bất đồng bộ (`ainvoke_with_rate_limit_retry`):** Dành cho luồng Chat Realtime, Follow-up, Agent Tool (`services/chat/followups.py`, `services/images/image_analysis.py`, `agent.py`) sử dụng `await asyncio.sleep()` để **giải phóng Event Loop, tuyệt đối không làm nghẽn Main Thread**.
 
 ---
 
-## 6. CHI TIẾT KỸ THUẬT: `services/token_limit_handler.py`
+## 6. CHI TIẾT KỸ THUẬT: `services/llm/token_limit_handler.py`
 
 ### 6.1. Duyệt cây Exception an toàn (`_exception_chain`)
 
@@ -259,7 +259,7 @@ def format_tool_limit_notice(
 
 ---
 
-## 7. CHI TIẾT KỸ THUẬT: `services/language.py`
+## 7. CHI TIẾT KỸ THUẬT: `services/localization/language.py`
 
 ### 7.1. Chuẩn BCP 47 & Thuật toán `extract_primary_language`
 

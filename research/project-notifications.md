@@ -24,8 +24,8 @@ tiến trình.
 
 | File | Trách nhiệm |
 | --- | --- |
-| [services/realtime.py](../services/realtime.py) | `RealtimeHub`, `Connection`, `_identity()`: xác thực cookie, room theo user, gửi event, thu hồi kết nối và hẹn hết phiên |
-| [services/project_events.py](../services/project_events.py) | `publish_project_change()`, `snapshot_project_audience()`, `snapshot_user_audiences()`: phát tín hiệu sau thao tác, chụp người nhận trước xóa |
+| [services/notifications/realtime.py](../services/notifications/realtime.py) | `RealtimeHub`, `Connection`, `_identity()`: xác thực cookie, room theo user, gửi event, thu hồi kết nối và hẹn hết phiên |
+| [services/notifications/project_events.py](../services/notifications/project_events.py) | `publish_project_change()`, `snapshot_project_audience()`, `snapshot_user_audiences()`: phát tín hiệu sau thao tác, chụp người nhận trước xóa |
 | [storage/projects.py](../storage/projects.py) | `project_event_audience()`, `user_project_event_audiences()`, `get_invitation_for_user()`; tái sử dụng CRUD và vòng đời lời mời hiện có |
 | [api/projects.py](../api/projects.py) | Gọi publisher sau khi tạo/sửa/xóa Project, mời/phản hồi/thu hồi và đổi quyền thành viên |
 | [api/auth.py](../api/auth.py) | `auth_signout()`: thu hồi kết nối của session đã logout |
@@ -49,9 +49,9 @@ hoặc xóa code phía trên, cần cập nhật lại số dòng cùng tài li�
 | 1 | [api/projects.py:275 — invite_member()](../api/projects.py#L275) | Điểm nhận HTTP request khi A bấm Mời. Theo dõi kiểm tra tài khoản, ghi DB, phát event rồi gửi email. |
 | 2 | [storage/projects.py:274 — invite_project_member()](../storage/projects.py#L274) | Kiểm tra quyền owner, tìm B, tạo/cập nhật bản ghi lời mời. Đây là nơi lưu dữ liệu bền vững. |
 | 3 | [api/projects.py:290 — gọi publish_project_change()](../api/projects.py#L290) | Backend chủ động phát tín hiệu ngay sau khi lưu thành công, trước bước gửi email; không chờ vòng quét DB. |
-| 4 | [services/project_events.py:25 — publish_project_change()](../services/project_events.py#L25) | Chọn loại event và người nhận; [dòng 38](../services/project_events.py#L38) gửi `project_invitation_changed` cho người có lời mời bị ảnh hưởng. |
+| 4 | [services/notifications/project_events.py:25 — publish_project_change()](../services/notifications/project_events.py#L25) | Chọn loại event và người nhận; [dòng 38](../services/notifications/project_events.py#L38) gửi `project_invitation_changed` cho người có lời mời bị ảnh hưởng. |
 | 5 | [storage/projects.py:417 — project_event_audience()](../storage/projects.py#L417) | Phân biệt owner/thành viên accepted với invitees. Hàm được gọi khi cần phát event hoặc chụp snapshot trước xóa, không chạy định kỳ. |
-| 6 | [services/realtime.py:65 — RealtimeHub.connect()](../services/realtime.py#L65), rồi [dòng 139 — emit_to_users()](../services/realtime.py#L139) | B đã được xác thực và đưa vào room `user:B` khi kết nối. Khi gửi event, backend kiểm tra lại session rồi gửi tới room đó, bao gồm các tab hợp lệ của B. |
+| 6 | [services/notifications/realtime.py:65 — RealtimeHub.connect()](../services/notifications/realtime.py#L65), rồi [dòng 139 — emit_to_users()](../services/notifications/realtime.py#L139) | B đã được xác thực và đưa vào room `user:B` khi kết nối. Khi gửi event, backend kiểm tra lại session rồi gửi tới room đó, bao gồm các tab hợp lệ của B. |
 | 7 | [static/js/chat.js:893 — syncProjectEvents()](../static/js/chat.js#L893), đặc biệt [listener tại dòng 909](../static/js/chat.js#L909) | FE đăng ký nhận `project_invitation_changed`; khi nhận tín hiệu thì gọi `projectNotifications.load()`. |
 | 8 | [static/js/notifications.js:53 — ProjectNotifications.load()](../static/js/notifications.js#L53) | FE gọi `GET /api/projects/invitations` để lấy danh sách hiện tại. Event không chứa toàn bộ lời mời. |
 | 9 | [api/projects.py:118 — invitations()](../api/projects.py#L118), rồi [storage/projects.py:340 — list_pending_invitations()](../storage/projects.py#L340) | Backend lấy lời mời còn hạn của đúng tài khoản B và trả kết quả cho FE. |
@@ -71,8 +71,8 @@ invite_member → invite_project_member → publish_project_change
 | B bấm Accept/Decline | [static/js/chat.js:1370 — respondProjectInvite()](../static/js/chat.js#L1370) |
 | Gom yêu cầu cập nhật workspace | [static/js/chat.js:924 — queueProjectRefresh()](../static/js/chat.js#L924) |
 | Đổi tài khoản, bỏ dữ liệu và response cũ | [static/js/notifications.js:36 — setUser()](../static/js/notifications.js#L36), tiếp theo `load()` và `generation` trong `render()` |
-| Hết phiên và ngắt socket | [services/realtime.py:109 — expire()](../services/realtime.py#L109) |
-| Logout một session | [api/auth.py:199 — auth_signout()](../api/auth.py#L199), rồi [services/realtime.py:129 — revoke_session()](../services/realtime.py#L129) |
+| Hết phiên và ngắt socket | [services/notifications/realtime.py:109 — expire()](../services/notifications/realtime.py#L109) |
+| Logout một session | [api/auth.py:199 — auth_signout()](../api/auth.py#L199), rồi [services/notifications/realtime.py:129 — revoke_session()](../services/notifications/realtime.py#L129) |
 | Admin khóa/xóa tài khoản | [api/admin.py:83 — admin_set_user_status()](../api/admin.py#L83), [dòng 104 — admin_delete_user()](../api/admin.py#L104) |
 | Gắn Socket.IO vào FastAPI và dọn khi tắt | [app.py:111 — mount](../app.py#L111), [dòng 134 — shutdown_realtime()](../app.py#L134) |
 | Ví dụ thực thi A mời B với hai tab của B | [tests/test_realtime.py:139 — test_invite_and_accept_reach_owner_and_two_recipient_tabs()](../tests/test_realtime.py#L139) |
@@ -313,7 +313,7 @@ khi B xử lý hoặc hết hạn. Lần mở chuông tiếp theo chỉ còn l�
   rồi phát event; chưa lưu thông báo để đọc sau.
 - [remove_project_member()](../storage/projects.py#L478) đang `delete_one()` bản ghi
   membership và trả bool; sau xóa không còn dữ liệu để biết B từng bị thu hồi.
-- [publish_project_change()](../services/project_events.py#L25) phát event có reason
+- [publish_project_change()](../services/notifications/project_events.py#L25) phát event có reason
   `member_removed`; event không được lưu trong DB.
 - [ProjectNotifications.load()](../static/js/notifications.js#L53) chỉ gọi API lời
   mời; [render()](../static/js/notifications.js#L102) tính badge từ danh sách đó.
@@ -478,7 +478,7 @@ không thêm interval quét. Query loại hết hạn ngay cả khi TTL chưa x�
   tăng/giảm để client tự cộng trừ.
 - Tạo notification phải thực hiện ngay cả khi `hub.connections` rỗng. Chỉ bước
   emit được phép skip khi offline. Không đặt việc ghi DB sau guard “không có socket
-  thì return” của [publish_project_change()](../services/project_events.py#L25).
+  thì return” của [publish_project_change()](../services/notifications/project_events.py#L25).
 - Sau commit thu hồi: gọi publisher Project như hiện có, rồi báo notification cho
   recipient. Sau read thành công và có thay đổi: báo `notifications_changed` tới
   các kết nối khác/cùng user; không broadcast tới toàn bộ thành viên Project.
@@ -534,7 +534,7 @@ link dòng code/migration/test giả. Link tới file hiện có dùng để đ�
 | 2 | File mới `storage/notifications.py`; [config.py](../config.py); migration ở bước 1 | Chưa có persistence notification → CRUD bản ghi thông tin, query unread/expiry/count/keyset, read batch có ownership. Thêm retention 30 ngày, page size 20/max 50, read batch max 50 trong config. | Validator/type/UTC, TTL index, unique chống trùng, read idempotent và hết hạn bị loại trước khi TTL chạy. |
 | 3 | [storage/projects.py](../storage/projects.py); file mới `services/notifications.py`; [api/projects.py](../api/projects.py#L327) | Xóa member rồi chỉ emit → coordinator đồng bộ chạy trong threadpool, cùng một ClientSession xóa đúng membership và tạo notification, emit sau commit. Dùng lại kiểm tra owner; thêm tham số session/filter ID cần thiết mà giữ contract bool của hàm storage hiện có cho caller cũ. | MongoDB transaction thật: insert lỗi rollback delete; hai lần thu hồi chỉ một notification; pending invite bị thu hồi không tạo thông báo thông tin; lỗi quyền không ghi/gửi gì. |
 | 4 | [storage/projects.py](../storage/projects.py#L340); `storage/notifications.py`, `services/notifications.py` mới | Danh sách lời mời không phân trang → helper pending/count/page dùng chung điều kiện cũ; ghép hai nguồn thành feed và summary nhất quán. | Hơn 20 mục hai loại, cùng timestamp, orphan Project, cursor sai, ngày legacy/UTC và count không phụ thuộc page size. |
-| 5 | File mới `api/notifications.py`; [app.py](../app.py); [services/project_events.py](../services/project_events.py); [services/realtime.py](../services/realtime.py) | Chỉ API lời mời/hint Project → thêm ba API ở 10.6 và event `notifications_changed` qua hub hiện có; giữ API Accept/Decline/link cũ. | 401, body sai, user khác không đọc/đánh dấu được, response no-store, event đúng room, offline vẫn lưu DB, read không tạo vòng event vô hạn. |
+| 5 | File mới `api/notifications.py`; [app.py](../app.py); [services/notifications/project_events.py](../services/notifications/project_events.py); [services/notifications/realtime.py](../services/notifications/realtime.py) | Chỉ API lời mời/hint Project → thêm ba API ở 10.6 và event `notifications_changed` qua hub hiện có; giữ API Accept/Decline/link cũ. | 401, body sai, user khác không đọc/đánh dấu được, response no-store, event đúng room, offline vẫn lưu DB, read không tạo vòng event vô hạn. |
 | 6 | [static/js/notifications.js](../static/js/notifications.js); [static/js/chat.js](../static/js/chat.js); [templates/index.html](../templates/index.html); [static/css/components.css](../static/css/components.css); [catalog tiếng Việt](../locales/vi/LC_MESSAGES/messages.po) | Panel chỉ lời mời và count từ list → feed typed, tổng badge server, read khi hiển thị, giữ mục vừa đọc tới đóng panel, Tải thêm và deadline summary. | Desktop/mobile, 20+ mục, row chưa thấy chưa đọc, mở/đóng, lỗi read/retry, nhiều tab, đổi tài khoản với request chậm và keyboard/Escape. |
 | 7 | [storage/users.py](../storage/users.py#L222) | Xóa user chưa dọn notification → xóa notification của recipient bị xóa, giữ thông báo thuộc người khác khi actor/project mất. | Xóa B dọn dữ liệu B; xóa A không xóa notice B; không cấp lại quyền qua notification. |
 | 8 | Test mới dự kiến `tests/test_notifications.py`; cập nhật [tests/test_projects.py](../tests/test_projects.py), [tests/test_realtime.py](../tests/test_realtime.py), [tests/test_i18n.py](../tests/test_i18n.py), [tests/test_frontend_assets.py](../tests/test_frontend_assets.py); tài liệu này và [README](../README.md) | Mới có test lời mời/realtime → bổ sung test DB/API/transaction/UI, cập nhật mục 1–9 theo code thực tế khi triển khai, thêm link hàm/migration/test sau khi file tồn tại. | Chạy suite liên quan rồi suite repo; kiểm tra link và thông tin bí mật; ghi rõ kết quả/skip/phần chưa kiểm chứng. |

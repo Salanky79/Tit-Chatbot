@@ -23,7 +23,7 @@ from mcp.shared.memory import create_connected_server_and_client_session
 from api import plugins as api
 from app import app
 from plugins import notion
-from services import mcp_auth, plugin_actions as actions
+from services.integrations import mcp_auth, plugin_actions as actions
 from storage import plugins as store
 
 

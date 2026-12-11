@@ -6,8 +6,8 @@ from pydantic import BaseModel, Field, StrictBool
 from config import N_
 from api.dependencies import get_current_user
 from plugins.notion import PluginError
-from services import mcp_auth, plugin_actions
-from services.i18n import gettext
+from services.integrations import mcp_auth, plugin_actions
+from services.localization.i18n import gettext
 from storage import plugins as store
 from storage.conversations import get_conversation
 

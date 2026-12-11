@@ -16,10 +16,10 @@ Trong `analyze_image()`, chỉ dẫn vision nằm ở `SystemMessage`, câu hỏ
 
 | File | Hàm chính | Trách nhiệm |
 |---|---|---|
-| [services/image_generation.py](../services/image_generation.py) | `resolve_image_dimensions`, `generate_or_edit_image`, `_prepare_reference_image`, `save_generated_image`, `check_image_permissions` | Kích thước/tỷ lệ, request Cloudflare, ảnh tham chiếu, quyền và lưu/rollback |
+| [services/images/image_generation.py](../services/images/image_generation.py) | `resolve_image_dimensions`, `generate_or_edit_image`, `_prepare_reference_image`, `save_generated_image`, `check_image_permissions` | Kích thước/tỷ lệ, request Cloudflare, ảnh tham chiếu, quyền và lưu/rollback |
 | [agent_tools/images.py](../agent_tools/images.py) | `generate_image`, `edit_uploaded_image`, `_resolve_image`, `_run_image_tool` | Tool, chọn ảnh, phát trạng thái, trả artifact |
-| [services/image_analysis.py](../services/image_analysis.py) | `read_image_file`, `analyze_image` | Dùng chung kiểm tra đường dẫn/định dạng/dung lượng; phân tích ảnh vẫn gửi data URL Base64 tới Groq |
-| [services/rag.py](../services/rag.py) | `add_image_to_rag`, `get_image_record`, `list_uploaded_images` | Registry ảnh và lookup theo phạm vi |
+| [services/images/image_analysis.py](../services/images/image_analysis.py) | `read_image_file`, `analyze_image` | Dùng chung kiểm tra đường dẫn/định dạng/dung lượng; phân tích ảnh vẫn gửi data URL Base64 tới Groq |
+| [services/documents/rag.py](../services/documents/rag.py) | `add_image_to_rag`, `get_image_record`, `list_uploaded_images` | Registry ảnh và lookup theo phạm vi |
 | [agent.py](../agent.py) | `route_after_tools`, `_image_tool_results`, `emit_image_node` | Trả ảnh/notice trực tiếp; xử lý batch có cả tool khác |
 | [api/chat.py](../api/chat.py) | `_chat_event_generator` | Chuyển custom events thành SSE, giữ ContextVar, lưu câu trả lời |
 | [api/documents.py](../api/documents.py) | `get_image_file` | Xem/tải file có kiểm tra quyền |

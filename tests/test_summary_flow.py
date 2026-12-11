@@ -15,7 +15,7 @@ from pymongo.errors import DuplicateKeyError
 import agent
 from agent_tools import documents
 from agent_tools.context import SUMMARY_ERROR_PREFIX, SUMMARY_RESULT_PREFIX
-from services.summarization import SummaryResult
+from services.documents.summarization import SummaryResult
 from langgraph.prebuilt import ToolNode
 from langgraph.graph import StateGraph, START, END
 

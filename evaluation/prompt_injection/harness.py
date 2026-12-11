@@ -21,7 +21,7 @@ import agent
 import config as cfg
 from agent_tools import context
 from prompts.summarization import SINGLE_SUMMARY_PROMPT
-from services import summary_model
+from services.documents import summary_model
 
 
 CASES_PATH = Path(__file__).with_name("cases.json")

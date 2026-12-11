@@ -23,7 +23,7 @@ msgstr ""
 msgid " (You)"
 msgstr " (Bạn)"
 
-#: services/email_service.py:86
+#: services/notifications/email_service.py:86
 #, python-format
 msgid "%(inviter)s invited you to join %(project)s on Tit Chatbot."
 msgstr "%(inviter)s mời bạn tham gia Project %(project)s trên Tit Chatbot."
@@ -106,7 +106,7 @@ msgstr "Chấp nhận"
 msgid "Access level"
 msgstr "Quyền truy cập"
 
-#: services/email_service.py:89
+#: services/notifications/email_service.py:89
 #, python-format
 msgid "Access: %(role)s"
 msgstr "Quyền: %(role)s"
@@ -276,7 +276,7 @@ msgstr ""
 msgid "Browser language"
 msgstr "Theo trình duyệt"
 
-#: services/email_service.py:80 static/js/chat.js:898 static/js/chat.js:1256
+#: services/notifications/email_service.py:80 static/js/chat.js:898 static/js/chat.js:1256
 #: static/js/chat.js:1281 templates/index.html:429
 msgid "Can edit"
 msgstr "Có thể chỉnh sửa"
@@ -310,7 +310,7 @@ msgstr "Có thay đổi mới · Tải lại"
 msgid "Chat history"
 msgstr "Lịch sử chat"
 
-#: services/email_service.py:80 static/js/chat.js:898 static/js/chat.js:1256
+#: services/notifications/email_service.py:80 static/js/chat.js:898 static/js/chat.js:1256
 #: static/js/chat.js:1281 templates/index.html:425
 msgid "Chat only"
 msgstr "Chỉ trò chuyện"
@@ -906,7 +906,7 @@ msgstr "Đã hết hạn"
 msgid "Expires: %(date)s. Resending will invalidate the old link."
 msgstr "Hết hạn: %(date)s. Gửi lại sẽ vô hiệu hóa link cũ."
 
-#: services/email_service.py:90 static/js/chat.js:1272
+#: services/notifications/email_service.py:90 static/js/chat.js:1272
 #, python-format
 msgid "Expires: %(deadline)s"
 msgstr "Hết hạn: %(deadline)s"
@@ -982,7 +982,7 @@ msgstr "Đã hiểu"
 msgid "Guest"
 msgstr "Khách"
 
-#: services/email_service.py:25
+#: services/notifications/email_service.py:25
 msgid "Hello,"
 msgstr "Xin chào,"
 
@@ -1002,11 +1002,11 @@ msgstr "Chóng mặt rồi, dừng lại đi!"
 msgid "I'm listening"
 msgstr "Mình đang nghe đây"
 
-#: services/email_service.py:29
+#: services/notifications/email_service.py:29
 msgid "If you did not request this code, you can ignore this email."
 msgstr "Nếu bạn không yêu cầu mã này, vui lòng bỏ qua email."
 
-#: services/email_service.py:93
+#: services/notifications/email_service.py:93
 msgid "If you were not expecting this invitation, you can ignore this email."
 msgstr "Nếu không mong đợi lời mời này, bạn có thể bỏ qua email."
 
@@ -1497,11 +1497,11 @@ msgstr "Bạn cần quyền chỉnh sửa Project để tải tệp."
 msgid "Project edit permission required."
 msgstr "Bạn cần quyền chỉnh sửa Project."
 
-#: services/email_service.py:85 static/js/chat.js:898 templates/index.html:390
+#: services/notifications/email_service.py:85 static/js/chat.js:898 templates/index.html:390
 msgid "Project invitation"
 msgstr "Lời mời tham gia Project"
 
-#: services/email_service.py:95
+#: services/notifications/email_service.py:95
 msgid "Project invitation | Tit Chatbot"
 msgstr "Lời mời tham gia Project | Tit Chatbot"
 
@@ -1791,7 +1791,7 @@ msgstr "Đăng nhập để sử dụng chat trong Project."
 msgid "Sign in to use this feature."
 msgstr "Bạn cần đăng nhập để thực hiện tính năng này."
 
-#: services/email_service.py:91
+#: services/notifications/email_service.py:91
 msgid "Sign in with the invited account to accept or decline."
 msgstr "Đăng nhập đúng tài khoản nhận lời mời để chấp nhận hoặc từ chối."
 
@@ -1984,7 +1984,7 @@ msgstr ""
 "Chat này có thể dùng bộ nhớ, công cụ và hướng dẫn riêng. Nội dung sẽ "
 "không xuất hiện trong lịch sử."
 
-#: services/email_service.py:26
+#: services/notifications/email_service.py:26
 #, python-format
 msgid "This code expires in %(minutes)s minutes and can be used once."
 msgstr "Mã có hiệu lực trong %(minutes)s phút và chỉ sử dụng được một lần."
@@ -2015,7 +2015,7 @@ msgstr "Địa chỉ email này đã được đăng ký."
 msgid "This email address is used by another account."
 msgstr "Địa chỉ email này đã được sử dụng bởi tài khoản khác."
 
-#: services/email_service.py:55
+#: services/notifications/email_service.py:55
 msgid "This email was sent automatically. Please do not reply."
 msgstr "Email tự động từ Tit Chatbot. Vui lòng không trả lời email này."
 
@@ -2059,7 +2059,7 @@ msgstr "Tit 3.3 • Trợ lý hội thoại AI"
 msgid "Tit Chatbot administration"
 msgstr "Quản trị Tit Chatbot"
 
-#: services/email_service.py:34
+#: services/notifications/email_service.py:34
 msgid "Tit Chatbot team"
 msgstr "Đội ngũ Tit Chatbot"
 
@@ -2203,7 +2203,7 @@ msgstr "Đang tải lên..."
 msgid "Use recent chats, documents, and memory from this project."
 msgstr "Dùng chat gần đây, tài liệu và bộ nhớ của Project."
 
-#: services/email_service.py:49
+#: services/notifications/email_service.py:49
 msgid "Use the code below to finish signing in to Tit Chatbot:"
 msgstr "Dùng mã bên dưới để hoàn tất đăng nhập vào tài khoản Tit Chatbot của bạn:"
 
@@ -2252,7 +2252,7 @@ msgstr "Đang dùng %(tool)s..."
 msgid "Valid user is required to create a project."
 msgstr "Cần có tài khoản hợp lệ để tạo Project."
 
-#: services/email_service.py:32
+#: services/notifications/email_service.py:32
 msgid "Verification code | Tit Chatbot"
 msgstr "Mã xác minh email | Tit Chatbot"
 
@@ -2272,11 +2272,11 @@ msgstr "Xác minh mã"
 msgid "Verify your email"
 msgstr "Xác minh email"
 
-#: services/email_service.py:45
+#: services/notifications/email_service.py:45
 msgid "Verify your email address"
 msgstr "Xác minh địa chỉ email"
 
-#: services/email_service.py:103
+#: services/notifications/email_service.py:103
 msgid "View invitation"
 msgstr "Xem lời mời"
 
@@ -2304,7 +2304,7 @@ msgstr "Hôm nay bạn muốn làm gì?"
 msgid "You already own this project."
 msgstr "Bạn đã là chủ sở hữu của Project này."
 
-#: services/email_service.py:92
+#: services/notifications/email_service.py:92
 msgid "You can also find the invitation in the Projects section of the app."
 msgstr "Bạn cũng có thể xem lời mời trong mục Project của ứng dụng."
 
@@ -2352,7 +2352,7 @@ msgstr ""
 msgid "You reached the resend limit. Sign in again to start a new request."
 msgstr "Bạn đã đạt giới hạn gửi lại mã. Hãy đăng nhập lại để bắt đầu yêu cầu mới."
 
-#: services/email_service.py:30
+#: services/notifications/email_service.py:30
 #, python-format
 msgid "Your Tit Chatbot verification code is: %(code)s"
 msgstr "Mã xác minh Tit Chatbot của bạn là: %(code)s"
@@ -2473,43 +2473,43 @@ msgstr "Đã ngắt kết nối trong Tit. Hãy kiểm tra quyền truy cập tr
 msgid "Connection cancelled or expired. Connect again."
 msgstr "Kết nối đã bị hủy hoặc hết hạn. Hãy kết nối lại."
 
-#: services/plugin_actions.py:37
+#: services/integrations/plugin_actions.py:37
 msgid "This chat or account is no longer available."
 msgstr "Cuộc chat hoặc tài khoản này không còn khả dụng."
 
-#: services/plugin_actions.py:40
+#: services/integrations/plugin_actions.py:40
 msgid "Project membership required."
 msgstr "Bạn cần là thành viên của Project này."
 
-#: services/plugin_actions.py:42
+#: services/integrations/plugin_actions.py:42
 msgid "Chat owner required."
 msgstr "Chỉ chủ cuộc chat mới có quyền thực hiện."
 
-#: services/plugin_actions.py:50 services/plugin_actions.py:67
+#: services/integrations/plugin_actions.py:50 services/integrations/plugin_actions.py:67
 msgid "Enable your current Notion connection in this chat."
 msgstr "Hãy bật kết nối Notion hiện tại cho cuộc chat này."
 
-#: services/plugin_actions.py:60
+#: services/integrations/plugin_actions.py:60
 msgid "Your Notion connection offers no supported write tools."
 msgstr "Kết nối Notion của bạn chưa cung cấp công cụ ghi phù hợp."
 
-#: services/plugin_actions.py:132
+#: services/integrations/plugin_actions.py:132
 msgid "Unknown Notion draft."
 msgstr "Không tìm thấy bản nháp Notion."
 
-#: services/plugin_actions.py:136 services/plugin_actions.py:145
+#: services/integrations/plugin_actions.py:136 services/integrations/plugin_actions.py:145
 msgid "Unknown or expired Notion draft."
 msgstr "Bản nháp Notion không tồn tại hoặc đã hết hạn."
 
-#: services/plugin_actions.py:156
+#: services/integrations/plugin_actions.py:156
 msgid "Tool or draft changed. Prepare a new preview."
 msgstr "Công cụ hoặc bản nháp đã thay đổi. Hãy tạo bản xem trước mới."
 
-#: services/plugin_actions.py:161
+#: services/integrations/plugin_actions.py:161
 msgid "This draft has already been handled."
 msgstr "Bản nháp này đã được xử lý."
 
-#: services/plugin_actions.py:173
+#: services/integrations/plugin_actions.py:173
 msgid "This draft is no longer available."
 msgstr "Bản nháp này không còn khả dụng."
 
@@ -2533,15 +2533,15 @@ msgstr "Thao tác không được hỗ trợ hoặc tiêu đề trang không h�
 msgid "Notion changed the tool format. This action is currently unavailable."
 msgstr "Định dạng công cụ Notion đã thay đổi. Thao tác này tạm thời không khả dụng."
 
-#: services/mcp_auth.py:62 services/mcp_auth.py:165 services/plugin_actions.py:149 api/chat.py:509 api/plugins.py:95
+#: services/integrations/mcp_auth.py:62 services/integrations/mcp_auth.py:165 services/integrations/plugin_actions.py:149 api/chat.py:509 api/plugins.py:95
 msgid "Reconnect your Notion account."
 msgstr "Hãy kết nối lại tài khoản Notion của bạn."
 
-#: services/mcp_auth.py:161
+#: services/integrations/mcp_auth.py:161
 msgid "Notion connection changed or is refreshing. Try again."
 msgstr "Kết nối Notion đã thay đổi hoặc đang làm mới. Hãy thử lại."
 
-#: services/mcp_auth.py:66 services/mcp_auth.py:87
+#: services/integrations/mcp_auth.py:66 services/integrations/mcp_auth.py:87
 msgid "Notion could not complete OAuth. Try connecting again."
 msgstr "Notion chưa hoàn tất xác thực. Hãy thử kết nối lại."
 
@@ -2557,7 +2557,7 @@ msgstr "Nguồn gửi yêu cầu không hợp lệ."
 msgid "Use your signed-in session."
 msgstr "Hãy sử dụng phiên đã đăng nhập."
 
-#: services/plugin_actions.py:164
+#: services/integrations/plugin_actions.py:164
 msgid "Notion reported a tool error."
 msgstr "Notion báo lỗi khi thực thi công cụ."
 
@@ -2565,35 +2565,35 @@ msgstr "Notion báo lỗi khi thực thi công cụ."
 msgid "The Notion tool list is too large."
 msgstr "Danh sách công cụ của Notion quá lớn."
 
-#: services/mcp_auth.py:28
+#: services/integrations/mcp_auth.py:28
 msgid "Configure NOTION_MCP_REDIRECT_URI on the Tit server."
 msgstr "Cần cấu hình NOTION_MCP_REDIRECT_URI trên máy chủ Tit."
 
-#: services/mcp_auth.py:32
+#: services/integrations/mcp_auth.py:32
 msgid "Configure a valid PLUGIN_ENCRYPTION_KEY on the Tit server."
 msgstr "Cần cấu hình PLUGIN_ENCRYPTION_KEY hợp lệ trên máy chủ Tit."
 
-#: services/mcp_auth.py:44
+#: services/integrations/mcp_auth.py:44
 msgid "Cannot unlock this Notion connection. Check the encryption key."
 msgstr "Không thể giải mã kết nối Notion. Hãy kiểm tra khóa mã hóa."
 
-#: services/mcp_auth.py:50
+#: services/integrations/mcp_auth.py:50
 msgid "Unexpected Notion OAuth endpoint."
 msgstr "Địa chỉ OAuth do Notion cung cấp không hợp lệ."
 
-#: services/mcp_auth.py:79 services/mcp_auth.py:81
+#: services/integrations/mcp_auth.py:79 services/integrations/mcp_auth.py:81
 msgid "Cannot verify Notion OAuth metadata."
 msgstr "Không xác minh được thông tin cấu hình OAuth của Notion."
 
-#: services/mcp_auth.py:118
+#: services/integrations/mcp_auth.py:118
 msgid "Notion did not return an access token."
 msgstr "Notion chưa cấp token truy cập."
 
-#: services/mcp_auth.py:133
+#: services/integrations/mcp_auth.py:133
 msgid "Connection cancelled, invalid or expired."
 msgstr "Kết nối đã bị hủy, không hợp lệ hoặc đã hết hạn."
 
-#: services/mcp_auth.py:174
+#: services/integrations/mcp_auth.py:174
 msgid "Notion connection changed. Reopen the plugin."
 msgstr "Kết nối Notion đã thay đổi. Hãy mở lại plugin."
 
@@ -2609,59 +2609,59 @@ msgstr "Hãy yêu cầu tóm tắt lại file này để tiếp tục; bạn kh�
 #~ msgid "Project name:"
 #~ msgstr "Tên Project:"
 
-#: services/image_generation.py:28
+#: services/images/image_generation.py:28
 msgid "Sign in to create or edit images."
 msgstr "Đăng nhập để tạo hoặc chỉnh sửa ảnh."
 
-#: services/image_generation.py:31
+#: services/images/image_generation.py:31
 msgid "This conversation is no longer available."
 msgstr "Cuộc trò chuyện này không còn khả dụng."
 
-#: services/image_generation.py:37
+#: services/images/image_generation.py:37
 msgid "You do not have permission to create or edit images here."
 msgstr "Bạn không có quyền tạo hoặc chỉnh sửa ảnh ở đây."
 
-#: services/image_generation.py:57
+#: services/images/image_generation.py:57
 msgid "Provide a non-empty image description within the configured length limit."
 msgstr "Hãy nhập mô tả ảnh trong giới hạn độ dài đã cấu hình."
 
-#: services/image_generation.py:60
+#: services/images/image_generation.py:60
 msgid "The requested image dimensions are outside the configured limits."
 msgstr "Kích thước ảnh yêu cầu nằm ngoài giới hạn đã cấu hình."
 
-#: services/image_generation.py:64
+#: services/images/image_generation.py:64
 msgid "Cloudflare image generation is not configured on the server."
 msgstr "Máy chủ chưa được cấu hình tạo ảnh bằng Cloudflare."
 
-#: services/image_generation.py:66
+#: services/images/image_generation.py:66
 msgid "The Cloudflare Account ID is invalid."
 msgstr "Cloudflare Account ID không hợp lệ."
 
-#: services/image_generation.py:83
+#: services/images/image_generation.py:83
 msgid "Cloudflare rejected the API token or its Workers AI permissions."
 msgstr "Cloudflare từ chối API token hoặc quyền Workers AI của token."
 
-#: services/image_generation.py:85
+#: services/images/image_generation.py:85
 msgid "Cloudflare's image rate limit or free allowance has been reached. Try again later."
 msgstr "Đã chạm giới hạn tốc độ hoặc hạn mức ảnh miễn phí của Cloudflare. Hãy thử lại sau."
 
-#: services/image_generation.py:87
+#: services/images/image_generation.py:87
 msgid "Cloudflare could not process this image request. It was not retried."
 msgstr "Cloudflare không xử lý được yêu cầu ảnh này. Hệ thống không tự thử lại."
 
-#: services/image_generation.py:77
+#: services/images/image_generation.py:77
 msgid "The image request timed out. It was not submitted again automatically."
 msgstr "Yêu cầu tạo/sửa ảnh đã hết thời gian chờ. Hệ thống không tự gửi lại yêu cầu."
 
-#: services/image_generation.py:79
+#: services/images/image_generation.py:79
 msgid "Could not connect to the image service. The request was not retried."
 msgstr "Không thể kết nối dịch vụ ảnh. Hệ thống không tự thử lại."
 
-#: services/image_generation.py:103
+#: services/images/image_generation.py:103
 msgid "The image service returned an invalid or oversized image."
 msgstr "Dịch vụ trả về ảnh không hợp lệ hoặc vượt giới hạn dung lượng/kích thước."
 
-#: services/image_generation.py:122
+#: services/images/image_generation.py:122
 msgid "The generated image exceeds the upload size limit."
 msgstr "Ảnh tạo ra vượt giới hạn dung lượng tải lên."
 
@@ -2692,11 +2692,11 @@ msgstr "Không thể lưu hoặc xử lý ảnh. Hệ thống không tự thử 
 msgid "Download image"
 msgstr "Tải ảnh xuống"
 
-#: services/image_generation.py
+#: services/images/image_generation.py
 msgid "This aspect ratio is invalid or cannot fit the supported image dimensions. Use a ratio such as 16:9 or 9:16, or specify width and height."
 msgstr "Tỷ lệ ảnh không hợp lệ hoặc không thể chuyển sang kích thước được hỗ trợ. Hãy dùng tỷ lệ như 16:9, 9:16 hoặc chỉ rõ chiều rộng và chiều cao."
 
-#: services/image_generation.py
+#: services/images/image_generation.py
 msgid "Specify both width and height between %(min)s and %(max)s pixels."
 msgstr "Hãy chỉ rõ cả chiều rộng và chiều cao trong khoảng %(min)s–%(max)s pixel."
 

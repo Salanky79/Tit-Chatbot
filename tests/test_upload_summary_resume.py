@@ -18,8 +18,8 @@ from starlette.datastructures import UploadFile
 
 from agent_tools import documents as document_tools
 from api import documents as api
-from services import rag, summarization, summary_jobs
-from services.summarization import SummaryResult
+from services.documents import rag, summarization, summary_jobs
+from services.documents.summarization import SummaryResult
 from storage import conversations
 from tests.rag_support import MemoryRagStore
 

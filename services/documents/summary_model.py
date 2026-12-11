@@ -15,8 +15,8 @@ from prompts.summarization import (
     CUSTOM_LANGUAGE_RULE, ORIGINAL_LANGUAGE_RULE, SUMMARY_SYSTEM_PROMPT,
     VIETNAMESE_LANGUAGE_RULE,
 )
-from services.language import normalize_summary_language
-from services.token_limit_handler import is_daily_token_limit, invoke_with_rate_limit_retry
+from services.localization.language import normalize_summary_language
+from services.llm.token_limit_handler import is_daily_token_limit, invoke_with_rate_limit_retry
 from utils.usage_logging import log_token_usage
 
 logger = logging.getLogger(__name__)

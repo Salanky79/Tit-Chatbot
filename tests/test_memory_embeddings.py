@@ -13,7 +13,8 @@ import mongomock
 from bson import ObjectId
 
 import config as cfg
-from services import rag, rag_embeddings
+from services.documents import rag
+from services.llm import rag_embeddings
 from storage import memories
 
 

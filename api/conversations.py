@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from services.i18n import gettext
+from services.localization.i18n import gettext
 
 import config as cfg
 import json
@@ -28,7 +28,7 @@ from api.dependencies import (
     toggle_pin_conversation,
     update_conversation_title,
 )
-from services.rag import migrate_thread_documents_to_project
+from services.documents.rag import migrate_thread_documents_to_project
 from storage.conversations import (
     assign_conversation_to_project as _assign_conversation_to_project_impl,
     search_user_conversations as _search_user_conversations_impl,

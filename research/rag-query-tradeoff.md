@@ -8,10 +8,10 @@ Phạm vi người dùng đã duyệt ngày 2026-12-11: ba RFC HTTP công khai, 
 
 ## Luồng production làm căn cứ
 
-- [`add_document_to_rag()`](../services/rag.py) gọi reader, splitter và [`summarize_documents()`](../services/summarization.py), sau đó embedding cả chunk gốc và summary. Summary chỉ được truy xuất khi `ready=True` qua `publish_document()`.
-- [`search_rag()`](../services/rag.py) embedding query, quét summary theo scope, chọn tài liệu với `RAG_DOCUMENT_THRESHOLD`, quét chunk và tự tính cosine bằng [`cosine_score()` / `iter_records()`](../services/rag_helpers.py). Không dùng ANN hoặc top-k.
+- [`add_document_to_rag()`](../services/documents/rag.py) gọi reader, splitter và [`summarize_documents()`](../services/documents/summarization.py), sau đó embedding cả chunk gốc và summary. Summary chỉ được truy xuất khi `ready=True` qua `publish_document()`.
+- [`search_rag()`](../services/documents/rag.py) embedding query, quét summary theo scope, chọn tài liệu với `RAG_DOCUMENT_THRESHOLD`, quét chunk và tự tính cosine bằng [`cosine_score()` / `iter_records()`](../services/documents/rag_helpers.py). Không dùng ANN hoặc top-k.
 - Khi không chọn được summary, thử mọi tài liệu ready trong scope. Khi chọn được tài liệu nhưng không có chunk đạt ngưỡng, thử lại mọi tài liệu ready. Khi đã có chunk đạt ngưỡng, trả ngay; một tài liệu khác vẫn có thể chứa bằng chứng bị bỏ sót.
-- [`prepare_rag_context()`](../services/rag.py) giữ nguyên context dưới budget hoặc gọi LLM gom bằng chứng có citation. Cuối cùng benchmark gọi trực tiếp model trả lời; **không chạy toàn bộ agent, history, tool routing hoặc memory**.
+- [`prepare_rag_context()`](../services/documents/rag.py) giữ nguyên context dưới budget hoặc gọi LLM gom bằng chứng có citation. Cuối cùng benchmark gọi trực tiếp model trả lời; **không chạy toàn bộ agent, history, tool routing hoặc memory**.
 - Model, revision, chunking, threshold và budget lấy từ [`config.py`](../config.py). Thông số và hash code thực tế được lưu theo run, không suy ra từ mô tả tài liệu.
 
 ## Corpus và ground truth

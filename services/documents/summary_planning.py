@@ -12,7 +12,7 @@ from typing import Sequence
 
 from langchain_core.documents import Document
 
-from services.summary_model import summary_system_prompt
+from services.documents.summary_model import summary_system_prompt
 from utils.token_utils import CHARS_PER_TOKEN, estimate_prompt_tokens, estimate_tokens
 
 @dataclass(frozen=True)

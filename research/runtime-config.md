@@ -15,18 +15,18 @@ Không đổi API, DB, phân quyền, dữ liệu cũ hoặc thêm file/module P
 
 ## Luồng và code liên quan
 
-- [services/context_manager.py](../services/context_manager.py):
+- [services/chat/context_manager.py](../services/chat/context_manager.py):
   `DEFAULT_MAX_HISTORY_TURNS` lấy từ `cfg.DEFAULT_HISTORY_TURNS`, được dùng làm mặc
   định cho `prepare_context_for_llm`. Đây là giới hạn số lượt được chọn cho ngữ cảnh
   model; không xóa hoặc giới hạn dữ liệu lịch sử đã lưu trong MongoDB.
 - [agent.py](../agent.py): import `SUMMARY_DIRECT_RETURN` từ config; `route_after_tools`
   dùng nó để chọn nhánh trả thẳng kết quả summary thành công/partial. Lỗi và clarification
   summary vẫn giữ cơ chế trả trực tiếp hiện có; các tool ảnh không đổi hành vi.
-- [services/summary_planning.py](../services/summary_planning.py):
+- [services/documents/summary_planning.py](../services/documents/summary_planning.py):
   `SummarySettings.from_env()` lấy `workers` và `stagger_seconds` từ config. Hàm vẫn
   giữ tên vì còn đọc hai override ngân sách token `SUMMARIZATION_MAX_INPUT_TOKENS`
   và `SUMMARIZATION_REDUCE_INPUT_TOKENS`, ngoài phạm vi bốn biến được chuyển lần này.
-- [services/summarization.py](../services/summarization.py): `_invoke_groups_parallel`
+- [services/documents/summarization.py](../services/documents/summarization.py): `_invoke_groups_parallel`
   tiếp tục dùng `settings.workers` và `settings.stagger_seconds`; không thay scheduler.
   `2` là số request nhóm chạy song song tối đa; `0.3` là khoảng cách khởi chạy request,
   không phải thời gian xử lý một nhóm hoặc thời gian retry.

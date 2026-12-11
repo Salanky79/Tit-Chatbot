@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from prompts.followups import FOLLOWUP_PROMPT
 from utils.token_utils import estimate_tokens, truncate_text_to_tokens
 from utils.usage_logging import log_token_usage
-from services.token_limit_handler import ainvoke_with_rate_limit_retry
+from services.llm.token_limit_handler import ainvoke_with_rate_limit_retry
 
 
 logger = logging.getLogger(__name__)

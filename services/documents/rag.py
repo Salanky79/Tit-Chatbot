@@ -18,17 +18,17 @@ logger = logging.getLogger(__name__)
 
 from bson import ObjectId
 
-from services.summary_jobs import delete_summary_jobs
-from services.summarization import summarize_documents, _invoke_groups_parallel
-from services.rag_embeddings import get_embeddings
-from services.rag_helpers import (
+from services.documents.summary_jobs import delete_summary_jobs
+from services.documents.summarization import summarize_documents, _invoke_groups_parallel
+from services.llm.rag_embeddings import get_embeddings
+from services.documents.rag_helpers import (
     _base_metadata, _content_record_count, _file_type, _group_evidence,
     _load_documents, _restore_citations, _sort_number, _split_documents,
     _unlink_upload_paths, cosine_score, iter_records, where_all,
 )
 from prompts.rag import EVIDENCE_PROMPT
-from services.summary_model import _build_groq_llm
-from services.summary_planning import SummarySettings, text_budget
+from services.documents.summary_model import _build_groq_llm
+from services.documents.summary_planning import SummarySettings, text_budget
 from utils.token_utils import estimate_tokens
 from langchain_core.documents import Document
 

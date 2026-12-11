@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from services.i18n import gettext
+from services.localization.i18n import gettext
 
 import config as cfg
 import logging
@@ -16,8 +16,8 @@ from starlette.concurrency import run_in_threadpool
 
 from api.compat import app_callable
 from api.dependencies import get_current_user
-from services.email_service import send_project_invitation
-from services.project_events import publish_project_change, snapshot_project_audience
+from services.notifications.email_service import send_project_invitation
+from services.notifications.project_events import publish_project_change, snapshot_project_audience
 from storage.projects import (
     can_edit_project,
     create_project,
@@ -388,7 +388,7 @@ async def delete_project_file(project_id: str, document_id: str, request: Reques
     file_doc = get_project_file(project_id, document_id)
     if not file_doc:
         return _error(gettext("File not found."), 404)
-    from services.rag import delete_project_document
+    from services.documents.rag import delete_project_document
     try:
         delete_project_document(project_id, document_id)
     except (OSError, RuntimeError) as exc:

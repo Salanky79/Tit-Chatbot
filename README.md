@@ -35,6 +35,12 @@ JavaScript được tải bằng classic script tại đúng vị trí giữa DO
 
 Các facade [tools.py](tools.py), [storage/database.py](storage/database.py) và [api/compat.py](api/compat.py) giữ các export/điểm patch cũ. Cần kiểm tra nơi sử dụng trước khi xóa một import có vẻ không được gọi trực tiếp.
 
+`services/` được chia thành tám package theo chức năng: `accounts`, `chat`,
+`documents`, `images`, `integrations`, `notifications`, `llm` và `localization`.
+Import trực tiếp module triển khai, ví dụ
+`from services.documents.rag import search_rag`; các `__init__.py` không nạp toàn bộ
+service. Xem [bản đồ module, luồng xử lý và quy tắc bảo trì](research/services-organization.md).
+
 Thông báo lời mời Project dùng Socket.IO: backend phát event sau thao tác, FE cập
 nhật chuông và số lời mời đang chờ. Cài dependency từ `requirements.txt` trước khi
 chạy `python app.py`, hoặc chạy `python -m uvicorn app:app --workers 1`.
@@ -47,6 +53,7 @@ Kiểm tra sau khi tổ chức hoặc di chuyển code:
 ```powershell
 python -m unittest discover -s tests -q
 python -m unittest discover -s evaluation/rag_eval/tests -q
+python -m unittest discover -s evaluation/rag_tradeoff/tests -q
 node --check static/js/chat.js
 node --check static/js/notifications.js
 node --check static/js/admin.js
@@ -245,7 +252,7 @@ flowchart TD
 Khi người dùng yêu cầu tóm tắt toàn bộ file (ví dụ sách, tiểu luận, giáo trình):
 1. Tool `summarize_uploaded_document` kiểm tra tên file cần tóm tắt trong thread hiện tại và tiếp nhận tham số `target_language: str = "auto"`.
 2. Hàm `get_document_chunks` đọc **toàn bộ các chunk** của file trong ChromaDB (sắp xếp tuần tự theo `page`, `start_index`, `chunk_index`), không dùng similarity search để tránh bỏ sót thông tin.
-3. Chuyển giao các chunk cho pipeline [`summarize_documents`](services/summarization.py):
+3. Chuyển giao các chunk cho pipeline [`summarize_documents`](services/documents/summarization.py):
    - **Tách biệt ngữ cảnh tuyệt đối (Step 3):** Hàm `validate_and_isolate_summarization_context` lọc sạch các chunk, chỉ truyền nội dung tài liệu và metadata trang vào pipeline, **tuyệt đối không đưa lịch sử chat vào**.
    - **Tự động bảo toàn ngôn ngữ gốc (`target_language="auto"`):** Nếu tài liệu gốc là tiếng Anh, bản tóm tắt được viết bằng tiếng Anh chuẩn xác; nếu tài liệu là tiếng Việt, viết bằng tiếng Việt. Nếu người dùng chỉ định rõ ngôn ngữ (ví dụ: *"tóm tắt bằng tiếng Việt"*), tool truyền `target_language="Vietnamese"`.
    - **Cơ chế Thích ứng (Single-Pass Stuffing):** Nếu tài liệu vừa và nhỏ ($\le 4.500$ tokens input budget, như bài tiểu luận ngắn), hệ thống thực hiện tóm tắt trong **1 lượt gọi LLM duy nhất**, hoàn thành chỉ trong ~4-6 giây.
@@ -371,7 +378,7 @@ Nhằm kiểm soát chi phí, chẩn đoán sớm nguy cơ chạm trần Rate Li
    ```
 4. **Phạm vi Đo lường Toàn diện:**
    - **Agent Lập luận & Trả lời:** `chatbot_node` trong `agent.py` (`"Tool Call Request"` và `"Chatbot Answer"`).
-   - **Tóm tắt Map-Reduce:** `_invoke` trong `services/summary_model.py` cho từng nhóm Map và từng cấp độ Reduce.
+   - **Tóm tắt Map-Reduce:** `_invoke` trong `services/documents/summary_model.py` cho từng nhóm Map và từng cấp độ Reduce.
    - **Gợi ý Tiếp nối:** `generate_followup_questions` trong `followups.py`.
    - **Thị giác Máy tính:** `analyze_image` trong `image_analysis.py`.
 
@@ -755,19 +762,45 @@ Tit-Chatbot/
 │   ├── followups.py
 │   └── summarization.py
 ├── services/
-│   ├── context_manager.py
-│   ├── followups.py
-│   ├── image_analysis.py
-│   ├── rag.py
-│   ├── summarization.py
-│   └── token_limit_handler.py
+│   ├── __init__.py
+│   ├── accounts/
+│   │   ├── authentication.py
+│   │   └── personalization_memory.py
+│   ├── chat/
+│   │   ├── context_manager.py
+│   │   ├── followups.py
+│   │   └── project_context.py
+│   ├── documents/
+│   │   ├── rag.py
+│   │   ├── rag_helpers.py
+│   │   ├── summarization.py
+│   │   ├── summary_jobs.py
+│   │   ├── summary_model.py
+│   │   └── summary_planning.py
+│   ├── images/
+│   │   ├── image_analysis.py
+│   │   └── image_generation.py
+│   ├── integrations/
+│   │   ├── mcp_auth.py
+│   │   └── plugin_actions.py
+│   ├── notifications/
+│   │   ├── email_service.py
+│   │   ├── project_events.py
+│   │   └── realtime.py
+│   ├── llm/
+│   │   ├── rag_embeddings.py
+│   │   ├── token_limit_handler.py
+│   │   └── prompt_context.py
+│   └── localization/
+│       ├── i18n.py
+│       └── language.py
 ├── storage/
 │   ├── database.py
 │   └── mongo_client.py
 ├── utils/
 │   ├── token_utils.py
 │   └── usage_logging.py
-├── evaluations/
+├── evaluation/
 ├── tests/
 ├── templates/
 ├── uploads/

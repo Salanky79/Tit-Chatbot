@@ -15,9 +15,9 @@ from agent_tools.context import (
     get_current_thread_id, get_current_user_id,
 )
 from agent_tools.documents import _select_uploaded_name
-from services.i18n import gettext
-from services.image_generation import check_image_permissions, generate_or_edit_image, save_generated_image
-from services.rag import get_image_record, list_uploaded_images
+from services.localization.i18n import gettext
+from services.images.image_generation import check_image_permissions, generate_or_edit_image, save_generated_image
+from services.documents.rag import get_image_record, list_uploaded_images
 
 logger = logging.getLogger(__name__)
 

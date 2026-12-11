@@ -33,7 +33,7 @@ flowchart TD
 
     API -->|"Lưu base_style & custom_instructions"| UsersDB["storage/users.py<br/>update_user_personalization()"]
     API -->|"Đọc / Xóa mềm long_term_memory"| MemDB["storage/memories.py<br/>get_user_memories / delete_*"]
-    API -->|"Tóm tắt & lập action plan"| MemSvc["services/personalization_memory.py"]
+    API -->|"Tóm tắt & lập action plan"| MemSvc["services/accounts/personalization_memory.py"]
     MemSvc -->|"CRUD theo version"| MemDB
 
     ChatReq["POST /api/chat (api/chat.py)"] -->|"set_current_personalization()"| Ctx["agent_tools/context.py<br/>ContextVars per request"]
@@ -62,7 +62,7 @@ Mỗi user document bổ sung trường `personalization` được chuẩn hóa 
 1. Tại [chat.py](../api/chat.py), đầu mỗi request chat, `set_current_personalization(pers.get("base_style"), pers.get("custom_instructions"))` lưu cấu hình cá nhân của user vào `ContextVar` riêng của request ([context.py](../agent_tools/context.py)).
 2. Trong `chatbot_node()` của [agent.py](../agent.py):
    - Nhánh `if is_project_chat():` đọc `get_current_project_instructions()` và `get_current_project_context()`, tạo reference messages `project_preferences` / `project_context`. **Không đọc** `get_current_personalization()`.
-   - Nhánh `else:` (chat cá nhân) mới đọc `get_current_personalization()`: style cố định vẫn ở system; `custom_instructions` khác rỗng chuyển thành packet `user_preferences` có nhãn `bounded_preferences`. Xem [`reference_messages()`](../services/prompt_context.py) và [quy tắc nguồn tham khảo](prompt-injection.md).
+   - Nhánh `else:` (chat cá nhân) mới đọc `get_current_personalization()`: style cố định vẫn ở system; `custom_instructions` khác rỗng chuyển thành packet `user_preferences` có nhãn `bounded_preferences`. Xem [`reference_messages()`](../services/llm/prompt_context.py) và [quy tắc nguồn tham khảo](prompt-injection.md).
    - Do đó, khi chat trong bất kỳ Project nào (kể cả owner hay thành viên), phong cách riêng và Custom Instructions cá nhân của từng user **không bao giờ rò rỉ hoặc ghi đè** `Project Instructions` chung của nhóm.
 
 ### 2.3. Kiểm soát chi phí Token cho từng Base Style
@@ -79,7 +79,7 @@ Mỗi user document bổ sung trường `personalization` được chuẩn hóa 
 - [memories.py](../storage/memories.py): Bổ sung `delete_user_memory_by_id_for_settings(user_id, memory_id)` và `delete_all_personal_memories(user_id)` để xóa mềm (`is_deleted: True`) đúng bản ghi có `user_id` tương ứng (không chạm tới project memory vì project memory không mang `user_id`).
 - [context.py](../agent_tools/context.py): Bổ sung `set_current_personalization()` và `get_current_personalization()`, re-export qua [tools.py](../tools.py) và [dependencies.py](../api/dependencies.py).
 
-### 3.2. Tầng Service: Memory Summary & AI Update ([personalization_memory.py](../services/personalization_memory.py))
+### 3.2. Tầng Service: Memory Summary & AI Update ([personalization_memory.py](../services/accounts/personalization_memory.py))
 
 ```python
 def summarize_user_memories(

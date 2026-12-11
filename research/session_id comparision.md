@@ -24,7 +24,7 @@ Tài liệu này giải thích chi tiết vị trí trong mã nguồn (file và 
 - **Vị trí**: [`app.py`](../app.py) (Dòng 203–208 & 220–237)
 - **Cách hoạt động**:
   - Khi người dùng đăng nhập mật khẩu đúng tại `POST /auth/signin` (dòng 259) hoặc đăng ký tại `POST /auth/signup` (dòng 239), hàm `_begin_email_verification()` được gọi.
-  - Hàm `start_challenge(user)` trong [`services/authentication.py`](../services/authentication.py#L39) tạo chuỗi ngẫu nhiên 32 bytes (`secret`) và lưu hash vào MongoDB.
+  - Hàm `start_challenge(user)` trong [`services/accounts/authentication.py`](../services/accounts/authentication.py#L39) tạo chuỗi ngẫu nhiên 32 bytes (`secret`) và lưu hash vào MongoDB.
   - Server gắn secret này vào cookie thông qua:
     ```python
     # app.py (dòng 203)
@@ -68,7 +68,7 @@ Tài liệu này giải thích chi tiết vị trí trong mã nguồn (file và 
 
 #### Cookie Tạm (`tit_auth_challenge`):
 - **Trình duyệt**: `max_age=15 * 60` (15 phút) tại [`app.py`](../app.py#L1).
-- **Mã OTP trong Database**: `OTP_TTL = timedelta(minutes=5)` tại [`services/authentication.py`](../services/authentication.py#L12) (Mã 6 số hết hạn sau 5 phút).
+- **Mã OTP trong Database**: `OTP_TTL = timedelta(minutes=5)` tại [`services/accounts/authentication.py`](../services/accounts/authentication.py#L12) (Mã 6 số hết hạn sau 5 phút).
 - **Tự động dọn dẹp MongoDB (TTL Index)**: Collection `auth_challenges` được đánh chỉ mục tự xóa sau 1 giờ tại [`storage/mongo_client.py`](../storage/mongo_client.py#L126):
   ```python
   challenges.create_index([("expires_at", ASCENDING)], expireAfterSeconds=3600, background=True)
@@ -92,7 +92,7 @@ Tài liệu này giải thích chi tiết vị trí trong mã nguồn (file và 
   # app.py (dòng 318)
   _clear_challenge_cookie(response)  # Xóa sạch cookie tạm khỏi trình duyệt
   ```
-- Trong MongoDB, bản ghi được cập nhật `used_at = now` tại [`services/authentication.py`](../services/authentication.py#L133) để không thể tái sử dụng.
+- Trong MongoDB, bản ghi được cập nhật `used_at = now` tại [`services/accounts/authentication.py`](../services/accounts/authentication.py#L133) để không thể tái sử dụng.
 - Nếu người dùng bấm "Back to Login", endpoint `POST /auth/cancel-challenge` (dòng 342) sẽ xóa luôn bản ghi trong MongoDB và xóa cookie.
 
 #### Session Thật (`tit_session`):
@@ -112,7 +112,7 @@ sequenceDiagram
     actor User as Người dùng
     participant Browser as Trình duyệt Web
     participant Server as FastAPI (app.py)
-    participant Auth as services/authentication.py
+    participant Auth as services/accounts/authentication.py
     participant DB as MongoDB
 
     Note over User,DB: BƯỚC 1: XÁC THỰC MẬT KHẨU

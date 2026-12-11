@@ -53,8 +53,8 @@ def existing_run(name: str) -> Path:
 def fingerprint() -> dict:
     import config as cfg
 
-    paths = ["config.py", "services/rag.py", "services/rag_helpers.py", "services/rag_embeddings.py",
-             "services/summarization.py", "services/summary_model.py", "services/summary_planning.py",
+    paths = ["config.py", "services/documents/rag.py", "services/documents/rag_helpers.py", "services/llm/rag_embeddings.py",
+             "services/documents/summarization.py", "services/documents/summary_model.py", "services/documents/summary_planning.py",
              "prompts/summarization.py", "prompts/rag.py", "evaluation/rag_tradeoff/pipelines.py",
              "evaluation/rag_tradeoff/runner.py", "evaluation/rag_tradeoff/corpus.py",
              "evaluation/rag_tradeoff/instrumentation.py", "evaluation/rag_tradeoff/report.py"]
@@ -128,7 +128,7 @@ def write_calls(path, calls):
 
 
 def build_indexes(recorder, *, demo=False):
-    from services import rag
+    from services.documents import rag
 
     manifest, _, _ = load_corpus()
     directory = new_run("demo-index-" if demo else "index-")
@@ -258,7 +258,7 @@ def measure_case(variant, case, repeat, warmup, rag, store, ready_ids, thread_id
 def run_queries(index_dir, recorder, *, mode="retrieval", split="test", limit=None,
                 repeats=3, warmup=1, seed=42, model=None, judge_model=None, demo=False):
     import config as cfg
-    from services import rag
+    from services.documents import rag
     from evaluation.rag_eval.target import make_generator
 
     manifest, cases, _ = load_corpus()
@@ -335,8 +335,8 @@ def run_queries(index_dir, recorder, *, mode="retrieval", split="test", limit=No
 def demo_run():
     """No network or provider model. Real RFC ingestion with fake summaries/vectors."""
     from langchain_core.embeddings import Embeddings
-    from services import rag
-    from services.summarization import SummaryResult
+    from services.documents import rag
+    from services.documents.summarization import SummaryResult
 
     class DemoEmbeddings(Embeddings):
         def embed_documents(self, texts):

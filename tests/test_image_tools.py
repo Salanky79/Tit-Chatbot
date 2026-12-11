@@ -27,7 +27,8 @@ import config as cfg
 import agent
 from agent_tools import context, images
 from api import documents as api
-from services import image_generation as generation, rag
+from services.images import image_generation as generation
+from services.documents import rag
 from storage import conversations, projects
 from tests.rag_support import MemoryRagStore
 

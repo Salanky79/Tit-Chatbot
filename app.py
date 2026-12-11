@@ -1,5 +1,5 @@
 
-from services.i18n import LocaleMiddleware, gettext
+from services.localization.i18n import LocaleMiddleware, gettext
 # Bootstrap: nạp môi trường và chứng chỉ trước các module ứng dụng.
 import config as cfg
 from dotenv import load_dotenv
@@ -28,8 +28,8 @@ from langchain_core.messages import HumanMessage, AIMessage, AIMessageChunk, Too
 
 # Các import công khai được giữ để facade/patch tương thích tiếp tục hoạt động.
 from agent import get_agent, delete_user_checkpoints, normalize_model_name
-from services.followups import FOLLOWUPS_ENABLED, generate_followup_questions
-from services.token_limit_handler import handle_partial_stream, is_daily_token_limit, is_rate_limit
+from services.chat.followups import FOLLOWUPS_ENABLED, generate_followup_questions
+from services.llm.token_limit_handler import handle_partial_stream, is_daily_token_limit, is_rate_limit
 from storage.database import (
     init_db,
     save_chat_message,
@@ -55,17 +55,17 @@ from storage.database import (
     get_session,
     delete_session,
 )
-from services.authentication import (
+from services.accounts.authentication import (
     allow_immediate_resend, cancel_challenge, get_challenge, resend_challenge,
     start_challenge, verify_challenge,
 )
-from services.email_service import send_verification_code
-from services.rag import (
+from services.notifications.email_service import send_verification_code
+from services.documents.rag import (
     add_document_to_rag, add_image_to_rag, list_admin_documents,
     delete_admin_document, delete_user_documents,
 )
-from services.image_analysis import MAX_IMAGE_BYTES, SUPPORTED_IMAGE_TYPES
-from services.language import resolve_request_language, set_current_language, is_vietnamese
+from services.images.image_analysis import MAX_IMAGE_BYTES, SUPPORTED_IMAGE_TYPES
+from services.localization.language import resolve_request_language, set_current_language, is_vietnamese
 from tools import set_current_thread_id, set_current_user_id, set_current_model_name
 
 from api.dependencies import (
@@ -98,7 +98,7 @@ from api.projects import router as _projects_router
 from api.personalization import router as _personalization_router
 from api.plugins import router as _plugins_router
 from plugins.notion import PluginError
-from services.realtime import hub as _realtime_hub
+from services.notifications.realtime import hub as _realtime_hub
 
 # =============================================================================
 # Khởi tạo ứng dụng, template và thư mục dữ liệu

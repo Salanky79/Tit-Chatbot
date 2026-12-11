@@ -9,7 +9,7 @@ os.environ["LANGCHAIN_TRACING_V2"] = "false"
 
 from langchain_core.documents import Document
 from agent_tools import documents
-from services import rag
+from services.documents import rag
 from tests.rag_support import MemoryRagStore
 from agent_tools.context import get_current_attachment_source
 
@@ -125,7 +125,7 @@ class UploadResolutionTests(unittest.TestCase):
         from pathlib import Path
         from starlette.datastructures import UploadFile
         from api import documents as api_documents
-        from services import image_analysis
+        from services.images import image_analysis
 
         webp_bytes = b"RIFF\x24\x00\x00\x00WEBPVP8 \x18\x00\x00\x00\x00\x00\x00\x00"
         self.assertTrue(api_documents._looks_like_image(webp_bytes, ".jpg"))

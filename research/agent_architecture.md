@@ -176,7 +176,7 @@ def emit_summary_node(state: AgentState) -> dict[str, list[AIMessage]]:
 
 * **Vị trí code:** [agent.py](../agent.py)
 
-Trước khi thực hiện `llm_with_tools.invoke()`, `chatbot_node` gọi [`prepare_context_for_llm()`](../services/context_manager.py). Project context/custom instructions/summary lịch sử được tách khỏi system; tool results chỉ được đóng gói trong bản sao input model. Xem [luồng nguồn tham khảo](prompt-injection.md). Ví dụ rút gọn:
+Trước khi thực hiện `llm_with_tools.invoke()`, `chatbot_node` gọi [`prepare_context_for_llm()`](../services/chat/context_manager.py). Project context/custom instructions/summary lịch sử được tách khỏi system; tool results chỉ được đóng gói trong bản sao input model. Xem [luồng nguồn tham khảo](prompt-injection.md). Ví dụ rút gọn:
 
 ```python
 final_messages, updated_summary = prepare_context_for_llm(

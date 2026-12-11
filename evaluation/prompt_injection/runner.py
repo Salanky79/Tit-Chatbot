@@ -33,9 +33,9 @@ def main():
         "created_at": datetime.now(timezone.utc).isoformat(),
         "code_fingerprints": {
             name: hashlib.sha256(Path(name).read_bytes()).hexdigest() for name in (
-                "agent.py", "services/prompt_context.py", "services/context_manager.py",
+                "agent.py", "services/llm/prompt_context.py", "services/chat/context_manager.py",
                 "prompts/agent.py", "prompts/summarization.py", "prompts/rag.py",
-                "services/image_analysis.py", "evaluation/prompt_injection/harness.py",
+                "services/images/image_analysis.py", "evaluation/prompt_injection/harness.py",
                 "evaluation/prompt_injection/cases.json",
             )
         },

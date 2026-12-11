@@ -2,7 +2,7 @@
 from langchain_core.tools import tool
 
 from plugins.notion import APPEND, CREATE, PluginError
-from services.plugin_actions import draft
+from services.integrations.plugin_actions import draft
 
 
 def _prepare(tool_name, page, content, title=""):

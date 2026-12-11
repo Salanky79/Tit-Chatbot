@@ -6,7 +6,7 @@ from fastapi.templating import Jinja2Templates
 import config as cfg
 from api.compat import AppValueProxy, app_callable
 from api.dependencies import get_current_user
-from services.i18n import browser_messages, get_ui_locale, gettext, ngettext
+from services.localization.i18n import browser_messages, get_ui_locale, gettext, ngettext
 
 router = APIRouter()
 

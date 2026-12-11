@@ -12,11 +12,11 @@
 | **API Chat** | [`api/chat.py`](../api/chat.py#L247-L529) | Validate membership, chặn temporary chat trong Project, dựng `project_context`, bind `ContextVar` vào `stream_ctx`. |
 | **API Conversations** | [`api/conversations.py`](../api/conversations.py#L49-L315) | Kiểm tra quyền quản lý hội thoại (`_can_manage_project_conversation`), resolve `sender_name` khi tải lịch sử, chuyển chat vào Project, tìm kiếm liên Project. |
 | **API Documents** | [`api/documents.py`](../api/documents.py#L57-L170) | Kiểm tra quyền `owner`/`editor` khi upload vào Project, đánh index vector theo `project_id` và ghi `project_files`. |
-| **Service Project events** | [`services/project_events.py`](../services/project_events.py) | Phát event sau thay đổi Project; Socket.IO runtime tại [services/realtime.py](../services/realtime.py). |
-| **Service Context** | [`services/project_context.py`](../services/project_context.py#L1-L79) | Tổng hợp ngữ cảnh tối đa 9,000 ký tự từ các thread cùng Project và top 5 Project Memories. |
-| **Service RAG** | [`services/rag.py`](../services/rag.py) | Filter RAG/Image theo `project_id`; API ảnh có thể giới hạn đúng thread, xóa file Project, migrate chunks từ chat cá nhân sang Project. |
-| **Service Email** | [`services/email_service.py`](../services/email_service.py#L67-L121) | Gửi email HTML + text lời mời Project qua SMTP với link `#project-invite=...`. |
-| **Service Summary** | [`services/summary_jobs.py`](../services/summary_jobs.py#L54) | Lưu `project_id` vào context của các tác vụ tóm tắt tài liệu dài (`summary_jobs`). |
+| **Service Project events** | [`services/notifications/project_events.py`](../services/notifications/project_events.py) | Phát event sau thay đổi Project; Socket.IO runtime tại [services/notifications/realtime.py](../services/notifications/realtime.py). |
+| **Service Context** | [`services/chat/project_context.py`](../services/chat/project_context.py#L1-L79) | Tổng hợp ngữ cảnh tối đa 9,000 ký tự từ các thread cùng Project và top 5 Project Memories. |
+| **Service RAG** | [`services/documents/rag.py`](../services/documents/rag.py) | Filter RAG/Image theo `project_id`; API ảnh có thể giới hạn đúng thread, xóa file Project, migrate chunks từ chat cá nhân sang Project. |
+| **Service Email** | [`services/notifications/email_service.py`](../services/notifications/email_service.py#L67-L121) | Gửi email HTML + text lời mời Project qua SMTP với link `#project-invite=...`. |
+| **Service Summary** | [`services/documents/summary_jobs.py`](../services/documents/summary_jobs.py#L54) | Lưu `project_id` vào context của các tác vụ tóm tắt tài liệu dài (`summary_jobs`). |
 | **Agent & Tools** | [`agent.py`](../agent.py) | Tách `project_preferences` và `project_context` khỏi system message; bỏ qua Personalization cá nhân. Xem [prompt injection](prompt-injection.md). |
 | **Agent Context & Tools** | [`agent_tools/context.py`](../agent_tools/context.py#L1-L113)<br>[`agent_tools/project_memory.py`](../agent_tools/project_memory.py)<br>[`agent_tools/memory.py`](../agent_tools/memory.py#L33-L34)<br>[`agent_tools/documents.py`](../agent_tools/documents.py#L55-L239) | Truyền `ContextVar` xuống tools; cung cấp `remember_project_fact`, `search_project_facts`, `update_project_fact`, `forget_project_fact`; chặn personal memory trong mọi chat Project. |
 | **Frontend UI** | [`templates/index.html`](../templates/index.html) | Sidebar Project, Workspace bar, Files panel, Socket.IO client, chuông Thông báo, Invitation modal, Members modal, Add-to-Project modal. |
@@ -127,15 +127,15 @@ erDiagram
 
 ### 2.3. ChromaDB & File hệ thống (`uploads/`)
 
-- **Metadata vector chunks trong [`services/rag.py`](../services/rag.py#L286-L287), [`services/rag.py#L564`](../services/rag.py#L564)**:
+- **Metadata vector chunks trong [`services/documents/rag.py`](../services/documents/rag.py#L286-L287), [`services/documents/rag.py#L564`](../services/documents/rag.py#L564)**:
   - Khi upload vào Project, mọi chunk tài liệu và ảnh đều gắn `project_id: str(project_id)`, `scope: "project"`, `document_id`, `thread_id`, `file_path` / `image_path`.
-  - Khi lọc trong Project ([`services/rag.py#L340-L347`](../services/rag.py#L340-L347), [`services/rag.py#L499-L505`](../services/rag.py#L499-L505)):
+  - Khi lọc trong Project ([`services/documents/rag.py#L340-L347`](../services/documents/rag.py#L340-L347), [`services/documents/rag.py#L499-L505`](../services/documents/rag.py#L499-L505)):
     - Agent lọc theo `{"project_id": project_id}` trên toàn Project.
     - Cờ kỹ thuật `current_chat_only=True` chỉ dùng khi caller cần giới hạn đúng thread, như endpoint phục vụ ảnh; đây không phải cấu hình Project.
     - Không fallback về lọc cá nhân `user_id` khi `project_id` tồn tại, tránh rò rỉ tài liệu riêng tư của thành viên vào Project.
 - **Bảo vệ Path Traversal khi tải hoặc xóa file vật lý**:
   - Endpoint download [`api/projects.py`](../api/projects.py) và hàm xóa [`storage/projects.py`](../storage/projects.py) luôn `.resolve()` đường dẫn và kiểm tra `file_path.is_relative_to(upload_root)` (nằm trong thư mục `uploads/`).
-  - Hàm `delete_project_document` ([`services/rag.py`](../services/rag.py#L473)) xóa file vật lý trên đĩa **trước**, nếu thất bại sẽ raise `RuntimeError` và giữ nguyên vector chunks trong ChromaDB để tránh mất liên kết đồng bộ.
+  - Hàm `delete_project_document` ([`services/documents/rag.py`](../services/documents/rag.py#L473)) xóa file vật lý trên đĩa **trước**, nếu thất bại sẽ raise `RuntimeError` và giữ nguyên vector chunks trong ChromaDB để tránh mất liên kết đồng bộ.
 
 ---
 
@@ -235,7 +235,7 @@ sequenceDiagram
     participant UI_Owner as "UI Owner (templates/index.html)"
     participant API as "api/projects.py"
     participant Storage as "storage/projects.py"
-    participant SMTP as "services/email_service.py"
+    participant SMTP as "services/notifications/email_service.py"
     actor Guest as "Nguoi duoc moi"
     participant UI_Guest as "UI Guest"
 
@@ -307,7 +307,7 @@ def _invitation_url(request: Request, token: str) -> str:
     return f"{base}/#project-invite={token}"
 ```
 
-3. **Tách biệt tạo lời mời DB và gửi email SMTP**: Nếu `send_project_invitation()` ([`services/email_service.py#L67-L90`](../services/email_service.py#L67-L90)) ném exception (do chưa cấu hình SMTP hoặc lỗi mạng), API chỉ log warning và **vẫn trả `201 Created`** kèm `invitation_url` và `email_sent: False` để lời mời không bị mất.
+3. **Tách biệt tạo lời mời DB và gửi email SMTP**: Nếu `send_project_invitation()` ([`services/notifications/email_service.py#L67-L90`](../services/notifications/email_service.py#L67-L90)) ném exception (do chưa cấu hình SMTP hoặc lỗi mạng), API chỉ log warning và **vẫn trả `201 Created`** kèm `invitation_url` và `email_sent: False` để lời mời không bị mất.
 
 #### Bước 3: Lưu DB an toàn, băm SHA-256 & chống Race Condition ([`storage/projects.py`](../storage/projects.py), [`storage/projects.py`](../storage/projects.py))
 - Validate theo thứ tự: Project tồn tại & `owner_id == inviter_oid` -> `role in {"editor", "chat_only"}` -> `expiry_days in {1, 3, 7, 14, 30}` -> tìm user active theo `email` hoặc `username` (lowercase) -> chặn tự mời chính mình -> chặn người đã là `accepted`.
@@ -394,9 +394,9 @@ sequenceDiagram
     B->>B: Cập nhật chuông và badge
 ```
 
-- [`RealtimeHub`](../services/realtime.py) xác thực kết nối bằng cookie, gán room
+- [`RealtimeHub`](../services/notifications/realtime.py) xác thực kết nối bằng cookie, gán room
   `user:{id}`, kiểm tra session khi gửi event, hẹn hết phiên và ngắt socket khi thu hồi.
-- [`publish_project_change()`](../services/project_events.py) gửi `projects_changed`
+- [`publish_project_change()`](../services/notifications/project_events.py) gửi `projects_changed`
   tới owner/thành viên accepted và `project_invitation_changed` tới người có lời mời
   bị ảnh hưởng. Thu hồi/xóa dùng snapshot người nhận trước khi xóa dữ liệu.
 - [`ProjectNotifications`](../static/js/notifications.js) quản lý chuông trên topbar,
@@ -447,7 +447,7 @@ Không còn lựa chọn chế độ, trường DB, cấu hình hoặc ContextVa
 
 | Thành phần | Hành vi | Code |
 |---|---|---|
-| Chat khác cùng Project | Tối đa 12 thread và 24 message gần đây | [`build_project_context()`](../services/project_context.py) |
+| Chat khác cùng Project | Tối đa 12 thread và 24 message gần đây | [`build_project_context()`](../services/chat/project_context.py) |
 | Project memory | Dùng chung; owner/editor được ghi, thành viên accepted được đọc | [`remember_project_fact()`, `search_project_facts()`](../agent_tools/project_memory.py) |
 | Personal memory | Chặn đọc, ghi, sửa, xóa trong mọi chat Project | [`_allow_personal_memory()`](../agent_tools/memory.py) |
 | Tài liệu và ảnh | Agent truy xuất toàn Project, không fallback sang dữ liệu cá nhân | [`search_uploaded_documents()`](../agent_tools/documents.py), [`_resolve_image()`](../agent_tools/images.py) |
@@ -455,7 +455,7 @@ Không còn lựa chọn chế độ, trường DB, cấu hình hoặc ContextVa
 
 ### 7.3. Chi tiết Context Builder, Prompt Isolation & Quyền sở hữu Tin nhắn
 
-1. **Giới hạn ngữ cảnh Project ([`services/project_context.py#L11-L79`](../services/project_context.py#L11-L79))**:
+1. **Giới hạn ngữ cảnh Project ([`services/chat/project_context.py#L11-L79`](../services/chat/project_context.py#L11-L79))**:
    - `MAX_PROJECT_CONTEXT_CHARS = 9000`.
    - Truy vấn tối đa 12 `conversations` khác trong Project (`thread_id != current_thread_id`, sắp xếp `updated_at DESC`), lấy tối đa 24 `chat_messages` mới nhất trên các thread đó rồi đảo ngược về đúng thứ tự thời gian.
    - Ánh xạ `sender_id || user_id` sang tên thành viên để LLM biết ai nói câu nào (`"User (<tên>): ..."`), nối thêm top 5 `search_project_memories(project_id, query, limit=5)`, và cắt giữ **9,000 ký tự cuối cùng** (`text[-MAX_PROJECT_CONTEXT_CHARS:]`) nếu vượt ngưỡng.
@@ -486,9 +486,9 @@ Không còn lựa chọn chế độ, trường DB, cấu hình hoặc ContextVa
   - Khi request `/upload-document` có `project_id`, API kiểm tra đăng nhập (`401`), sự tồn tại Project (`404`) và quyền chỉnh sửa `can_edit_project(project_id, user_id)` (`403` nếu là `chat_only`).
   - Vector chunks (tài liệu qua `add_document_to_rag` hoặc ảnh qua `add_image_to_rag`) được gắn `project_id`, `scope="project"`, `document_id`.
   - Đồng thời lưu metadata bản ghi vào Mongo collection `project_files` qua `register_project_file()` ([`storage/projects.py`](../storage/projects.py)).
-- **Truy vấn RAG & Tóm tắt ([`agent_tools/documents.py#L55-L239`](../agent_tools/documents.py#L55-L239), [`services/summary_jobs.py#L54`](../services/summary_jobs.py#L54))**:
-  - Cả 3 tools `search_uploaded_documents`, `summarize_uploaded_document`, và `analyze_uploaded_image` đều đọc `project_id = get_current_project_id() or None` rồi truy xuất dữ liệu dùng chung của Project qua [`services/rag.py`](../services/rag.py).
-  - Với tài liệu dài cần tóm tắt nhiều bước (`summary_jobs`), `project_id` được lưu vào `job["context"]["project_id"]` ([`services/summary_jobs.py#L54`](../services/summary_jobs.py#L54)) để khi xóa Project hay chuyển thread vào Project, các checkpoint tóm tắt được dọn dẹp hoặc gán đúng ngữ cảnh.
+- **Truy vấn RAG & Tóm tắt ([`agent_tools/documents.py#L55-L239`](../agent_tools/documents.py#L55-L239), [`services/documents/summary_jobs.py#L54`](../services/documents/summary_jobs.py#L54))**:
+  - Cả 3 tools `search_uploaded_documents`, `summarize_uploaded_document`, và `analyze_uploaded_image` đều đọc `project_id = get_current_project_id() or None` rồi truy xuất dữ liệu dùng chung của Project qua [`services/documents/rag.py`](../services/documents/rag.py).
+  - Với tài liệu dài cần tóm tắt nhiều bước (`summary_jobs`), `project_id` được lưu vào `job["context"]["project_id"]` ([`services/documents/summary_jobs.py#L54`](../services/documents/summary_jobs.py#L54)) để khi xóa Project hay chuyển thread vào Project, các checkpoint tóm tắt được dọn dẹp hoặc gán đúng ngữ cảnh.
 
 ### 8.2. Chuyển Chat Cá nhân vào Project (`Add to Project`)
 
@@ -505,7 +505,7 @@ flowchart LR
     Step3 --> UI["UI gọi loadConversation(thread_id, targetProjectId) hoặc refresh Files panel"]
 ```
 
-Code API điều phối quá trình migrate tại [`api/conversations.py#L268-L315`](../api/conversations.py#L268-L315) và hàm migrate Chroma tại [`migrate_thread_documents_to_project()`](../services/rag.py#L584). Lưu ý đặc thù thiết kế:
+Code API điều phối quá trình migrate tại [`api/conversations.py#L268-L315`](../api/conversations.py#L268-L315) và hàm migrate Chroma tại [`migrate_thread_documents_to_project()`](../services/documents/rag.py#L584). Lưu ý đặc thù thiết kế:
 
 - Một cuộc trò chuyện **đã thuộc Project khác** (`conv.project_id` đã có giá trị khác) hoặc là **Temporary Chat** (`is_temporary=True`) đều bị từ chối chuyển để tránh trộn chéo dữ liệu giữa hai Project.
 
@@ -518,7 +518,7 @@ Code API điều phối quá trình migrate tại [`api/conversations.py#L268-L3
 | `GET /api/projects` | User đăng nhập | `{projects, invitations}` | [`api/projects.py`](../api/projects.py) |
 | `POST /api/projects` | User đăng nhập | `201 Created` `{project}` | [`api/projects.py`](../api/projects.py) |
 | `GET /api/projects/invitations` | User đăng nhập | `{invitations}` (chỉ lời mời còn hạn) | [`api/projects.py`](../api/projects.py) |
-| `Socket.IO /socket.io/` | Session cookie hợp lệ | `projects_changed`, `project_invitation_changed`, `session_expired` | [app.py](../app.py), [RealtimeHub](../services/realtime.py) |
+| `Socket.IO /socket.io/` | Session cookie hợp lệ | `projects_changed`, `project_invitation_changed`, `session_expired` | [app.py](../app.py), [RealtimeHub](../services/notifications/realtime.py) |
 | `POST /api/projects/invitations/preview` | Đúng user được mời | `{invitation}` / `404` / `410 Gone` | [`api/projects.py`](../api/projects.py) |
 | `POST /api/projects/invitations/respond` | Đúng user được mời | `{success, accepted, project_id}` / `410` | [`api/projects.py`](../api/projects.py) |
 | `POST /api/projects/invitations/{id}/accept` | Đúng user được mời | `{success: true}` | [`api/projects.py`](../api/projects.py) |
@@ -546,4 +546,4 @@ Code API điều phối quá trình migrate tại [`api/conversations.py#L268-L3
 1. **Socket.IO một tiến trình**: Event được phát ngay sau thao tác, không polling DB. Nhiều worker/replica cần cơ chế chuyển event giữa các tiến trình trước khi sử dụng. Không có hàng đợi phát lại event; FE khôi phục từ API khi đồng bộ. Xem [giới hạn và cấu hình](project-notifications.md).
 2. **Kiểm tra Quyền theo Request (Per-request Authorization)**: Quyền thành viên (`get_membership`) được kiểm tra ở đầu mỗi HTTP request/SSE turn. Nếu Owner thu hồi quyền hoặc xóa một thành viên **trong khi** phiên `/chat/stream` của người đó đang chạy dở, stream hiện tại sẽ hoàn tất nốt lượt đó và request tiếp theo mới bị chặn `404`.
 3. **Tính nguyên tử giữa MongoDB, ChromaDB & Disk**: Vì ba hệ lưu trữ tách rời, `delete_project` và `migrate_thread_documents_to_project` không nằm trong một distributed transaction duy nhất; hệ thống ưu tiên xóa/cập nhật file vật lý và Chroma trước hoặc theo thứ tự an toàn để hạn chế bản ghi mồ côi.
-4. **Giới hạn ngữ cảnh tĩnh 9,000 ký tự**: `build_project_context()` ([`services/project_context.py#L11-L79`](../services/project_context.py#L11-L79)) ghép tối đa 24 tin nhắn mới nhất từ tối đa 12 thread anh em thay vì semantic search trên toàn bộ lịch sử chat Project; các hội thoại cũ hơn vẫn có thể được lưu dưới dạng Project Facts thông qua `remember_project_fact` để duy trì dài hạn.
+4. **Giới hạn ngữ cảnh tĩnh 9,000 ký tự**: `build_project_context()` ([`services/chat/project_context.py#L11-L79`](../services/chat/project_context.py#L11-L79)) ghép tối đa 24 tin nhắn mới nhất từ tối đa 12 thread anh em thay vì semantic search trên toàn bộ lịch sử chat Project; các hội thoại cũ hơn vẫn có thể được lưu dưới dạng Project Facts thông qua `remember_project_fact` để duy trì dài hạn.

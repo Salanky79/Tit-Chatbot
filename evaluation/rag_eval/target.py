@@ -59,7 +59,7 @@ class RecordingVectorStore:
 
 @contextmanager
 def use_eval_vectorstore(rag_module: Any, eval_store: Any) -> Iterator[RecordingVectorStore]:
-    """Temporarily route real ``services.rag`` functions to the eval-only store.
+    """Temporarily route real ``services.documents.rag`` functions to the eval-only store.
 
     The original function object is restored in ``finally`` even if ingestion,
     retrieval, or generation raises. Runs must be sequential within a process.
@@ -91,7 +91,7 @@ def create_chroma_store(run_dir: Path, *, collection_name: str | None = None) ->
     if persist_dir.exists():
         raise FileExistsError(f"Refusing to reuse existing evaluation Chroma path: {persist_dir}")
     from langchain_chroma import Chroma
-    from services import rag
+    from services.documents import rag
 
     collection = collection_name or f"tit_rag_eval_{run_dir.name.lower()}"
     return Chroma(
@@ -148,7 +148,7 @@ class RAGEvaluationTarget:
 
     def index_documents(self) -> None:
         """Materialize fixtures inside this run and ingest through production code."""
-        from services import rag
+        from services.documents import rag
 
         if self.rag_module is None:
             self.rag_module = rag
@@ -167,7 +167,7 @@ class RAGEvaluationTarget:
                 )
 
     def __call__(self, inputs: dict[str, Any]) -> dict[str, Any]:
-        from services import rag
+        from services.documents import rag
 
         if self.rag_module is None:
             self.rag_module = rag

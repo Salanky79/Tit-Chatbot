@@ -15,7 +15,7 @@ from prompts.personalization import (
     MEMORY_SUMMARY_SYSTEM_PROMPT,
     MEMORY_UPDATE_SYSTEM_PROMPT,
 )
-from services.token_limit_handler import invoke_with_rate_limit_retry
+from services.llm.token_limit_handler import invoke_with_rate_limit_retry
 from storage.memories import (
     delete_memory_by_id,
     get_user_memories,

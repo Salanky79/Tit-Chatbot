@@ -71,7 +71,7 @@ Nằm tại phương thức `index_documents()` trong `evaluation/rag_eval/targe
 ```python
     def index_documents(self) -> None:
         """Tạo các file tài liệu mẫu và nạp vào ChromaDB qua code thật của sản phẩm."""
-        from services import rag
+        from services.documents import rag
 
         if self.rag_module is None:
             self.rag_module = rag

@@ -25,7 +25,7 @@ def _generate_embedding(text: str) -> list[float]:
     if not text or not text.strip():
         return []
     try:
-        from services.rag_embeddings import get_embeddings
+        from services.llm.rag_embeddings import get_embeddings
         emb = get_embeddings()
         return emb.embed_query(text.strip())
     except Exception as exc:

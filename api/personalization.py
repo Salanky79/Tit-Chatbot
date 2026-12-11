@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from services.i18n import gettext
+from services.localization.i18n import gettext
 
 import config as cfg
 import logging
@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from api.compat import AppValueProxy, app_callable
 from api.dependencies import _serialize_user, get_current_user
-from services.personalization_memory import (
+from services.accounts.personalization_memory import (
     apply_llm_memory_instruction as _apply_llm_memory_instruction_impl,
     summarize_user_memories as _summarize_user_memories_impl,
 )

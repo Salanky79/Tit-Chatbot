@@ -9,7 +9,7 @@ import mongomock
 from bson import ObjectId
 
 from agent_tools import context, memory, project_memory
-from services import project_context
+from services.chat import project_context
 from storage import conversations, memories, projects
 
 

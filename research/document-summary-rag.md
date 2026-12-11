@@ -2,7 +2,7 @@
 
 Tài liệu này mô tả triển khai thực tế sau khi chuyển RAG sang BGE-M3. Mục tiêu là xác định tài liệu phù hợp qua bản tóm tắt, rồi lấy mọi chunk đạt ngưỡng trong những tài liệu được xét. Upload tự gọi nguyên pipeline tóm tắt đang có. Khi hết quota, file và checkpoint được giữ lại để yêu cầu tóm tắt sau tiếp tục; chỉ summary hoàn tất mới được dùng cho semantic search.
 
-Quy tắc [prompt injection mục 1–2](prompt-injection.md) coi tài liệu, tên nguồn và summary trung gian là dữ liệu tham khảo. [`SUMMARY_SYSTEM_PROMPT`](../prompts/summarization.py) dùng chung ở mọi stage; [`EVIDENCE_PROMPT`](../prompts/rag.py) giữ citation/số liệu nhưng không coi nguồn là chỉ dẫn hay bằng chứng ủy quyền. Kết quả raw/nén được [`present_tool_results()`](../services/prompt_context.py) đóng gói khi main model đọc; không đổi vector, chunk hoặc cơ chế resume.
+Quy tắc [prompt injection mục 1–2](prompt-injection.md) coi tài liệu, tên nguồn và summary trung gian là dữ liệu tham khảo. [`SUMMARY_SYSTEM_PROMPT`](../prompts/summarization.py) dùng chung ở mọi stage; [`EVIDENCE_PROMPT`](../prompts/rag.py) giữ citation/số liệu nhưng không coi nguồn là chỉ dẫn hay bằng chứng ủy quyền. Kết quả raw/nén được [`present_tool_results()`](../services/llm/prompt_context.py) đóng gói khi main model đọc; không đổi vector, chunk hoặc cơ chế resume.
 
 ## 1. Phạm vi và quyết định cuối cùng
 
@@ -20,9 +20,9 @@ Cấu hình chính nằm trong [config.py](../config.py). Model card và giới 
 
 | File | Trách nhiệm và hàm chính |
 |---|---|
-| [services/rag.py](../services/rag.py) | Đọc/upload/quản lý tài liệu, retrieve và chuẩn bị context; `add_document_to_rag()`, `search_rag()`, `get_document_chunks()`, `prepare_rag_context()` |
-| [services/rag_helpers.py](../services/rag_helpers.py) | Reader PDF/OCR/DOCX/text, chia chunk, metadata, phân trang Chroma, cosine và kiểm tra nhãn nguồn; `iter_records()`, `cosine_score()`, `_load_documents()`, `_split_documents()`, `_restore_citations()` |
-| [services/rag_embeddings.py](../services/rag_embeddings.py) | Loader BGE-M3 dùng chung với memory và kiểm tra tokenizer; `get_embeddings()`, `CheckedEmbeddings` |
+| [services/documents/rag.py](../services/documents/rag.py) | Đọc/upload/quản lý tài liệu, retrieve và chuẩn bị context; `add_document_to_rag()`, `search_rag()`, `get_document_chunks()`, `prepare_rag_context()` |
+| [services/documents/rag_helpers.py](../services/documents/rag_helpers.py) | Reader PDF/OCR/DOCX/text, chia chunk, metadata, phân trang Chroma, cosine và kiểm tra nhãn nguồn; `iter_records()`, `cosine_score()`, `_load_documents()`, `_split_documents()`, `_restore_citations()` |
+| [services/llm/rag_embeddings.py](../services/llm/rag_embeddings.py) | Loader BGE-M3 dùng chung với memory và kiểm tra tokenizer; `get_embeddings()`, `CheckedEmbeddings` |
 
 `rag.py` giữ các luồng chính; các thao tác hỗ trợ được import từ `rag_helpers.py`, còn model dùng chung ở `rag_embeddings.py`. Trong `search_rag()`, vẫn có thể đọc liền mạch các bước tạo vector query, xác định scope, chọn tài liệu qua summary, lọc chunk, fallback và sắp xếp. Kết quả trả trực tiếp `documents, cross_thread`; điểm cosine chỉ dùng nội bộ, không thêm vào metadata.
 
@@ -30,8 +30,8 @@ Cấu hình chính nằm trong [config.py](../config.py). Model card và giới 
 
 | Bước rút gọn | Code hiện tại | Cách kiểm tra |
 |---|---|---|
-| Gộp retrieve và context vào module RAG | `search_rag()`, `prepare_rag_context()` trong [rag.py](../services/rag.py); [tool caller](../agent_tools/documents.py) import cùng module | Import ứng dụng và chạy các case retrieve/context hiện có |
-| Tách các thao tác hỗ trợ khỏi luồng chính | Chuyển 15 hàm sang [rag_helpers.py](../services/rag_helpers.py) và import trực tiếp; `rag.py` từ 1.007 xuống 682 dòng | Bộ hồi quy và kiểm tra cú pháp sau khi chuyển hàm |
+| Gộp retrieve và context vào module RAG | `search_rag()`, `prepare_rag_context()` trong [rag.py](../services/documents/rag.py); [tool caller](../agent_tools/documents.py) import cùng module | Import ứng dụng và chạy các case retrieve/context hiện có |
+| Tách các thao tác hỗ trợ khỏi luồng chính | Chuyển 15 hàm sang [rag_helpers.py](../services/documents/rag_helpers.py) và import trực tiếp; `rag.py` từ 1.007 xuống 682 dòng | Bộ hồi quy và kiểm tra cú pháp sau khi chuyển hàm |
 | Bỏ các lớp gọi trung gian khi tìm kiếm | Ngay trong `search_rag()` đọc summary và chunk, thực hiện fallback theo thứ tự | [RagPipelineTests](../tests/test_rag_pipeline.py): 35 chunk, biên threshold, sắp điểm, phạm vi cá nhân/project và attachment |
 | Đọc chunk trực tiếp | `get_document_chunks()` tạo `Document` ngay khi đọc từng bản ghi; không dựng dictionary cột trung gian | Thứ tự trang/vị trí và [UploadSummaryResumeTests](../tests/test_upload_summary_resume.py) |
 | Định dạng nguồn một lần | `prepare_rag_context()` tạo sẵn text và citation từ bản ghi gốc | [RagEvidenceTests](../tests/test_rag_pipeline.py): nguồn giả, nguồn không tồn tại, xử lý đủ 35 chunk và budget nhỏ |
@@ -43,7 +43,7 @@ Cấu hình chính nằm trong [config.py](../config.py). Model card và giới 
 
 ## 2. Bước 1 — Load model và kiểm tra độ dài
 
-Code: [get_embeddings(), CheckedEmbeddings](../services/rag_embeddings.py), [get_vectorstore() và re-export get_embeddings()](../services/rag.py).
+Code: [get_embeddings(), CheckedEmbeddings](../services/llm/rag_embeddings.py), [get_vectorstore() và re-export get_embeddings()](../services/documents/rag.py).
 
 `get_embeddings()` khởi tạo model theo nhu cầu, dùng khóa để tránh hai thread đồng thời khởi tạo hai bản model. Nó thử đọc file local trước; nếu thiếu file thì cho thư viện tải model. Revision được cố định trong cấu hình để lần chạy sau không tự chuyển trọng số khác.
 
@@ -57,13 +57,13 @@ Cache model trên ổ đĩa mặc định là `.cache/huggingface/hub`, có th�
 
 ### Một model dùng chung với long-term memory
 
-[storage/memories.py — _generate_embedding()](../storage/memories.py) gọi cùng `get_embeddings()` tại [services/rag_embeddings.py](../services/rag_embeddings.py). Memory cá nhân, memory project, query RAG, chunk và tóm tắt đều dùng BGE-M3 1.024 chiều. Chỉ còn một cấu hình model và một singleton encoder cho mỗi process; memory không phải import các reader/OCR của RAG để nạp encoder.
+[storage/memories.py — _generate_embedding()](../storage/memories.py) gọi cùng `get_embeddings()` tại [services/llm/rag_embeddings.py](../services/llm/rag_embeddings.py). Memory cá nhân, memory project, query RAG, chunk và tóm tắt đều dùng BGE-M3 1.024 chiều. Chỉ còn một cấu hình model và một singleton encoder cho mỗi process; memory không phải import các reader/OCR của RAG để nạp encoder.
 
 Đây là quyết định cập nhật sau khi người dùng chọn tự làm mới toàn bộ dữ liệu ChromaDB và MongoDB. Không còn loader/cấu hình model riêng để giữ vector memory cũ. Chi tiết schema, phạm vi, cách kiểm tra và điều kiện reset nằm trong [shared-embedding-model.md](shared-embedding-model.md).
 
 ## 3. Bước 2 — Tự gọi nguyên pipeline tóm tắt cũ
 
-Code: [add_document_to_rag()](../services/rag.py), [_load_documents(), _split_documents()](../services/rag_helpers.py), [summarize_documents(), _execute_map_reduce()](../services/summarization.py), [prompt tóm tắt đang có](../prompts/summarization.py).
+Code: [add_document_to_rag()](../services/documents/rag.py), [_load_documents(), _split_documents()](../services/documents/rag_helpers.py), [summarize_documents(), _execute_map_reduce()](../services/documents/summarization.py), [prompt tóm tắt đang có](../prompts/summarization.py).
 
 Upload đọc file, chia chunk rồi gọi thẳng `summarize_documents(chunks, job_context=...)`. Đây là cùng hàm, cùng prompt và cùng single/map-reduce mà tool [summarize_uploaded_document()](../agent_tools/documents.py) đã dùng. Không có chế độ, wrapper hoặc bộ prompt tóm tắt riêng cho RAG. `prompts/rag.py` chỉ còn prompt trích bằng chứng khi kết quả tìm kiếm quá dài.
 
@@ -80,10 +80,10 @@ File vừa ngân sách dùng single; file dài dùng map/reduce/final. Không s�
 
 ### Xử lý token và checkpoint dùng nguyên logic hiện có
 
-- [_invoke()](../services/summary_model.py) gọi `invoke_with_rate_limit_retry()` của [token_limit_handler.py](../services/token_limit_handler.py). Giới hạn theo phút/lượt được chờ và retry theo header/backoff; `max_retries=None` giữ quy tắc retry không giới hạn số lần hiện có.
+- [_invoke()](../services/documents/summary_model.py) gọi `invoke_with_rate_limit_retry()` của [token_limit_handler.py](../services/llm/token_limit_handler.py). Giới hạn theo phút/lượt được chờ và retry theo header/backoff; `max_retries=None` giữ quy tắc retry không giới hạn số lần hiện có.
 - Hết quota ngày: handler fail-fast cho model đó, `_invoke()` thử model dự phòng đã cấu hình. Nếu không thể hoàn tất, engine trả `SummaryResult(status="partial")`, ghép phần đã xong bằng `assemble_partial_summary()`.
 - Không có kiểm tra riêng từ chối output chỉ vì `finish_reason` báo đạt cap. Giới hạn 350/900 token và cách nhận output giữ nguyên như trước; không có cơ chế tự sinh tiếp phần bị cắt.
-- [SummaryJobStore](../services/summary_jobs.py) lưu từng nhóm thành công, đọc các nhóm đã có và chỉ gọi LLM cho phần thiếu. Upload và tool dùng **chung job và chung `final_summary`**. Không thêm trường kết quả, collection hoặc index để tách hai luồng.
+- [SummaryJobStore](../services/documents/summary_jobs.py) lưu từng nhóm thành công, đọc các nhóm đã có và chỉ gọi LLM cho phần thiếu. Upload và tool dùng **chung job và chung `final_summary`**. Không thêm trường kết quả, collection hoặc index để tách hai luồng.
 
 `job_context` dùng `document_id`, `target_language` và scope của **file nguồn**: `user_id`, `thread_id`, `project_id` lấy từ metadata chunk. Nhờ vậy resume từ chat khác của chính user hoặc bởi thành viên có quyền đọc file project vẫn dùng job đã tạo lúc upload. Model đang chọn không nằm trong khóa job theo thiết kế cũ, nên có thể đổi model rồi tiếp tục. Yêu cầu một ngôn ngữ khác vẫn tạo job theo ngôn ngữ đó như trước.
 
@@ -91,7 +91,7 @@ Các caller nội bộ như evaluation không truyền `job_context` thì không
 
 ## 4. Bước 3 — Schema Chroma rút gọn
 
-Code: [_base_metadata()](../services/rag_helpers.py), [add_document_to_rag(), add_image_to_rag()](../services/rag.py).
+Code: [_base_metadata()](../services/documents/rag_helpers.py), [add_document_to_rag(), add_image_to_rag()](../services/documents/rag.py).
 
 Mỗi lần upload có một `document_id` dạng chuỗi UUID. Mỗi bản ghi Chroma cũng có ID riêng. ID bản ghi không mang ý nghĩa nghiệp vụ; quan hệ giữa các bản ghi nằm ở `document_id`.
 
@@ -138,7 +138,7 @@ Khi chưa upload tài liệu mới, collection có thể rỗng và chưa cố �
 
 ## 5. Bước 4 — Upload, giữ tiến độ và tiếp tục bằng tool cũ
 
-Code: [upload_document()](../api/documents.py), [add_document_to_rag(), complete_document_summary(), publish_document()](../services/rag.py), [_summarize_upload()](../agent_tools/documents.py), [sendMessage()](../static/js/chat.js).
+Code: [upload_document()](../api/documents.py), [add_document_to_rag(), complete_document_summary(), publish_document()](../services/documents/rag.py), [_summarize_upload()](../agent_tools/documents.py), [sendMessage()](../static/js/chat.js).
 
 1. Kiểm tra định dạng và quyền, lưu file, tạo/cập nhật conversation theo logic hiện có.
 2. Gọi `add_document_to_rag(..., publish=False, job_context=...)` qua threadpool. Service gọi đúng `summarize_documents()`; các nhóm xong được checkpoint theo pipeline cũ.
@@ -156,7 +156,7 @@ Lỗi không phải quota vẫn theo luồng lỗi/rollback: dọn bản ghi vec
 
 ## 6. Bước 5 — Truy xuất hai tầng không có top-k
 
-Code: [search_rag(), _scope_candidates()](../services/rag.py), [iter_records(), cosine_score()](../services/rag_helpers.py).
+Code: [search_rag(), _scope_candidates()](../services/documents/rag.py), [iter_records(), cosine_score()](../services/documents/rag_helpers.py).
 
 1. Tạo vector của query bằng BGE-M3 một lần.
 2. Xác định phạm vi được phép từ request context.
@@ -186,7 +186,7 @@ Mức bảo đảm là lấy đủ chunk vượt ngưỡng trong các tài liệ
 
 ## 7. Bước 6 — Kết quả dài và trích dẫn
 
-Code: [search_uploaded_documents()](../agent_tools/documents.py), [prepare_rag_context()](../services/rag.py), [_group_evidence(), _restore_citations()](../services/rag_helpers.py), [EVIDENCE_PROMPT](../prompts/rag.py).
+Code: [search_uploaded_documents()](../agent_tools/documents.py), [prepare_rag_context()](../services/documents/rag.py), [_group_evidence(), _restore_citations()](../services/documents/rag_helpers.py), [EVIDENCE_PROMPT](../prompts/rag.py).
 
 Kết quả ngắn được chuyển nguyên văn cho agent. Nếu vượt `TOOL_RESULT_TOKENS` mặc định 8.000 token ước lượng, tất cả chunk được chia nhóm để LLM trích bằng chứng theo câu hỏi. Nếu tổng bằng chứng còn dài thì tiếp tục reduce; không cắt về top-k.
 
@@ -198,7 +198,7 @@ LLM xử lý bằng chứng dùng model đang được chọn trong request. Kh�
 
 ## 8. Phân quyền và vòng đời dữ liệu
 
-Code: [_scope_candidates(), _available_summaries(), get_document_chunks(), list_text_uploads(), list_admin_documents(), list_uploaded_images()](../services/rag.py), [kiểm tra quyền upload](../api/documents.py), [membership project](../storage/projects.py).
+Code: [_scope_candidates(), _available_summaries(), get_document_chunks(), list_text_uploads(), list_admin_documents(), list_uploaded_images()](../services/documents/rag.py), [kiểm tra quyền upload](../api/documents.py), [membership project](../storage/projects.py).
 
 | Tình huống | An: editor | Bình: viewer |
 |---|---|---|
@@ -213,7 +213,7 @@ Project không còn cấu hình chế độ. Agent luôn truy xuất toàn Proje
 
 `get_document_chunks()` chỉ đọc `record_type=chunk`, giữ đúng thứ tự và không trộn bản tóm tắt vào nguồn. File chờ có thể được đọc để tiếp tục tóm tắt; `search_rag()` vẫn chỉ xét summary `ready=True`. Thành viên được đọc file project có thể tiếp tục job của file đó; việc này chỉ hoàn thiện dữ liệu dẫn xuất, không thay nội dung file hoặc quyền sở hữu. Admin đếm chunk nội dung, không đếm thêm bản ghi summary. Khi chuyển chat vào project, metadata của cả chunk và summary được cập nhật. Khi xóa tài liệu, tất cả bản ghi cùng `document_id` được xóa theo các luồng hiện có.
 
-Các hàm `delete_user_documents()`, `delete_thread_documents()`, `delete_project_document()`, `delete_project_documents()` và `delete_admin_document()` nằm trong [services/rag.py](../services/rag.py). Các caller MongoDB giữ nguyên cấu trúc quan hệ hiện tại, không thêm collection.
+Các hàm `delete_user_documents()`, `delete_thread_documents()`, `delete_project_document()`, `delete_project_documents()` và `delete_admin_document()` nằm trong [services/documents/rag.py](../services/documents/rag.py). Các caller MongoDB giữ nguyên cấu trúc quan hệ hiện tại, không thêm collection.
 
 ## 9. Cấu hình và dữ liệu cũ
 

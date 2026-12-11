@@ -17,8 +17,8 @@ Các câu hỏi tính toán vẫn có thể được model trả lời bằng v�
 Việc gỡ tool thử nghiệm không đổi quyền các công cụ còn lại. Ví dụ An là editor và Bình là viewer trong cùng một project và cuộc chat: cả hai truy xuất dữ liệu project theo membership; An có thể sửa project memory và tạo ảnh, Bình bị chặn các thao tác đó.
 
 - [`update_project_fact()` và `forget_project_fact()`](../agent_tools/project_memory.py) kiểm tra `can_edit_project()`, kết quả truy xuất của lượt hiện tại và version.
-- [`check_image_permissions()`](../services/image_generation.py) yêu cầu quyền editor/owner cho thao tác tạo/chỉnh sửa ảnh trong project.
-- [`draft()` và `decide()`](../services/plugin_actions.py) gắn bản nháp Notion với tài khoản người gửi và yêu cầu duyệt trước khi ghi ra dịch vụ ngoài.
+- [`check_image_permissions()`](../services/images/image_generation.py) yêu cầu quyền editor/owner cho thao tác tạo/chỉnh sửa ảnh trong project.
+- [`draft()` và `decide()`](../services/integrations/plugin_actions.py) gắn bản nháp Notion với tài khoản người gửi và yêu cầu duyệt trước khi ghi ra dịch vụ ngoài.
 
 ## DB, API và cấu hình
 

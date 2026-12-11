@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Literal, Sequence, TypeVar
 
-from services.language import is_vietnamese
+from services.localization.language import is_vietnamese
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")

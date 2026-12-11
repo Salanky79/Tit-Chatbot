@@ -13,7 +13,7 @@ from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 
 from storage import projects
-from services import email_service, project_events
+from services.notifications import email_service, project_events
 
 
 def matches(row, query):

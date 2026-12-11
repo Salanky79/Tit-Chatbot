@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from services.i18n import gettext
+from services.localization.i18n import gettext
 
 import config as cfg
 import json
@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 
 from api.compat import AppValueProxy, app_callable, app_value
-from services.realtime import hub as realtime_hub
+from services.notifications.realtime import hub as realtime_hub
 from api.dependencies import (
     AUTH_CHALLENGE_COOKIE,
     _begin_email_verification,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from services.i18n import gettext
+from services.localization.i18n import gettext
 
 import config as cfg
 import re
@@ -10,7 +10,7 @@ from datetime import timedelta
 from typing import Any
 
 from bson import ObjectId
-from services.summary_jobs import delete_summary_jobs
+from services.documents.summary_jobs import delete_summary_jobs
 from storage.mongo_client import get_collection as _mongo_get_collection
 from storage.plugins import clear_thread
 from storage._helpers import (
@@ -320,7 +320,7 @@ def delete_conversation(thread_id: str, user_id: str | None = None) -> bool:
         # 3. Chỉ xóa file upload/vector ChromaDB khi là chat cá nhân (file trong Project dùng chung nhiều chat)
         if not (existing_conv and existing_conv.get("project_id")):
             try:
-                from services.rag import delete_thread_documents
+                from services.documents.rag import delete_thread_documents
                 delete_thread_documents(thread_id)
             except Exception as exc:
                 logger.warning("Could not clean thread documents %s: %s", thread_id, exc)

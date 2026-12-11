@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import Mock, patch
 from langchain_core.documents import Document
 from tests.rag_support import MemoryRagStore
-from services.summarization import SummaryResult
+from services.documents.summarization import SummaryResult
 
 from evaluation.rag_eval.dataset import RAG_EXAMPLES, RAG_TEST_DOCUMENTS, validate_examples
 from evaluation.rag_eval.evaluators.groundedness import compute_groundedness
@@ -76,7 +76,7 @@ class RetryTests(unittest.TestCase):
 
 class ProductionStoreIsolationTests(unittest.TestCase):
     def test_evaluation_records_all_chunks_across_scan_batches(self):
-        from services import rag
+        from services.documents import rag
         store = FakeStore()
         store.seed(thread_id="rag-eval-many", user_id="", chunks=[f"evidence {i}" for i in range(35)])
         generator = Mock()
@@ -113,7 +113,7 @@ class ProductionStoreIsolationTests(unittest.TestCase):
         self.assertIs(rag_module.get_vectorstore, original_getter)
 
     def test_real_rag_retrieval_uses_eval_store_and_never_production_store(self):
-        from services import rag
+        from services.documents import rag
 
         production_store = FakeStore()
         eval_store = FakeStore()
@@ -130,7 +130,7 @@ class ProductionStoreIsolationTests(unittest.TestCase):
         self.assertEqual([doc.page_content for doc in documents], ["indexed evidence"])
 
     def test_real_ingestion_writes_fixture_only_to_eval_store(self):
-        from services import rag
+        from services.documents import rag
 
         production_store = FakeStore()
         eval_store = FakeStore()
@@ -147,7 +147,7 @@ class ProductionStoreIsolationTests(unittest.TestCase):
         self.assertIs(rag.get_vectorstore, original_getter)
 
     def test_target_restores_vectorstore_after_generation_error(self):
-        from services import rag
+        from services.documents import rag
 
         production_store = FakeStore()
         eval_store = FakeStore()
@@ -165,7 +165,7 @@ class ProductionStoreIsolationTests(unittest.TestCase):
         self.assertEqual(production_store.add_calls, [])
 
     def test_mocked_end_to_end_uses_real_ingestion_and_retrieval_and_returns_case_output(self):
-        from services import rag
+        from services.documents import rag
 
         production_store = FakeStore()
         eval_store = FakeStore()

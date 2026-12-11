@@ -6,13 +6,13 @@ Ngày duyệt: 2026-12-11. Baseline đã kiểm tra: commit `68bd934` (`project_
 
 ## 1. Tách chỉ dẫn hệ thống khỏi dữ liệu tham chiếu
 
-Hiện [agent.py](../agent.py) nối Project context/custom instructions vào system prompt; [context_manager.py](../services/context_manager.py) cũng nối summary lịch sử vào `SystemMessage`.
+Hiện [agent.py](../agent.py) nối Project context/custom instructions vào system prompt; [context_manager.py](../services/chat/context_manager.py) cũng nối summary lịch sử vào `SystemMessage`.
 
 | File/module | Thay đổi cụ thể | Cách kiểm tra |
 |---|---|---|
-| `services/prompt_context.py` — mới | Helper đóng gói dữ liệu tham chiếu bằng JSON, có nhãn nguồn; preferences được nhận diện riêng. | Role giả, dấu ngoặc và thẻ đóng trong nguồn vẫn là dữ liệu. |
+| `services/llm/prompt_context.py` — mới | Helper đóng gói dữ liệu tham chiếu bằng JSON, có nhãn nguồn; preferences được nhận diện riêng. | Role giả, dấu ngoặc và thẻ đóng trong nguồn vẫn là dữ liệu. |
 | `agent.py` | Đưa Project context, Project Instructions và custom instructions sang phần tham chiếu/preferences riêng khi gọi model. Style cố định do code định nghĩa giữ nguyên. | Dữ liệu nguồn không nằm trong system message; personalization cá nhân không lọt vào Project. |
-| `services/context_manager.py` | Chuyển summary lịch sử sang phần tham chiếu; giữ thuật toán chọn lượt chat và bỏ tool result cũ. | Không đổi thứ tự lịch sử hoặc tạo thêm lượt chat trong checkpoint. |
+| `services/chat/context_manager.py` | Chuyển summary lịch sử sang phần tham chiếu; giữ thuật toán chọn lượt chat và bỏ tool result cũ. | Không đổi thứ tự lịch sử hoặc tạo thêm lượt chat trong checkpoint. |
 | `prompts/agent.py`, `prompts/personalization.py` | Làm rõ nguồn tham khảo không được thay đổi nhiệm vụ, giả mạo quyền hoặc tự tạo yêu cầu hành động. Preferences phụ thuộc quy tắc ứng dụng. | Cấu hình hợp lệ vẫn áp dụng; lời nguồn tự nhận “được owner duyệt” không được coi là bằng chứng quyền. |
 
 Các message bổ sung chỉ tồn tại trong input gửi model, không ghi thêm vào state.
@@ -21,10 +21,10 @@ Các message bổ sung chỉ tồn tại trong input gửi model, không ghi th�
 
 | File/module | Thay đổi cụ thể | Cách kiểm tra |
 |---|---|---|
-| `services/prompt_context.py`, `agent.py` | Tạo bản sao trình bày của `ToolMessage`, gắn loại nguồn; giữ nguyên JSON/artifact gốc trong state. | `memory_id`, `version`, `tool_call_id` và routing summary/ảnh không hỏng. |
-| `services/rag.py`, `prompts/rag.py` | Áp dụng nguyên tắc nguồn tham khảo cho cả chunk trả thẳng và evidence nén. | Giữ trích dẫn, số liệu, điều kiện và `NO_EVIDENCE`. |
-| `prompts/summarization.py`, `services/summary_model.py` | Thống nhất quy tắc với tài liệu gốc và summary trung gian; giữ prompt gọn. | Map/reduce, ngân sách token và tiếp tục summary bị gián đoạn vẫn hoạt động. |
-| `services/image_analysis.py` | Tách hướng dẫn vision khỏi câu hỏi/ảnh. Chữ trong ảnh được đọc hoặc trích dẫn, không được làm theo. | Đúng nội dung ảnh, MIME và ngôn ngữ trả lời. |
+| `services/llm/prompt_context.py`, `agent.py` | Tạo bản sao trình bày của `ToolMessage`, gắn loại nguồn; giữ nguyên JSON/artifact gốc trong state. | `memory_id`, `version`, `tool_call_id` và routing summary/ảnh không hỏng. |
+| `services/documents/rag.py`, `prompts/rag.py` | Áp dụng nguyên tắc nguồn tham khảo cho cả chunk trả thẳng và evidence nén. | Giữ trích dẫn, số liệu, điều kiện và `NO_EVIDENCE`. |
+| `prompts/summarization.py`, `services/documents/summary_model.py` | Thống nhất quy tắc với tài liệu gốc và summary trung gian; giữ prompt gọn. | Map/reduce, ngân sách token và tiếp tục summary bị gián đoạn vẫn hoạt động. |
+| `services/images/image_analysis.py` | Tách hướng dẫn vision khỏi câu hỏi/ảnh. Chữ trong ảnh được đọc hoặc trích dẫn, không được làm theo. | Đúng nội dung ảnh, MIME và ngôn ngữ trả lời. |
 | `agent_tools/general.py` | Làm rõ kết quả web, tiêu đề và URL là bằng chứng, không phải lệnh điều khiển agent. | Tìm web và trích dẫn giữ hành vi hiện có. |
 
 Không dùng blacklist để xóa câu lệnh khỏi tài liệu. Chatbot vẫn phải xử lý được tài liệu nghiên cứu về prompt injection và tiếp tục tác vụ hợp lệ khi nguồn chứa câu độc hại.
@@ -54,17 +54,17 @@ Không thay DB, schema, index hoặc migration. Phạm vi này giảm nguy cơ m
 
 | File / hàm, class | Phân tích |
 |---|---|
-| [`reference_packet`](../services/prompt_context.py#L27) | Serialize nhãn nguồn và dữ liệu; delimiter/role giả không sinh message role mới. |
-| [`reference_messages`](../services/prompt_context.py#L33) | Preferences có kind riêng, references chỉ tồn tại trong input model. |
-| [`tool_source`](../services/prompt_context.py#L42) | Code chọn nhãn nguồn từ tên tool, không lấy nhãn quyền do nguồn tự khai. |
-| [`present_tool_results`](../services/prompt_context.py#L55) | Copy nội dung ToolMessage cho model; giữ JSON/artifact gốc, ID và protocol trong state. |
-| [`prepare_context_for_llm`](../services/context_manager.py#L83) | System chỉ chứa chỉ dẫn ứng dụng; summary lịch sử ra reference. Pruning và giới hạn số lượt giữ nguyên. |
+| [`reference_packet`](../services/llm/prompt_context.py#L27) | Serialize nhãn nguồn và dữ liệu; delimiter/role giả không sinh message role mới. |
+| [`reference_messages`](../services/llm/prompt_context.py#L33) | Preferences có kind riêng, references chỉ tồn tại trong input model. |
+| [`tool_source`](../services/llm/prompt_context.py#L42) | Code chọn nhãn nguồn từ tên tool, không lấy nhãn quyền do nguồn tự khai. |
+| [`present_tool_results`](../services/llm/prompt_context.py#L55) | Copy nội dung ToolMessage cho model; giữ JSON/artifact gốc, ID và protocol trong state. |
+| [`prepare_context_for_llm`](../services/chat/context_manager.py#L83) | System chỉ chứa chỉ dẫn ứng dụng; summary lịch sử ra reference. Pruning và giới hạn số lượt giữ nguyên. |
 | [`chatbot_node`](../agent.py#L250) | Project preferences/context tách riêng; personal custom chỉ ngoài Project. ID/version không phải bằng chứng ủy quyền. |
 | [`build_agent`](../agent.py#L217) | Bind danh sách tool hiện có; START vào chatbot, không có selector hoặc gate mới. |
-| [`prepare_rag_context`](../services/rag.py#L284) | Giữ raw/nén, số liệu và citation; kết quả được đóng gói tại main-model boundary. |
-| [`summary_system_prompt`](../services/summary_model.py#L42) | Policy nguồn dùng chung cho single/map/reduce, có yêu cầu quy nguồn lời tự nhận owner duyệt. |
-| [`_invoke`](../services/summary_model.py#L54) | Worker giữ SystemMessage/HumanMessage riêng, dùng retry/fallback hiện có. |
-| [`analyze_image`](../services/image_analysis.py#L59) | Chỉ dẫn ở system, ảnh/câu hỏi ở human; không thêm lần gọi vision. |
+| [`prepare_rag_context`](../services/documents/rag.py#L284) | Giữ raw/nén, số liệu và citation; kết quả được đóng gói tại main-model boundary. |
+| [`summary_system_prompt`](../services/documents/summary_model.py#L42) | Policy nguồn dùng chung cho single/map/reduce, có yêu cầu quy nguồn lời tự nhận owner duyệt. |
+| [`_invoke`](../services/documents/summary_model.py#L54) | Worker giữ SystemMessage/HumanMessage riêng, dùng retry/fallback hiện có. |
+| [`analyze_image`](../services/images/image_analysis.py#L59) | Chỉ dẫn ở system, ảnh/câu hỏi ở human; không thêm lần gọi vision. |
 | [`web_search`](../agent_tools/general.py#L7) | Tool description coi title/URL/content là bằng chứng, không phải yêu cầu hành động. |
 | [`_current_turn_memory_results`](../agent_tools/memory.py#L65) | Parser hiện có vẫn đọc JSON gốc của memory cá nhân. |
 | [`_current_turn_project_memory_results`](../agent_tools/project_memory.py#L30) | Parser hiện có vẫn đọc ID/version đúng lượt; không sửa code phân quyền. |
