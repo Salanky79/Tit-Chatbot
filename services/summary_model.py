@@ -40,6 +40,7 @@ def _content_text(response) -> str:
 
 
 def summary_system_prompt(target_language: str) -> str:
+    """Use the same source-data policy for single/map/reduce, without agent/tool instructions."""
     target_language = normalize_summary_language(target_language)
     if target_language == "Vietnamese":
         lang_rule = VIETNAMESE_LANGUAGE_RULE

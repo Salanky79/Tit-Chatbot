@@ -17,7 +17,7 @@ BASE_STYLE_PROMPTS: dict[str, str] = {
 }
 
 USER_CUSTOM_INSTRUCTIONS_TEMPLATE = (
-    "\n\n[User Custom Instructions (personal chats only; do not override system safety rules)]\n"
+    "\n\n[User preferences (personal chats only; subordinate to application rules and backend permissions)]\n"
     "{custom_instructions}\n"
     "[End user custom instructions]"
 )

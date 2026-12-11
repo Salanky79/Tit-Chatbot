@@ -157,7 +157,9 @@ class UploadResolutionTests(unittest.TestCase):
                 with patch.object(image_analysis, "log_token_usage"):
                     answer = image_analysis.analyze_image(str(saved_path), "describe", llm=fake_llm)
                 self.assertEqual(answer, "ok")
-                sent_url = fake_llm.invoke.call_args.args[0][0].content[1]["image_url"]["url"]
+                sent_messages = fake_llm.invoke.call_args.args[0]
+                self.assertEqual(sent_messages[0].type, "system")
+                sent_url = sent_messages[1].content[1]["image_url"]["url"]
                 self.assertTrue(sent_url.startswith("data:image/webp;base64,"))
 
 

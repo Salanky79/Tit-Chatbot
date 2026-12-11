@@ -14,11 +14,11 @@
 | **API Documents** | [`api/documents.py`](../api/documents.py#L57-L170) | Kiểm tra quyền `owner`/`editor` khi upload vào Project, đánh index vector theo `project_id` và ghi `project_files`. |
 | **Service Project events** | [`services/project_events.py`](../services/project_events.py) | Phát event sau thay đổi Project; Socket.IO runtime tại [services/realtime.py](../services/realtime.py). |
 | **Service Context** | [`services/project_context.py`](../services/project_context.py#L1-L79) | Tổng hợp ngữ cảnh tối đa 9,000 ký tự từ các thread cùng Project và top 5 Project Memories. |
-| **Service RAG** | [`services/rag.py`](../services/rag.py#L263-L897) | Filter RAG/Image theo `project_id`; API ảnh có thể giới hạn đúng thread, xóa file Project, migrate chunks từ chat cá nhân sang Project. |
+| **Service RAG** | [`services/rag.py`](../services/rag.py) | Filter RAG/Image theo `project_id`; API ảnh có thể giới hạn đúng thread, xóa file Project, migrate chunks từ chat cá nhân sang Project. |
 | **Service Email** | [`services/email_service.py`](../services/email_service.py#L67-L121) | Gửi email HTML + text lời mời Project qua SMTP với link `#project-invite=...`. |
 | **Service Summary** | [`services/summary_jobs.py`](../services/summary_jobs.py#L54) | Lưu `project_id` vào context của các tác vụ tóm tắt tài liệu dài (`summary_jobs`). |
-| **Agent & Tools** | [`agent.py`](../agent.py#L200-L285) | Inject `[Instructions for this project]` + `[Relevant context from this project only]`, tắt Personalization cá nhân. |
-| **Agent Context & Tools** | [`agent_tools/context.py`](../agent_tools/context.py#L1-L113)<br>[`agent_tools/project_memory.py`](../agent_tools/project_memory.py#L1-L155)<br>[`agent_tools/memory.py`](../agent_tools/memory.py#L33-L34)<br>[`agent_tools/documents.py`](../agent_tools/documents.py#L55-L239) | Truyền `ContextVar` xuống tools; cung cấp `remember_project_fact`, `search_project_facts`, `update_project_fact`, `forget_project_fact`; chặn personal memory trong mọi chat Project. |
+| **Agent & Tools** | [`agent.py`](../agent.py) | Tách `project_preferences` và `project_context` khỏi system message; bỏ qua Personalization cá nhân. Xem [prompt injection](prompt-injection.md). |
+| **Agent Context & Tools** | [`agent_tools/context.py`](../agent_tools/context.py#L1-L113)<br>[`agent_tools/project_memory.py`](../agent_tools/project_memory.py)<br>[`agent_tools/memory.py`](../agent_tools/memory.py#L33-L34)<br>[`agent_tools/documents.py`](../agent_tools/documents.py#L55-L239) | Truyền `ContextVar` xuống tools; cung cấp `remember_project_fact`, `search_project_facts`, `update_project_fact`, `forget_project_fact`; chặn personal memory trong mọi chat Project. |
 | **Frontend UI** | [`templates/index.html`](../templates/index.html) | Sidebar Project, Workspace bar, Files panel, Socket.IO client, chuông Thông báo, Invitation modal, Members modal, Add-to-Project modal. |
 
 ---
@@ -135,7 +135,7 @@ erDiagram
     - Không fallback về lọc cá nhân `user_id` khi `project_id` tồn tại, tránh rò rỉ tài liệu riêng tư của thành viên vào Project.
 - **Bảo vệ Path Traversal khi tải hoặc xóa file vật lý**:
   - Endpoint download [`api/projects.py`](../api/projects.py) và hàm xóa [`storage/projects.py`](../storage/projects.py) luôn `.resolve()` đường dẫn và kiểm tra `file_path.is_relative_to(upload_root)` (nằm trong thư mục `uploads/`).
-  - Hàm `delete_project_document` ([`services/rag.py#L712-L730`](../services/rag.py#L712-L730)) xóa file vật lý trên đĩa **trước**, nếu thất bại sẽ raise `RuntimeError` và giữ nguyên vector chunks trong ChromaDB để tránh mất liên kết đồng bộ.
+  - Hàm `delete_project_document` ([`services/rag.py`](../services/rag.py#L473)) xóa file vật lý trên đĩa **trước**, nếu thất bại sẽ raise `RuntimeError` và giữ nguyên vector chunks trong ChromaDB để tránh mất liên kết đồng bộ.
 
 ---
 
@@ -162,7 +162,7 @@ Hệ thống định nghĩa 3 vai trò thực tế tại [`storage/projects.py`]
 | Upload file vào Project / Xóa file Project | Có | Có | Không (`403`) | Không | [`api/documents.py#L57-L170`](../api/documents.py#L57-L170), [`api/projects.py`](../api/projects.py) |
 | Tải xuống & Hỏi đáp RAG trên Project files | Có | Có | Có | Không | [`api/projects.py`](../api/projects.py) |
 | Tìm kiếm (`search_project_facts`) | Có | Có | Có | Không | [`agent_tools/project_memory.py#L81-L92`](../agent_tools/project_memory.py#L81-L92) |
-| Lưu / Sửa / Xóa Project fact (`remember`/`update`/`forget`) | Có | Có | Không (trả thông báo từ chối) | Không | [`agent_tools/project_memory.py#L58-L155`](../agent_tools/project_memory.py#L58-L155) |
+| Lưu / Sửa / Xóa Project fact (`remember`/`update`/`forget`) | Có | Có | Không (trả thông báo từ chối) | Không | [`agent_tools/project_memory.py`](../agent_tools/project_memory.py) |
 
 Code kiểm tra quyền thao tác conversation tại [`api/conversations.py#L49-L62`](../api/conversations.py#L49-L62):
 ```python
@@ -462,10 +462,10 @@ Không còn lựa chọn chế độ, trường DB, cấu hình hoặc ContextVa
 
 2. **Cách ly Personalization trong [`agent.py`](../agent.py#L200-L285)**:
    - Hàm `chatbot_node()` kiểm tra `if is_project_chat():` (dựa vào `get_current_project_chat_enabled()` & `get_current_project_id()`):
-     - **Trong Project**: chỉ ghép `[Instructions for this project]` và `[Relevant context from this project only]`, tuyệt đối không gọi `build_personalization_prompt_suffix`.
-     - **Chat cá nhân**: mới áp dụng style và custom instructions từ `user.personalization`.
+     - **Trong Project**: truyền `project_preferences` và `project_context` vào reference messages riêng qua `prepare_context_for_llm()`, không nối dữ liệu Project vào system prompt; không gọi `build_personalization_prompt_suffix`.
+     - **Chat cá nhân**: áp dụng style cố định trong system; custom instructions từ `user.personalization` nằm trong packet `user_preferences`, phụ thuộc quy tắc ứng dụng và quyền backend.
 
-3. **Turn Guard cho Project Memory Tools ([`agent_tools/project_memory.py#L35-L155`](../agent_tools/project_memory.py#L35-L155))**:
+3. **Turn Guard cho Project Memory Tools ([`agent_tools/project_memory.py`](../agent_tools/project_memory.py#L35))**:
    - `_current_turn_project_memory_results(state)` duyệt ngược `state["messages"]` tới `HumanMessage` gần nhất để kiểm tra LLM đã gọi `search_project_facts` trong chính lượt hiện tại chưa.
    - `update_project_fact` và `forget_project_fact` chỉ chấp nhận `memory_id` nằm trong danh sách vừa tìm được ở lượt đó (tránh LLM bịa ID hoặc xóa nhầm fact cũ) và kiểm tra `can_edit_project(project_id, user_id)` (từ chối `chat_only`).
 
@@ -487,7 +487,7 @@ Không còn lựa chọn chế độ, trường DB, cấu hình hoặc ContextVa
   - Vector chunks (tài liệu qua `add_document_to_rag` hoặc ảnh qua `add_image_to_rag`) được gắn `project_id`, `scope="project"`, `document_id`.
   - Đồng thời lưu metadata bản ghi vào Mongo collection `project_files` qua `register_project_file()` ([`storage/projects.py`](../storage/projects.py)).
 - **Truy vấn RAG & Tóm tắt ([`agent_tools/documents.py#L55-L239`](../agent_tools/documents.py#L55-L239), [`services/summary_jobs.py#L54`](../services/summary_jobs.py#L54))**:
-  - Cả 3 tools `search_uploaded_documents`, `summarize_uploaded_document`, và `analyze_uploaded_image` đều đọc `project_id = get_current_project_id() or None` rồi truy xuất dữ liệu dùng chung của Project qua [`services/rag.py`](../services/rag.py#L314-L929).
+  - Cả 3 tools `search_uploaded_documents`, `summarize_uploaded_document`, và `analyze_uploaded_image` đều đọc `project_id = get_current_project_id() or None` rồi truy xuất dữ liệu dùng chung của Project qua [`services/rag.py`](../services/rag.py).
   - Với tài liệu dài cần tóm tắt nhiều bước (`summary_jobs`), `project_id` được lưu vào `job["context"]["project_id"]` ([`services/summary_jobs.py#L54`](../services/summary_jobs.py#L54)) để khi xóa Project hay chuyển thread vào Project, các checkpoint tóm tắt được dọn dẹp hoặc gán đúng ngữ cảnh.
 
 ### 8.2. Chuyển Chat Cá nhân vào Project (`Add to Project`)
@@ -505,7 +505,7 @@ flowchart LR
     Step3 --> UI["UI gọi loadConversation(thread_id, targetProjectId) hoặc refresh Files panel"]
 ```
 
-Code API điều phối quá trình migrate tại [`api/conversations.py#L268-L315`](../api/conversations.py#L268-L315) và hàm migrate Chroma tại [`services/rag.py#L830-L884`](../services/rag.py#L830-L884). Lưu ý đặc thù thiết kế:
+Code API điều phối quá trình migrate tại [`api/conversations.py#L268-L315`](../api/conversations.py#L268-L315) và hàm migrate Chroma tại [`migrate_thread_documents_to_project()`](../services/rag.py#L584). Lưu ý đặc thù thiết kế:
 
 - Một cuộc trò chuyện **đã thuộc Project khác** (`conv.project_id` đã có giá trị khác) hoặc là **Temporary Chat** (`is_temporary=True`) đều bị từ chối chuyển để tránh trộn chéo dữ liệu giữa hai Project.
 

@@ -10,6 +10,8 @@ Không cần OpenAI key, OpenAI SDK hoặc triển khai backend lên Cloudflare 
 Mỗi lần gọi tool tạo một phiên bản ảnh mới; không ghi đè ảnh gốc. Phân tích ảnh
 qua Groq, RAG văn bản và tóm tắt tài liệu giữ nguyên luồng hiện có.
 
+Trong `analyze_image()`, chỉ dẫn vision nằm ở `SystemMessage`, câu hỏi và ảnh nằm ở `HumanMessage`. Chữ đọc từ ảnh và kết quả phân tích là dữ liệu tham khảo theo [prompt injection mục 1–2](prompt-injection.md), không tự yêu cầu xóa memory hoặc gọi web. Luồng tạo/sửa ảnh và artifact không đổi; xem [test input vision](../tests/test_prompt_injection.py).
+
 ## Code và trách nhiệm
 
 | File | Hàm chính | Trách nhiệm |

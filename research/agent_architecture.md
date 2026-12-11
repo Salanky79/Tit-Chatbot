@@ -1,6 +1,6 @@
 # KIẾN TRÚC & TOÀN BỘ CƠ CHẾ HOẠT ĐỘNG TRONG AGENT.PY
 
-Tài liệu này phân tích chi tiết, toàn diện về mặt kiến trúc, luồng xử lý, các giải pháp kỹ thuật tối ưu và từng khối mã nguồn bên trong [agent.py](file:///d:/Tit-Chatbot/agent.py) - trung tâm điều phối (Core Orchestration Engine) của hệ thống **Tit-Chatbot**.
+Tài liệu này phân tích chi tiết, toàn diện về mặt kiến trúc, luồng xử lý, các giải pháp kỹ thuật tối ưu và từng khối mã nguồn bên trong [agent.py](../agent.py) - trung tâm điều phối (Core Orchestration Engine) của hệ thống **Tit-Chatbot**.
 
 ---
 
@@ -36,7 +36,7 @@ Trong kiến trúc tổng thể của Tit-Chatbot:
 
 ## 2. SƠ ĐỒ ĐỒ THỊ HOẠT ĐỘNG (STATEGRAPH EXECUTION FLOW)
 
-Đồ thị điều phối hội thoại trong `agent.py` được xây dựng bằng **LangGraph**, gồm 3 Nodes và 2 Conditional Edges (cạnh rẽ nhánh có điều kiện):
+Đồ thị điều phối hội thoại trong `agent.py` được xây dựng bằng **LangGraph**, gồm 4 node (chatbot, tools, emit_summary, emit_image) và 2 nhóm cạnh có điều kiện (cạnh rẽ nhánh có điều kiện):
 
 ```mermaid
 flowchart TD
@@ -53,6 +53,8 @@ flowchart TD
     Condition2 -- "Tool tóm tắt thành công\n(summarize_uploaded_document)" --> EmitSummaryNode["emit_summary Node\n(Chuyển ToolMessage thành AIMessage\nKhông gọi lại LLM)"]
 
     EmitSummaryNode --> EndNode
+    Condition2 -- "Kết quả ảnh/notice terminal" --> EmitImageNode["emit_image"]
+    EmitImageNode --> EndNode
 
     subgraph Memory["Persistence Layer (MongoDBSaver)"]
         CheckpointDB[("MongoDB: tit_chatbot_checkpoints\nLưu trữ state từng bước theo thread_id")]
@@ -67,7 +69,7 @@ flowchart TD
 
 ## 3. CƠ CHẾ 1: QUẢN TRỊ TRẠNG THÁI HỘI THOẠI (AGENTSTATE & MESSAGE REDUCER)
 
-* **Vị trí code:** [agent.py dòng 33-42](file:///d:/Tit-Chatbot/agent.py#L33-L42)
+* **Vị trí code:** [agent.py](../agent.py)
 
 ```python
 class AgentState(TypedDict, total=False):
@@ -88,7 +90,7 @@ class AgentState(TypedDict, total=False):
 
 ## 4. CƠ CHẾ 2: VÒNG ĐỜI ĐỒ THỊ TRẠNG THÁI (STATEGRAPH CONSTRUCTION & ROUTING)
 
-* **Vị trí code:** [agent.py dòng 146-245](file:///d:/Tit-Chatbot/agent.py#L146-L245) trong hàm `build_agent()`
+* **Vị trí code:** [agent.py](../agent.py) trong hàm `build_agent()`
 
 ### Các bước biên dịch Agent:
 1. **Khởi tạo ChatGroq:**
@@ -117,7 +119,7 @@ class AgentState(TypedDict, total=False):
 
 ## 5. CƠ CHẾ 3: TỐI ƯU HÓA PHẢN HỒI TÓM TẮT TRỰC TIẾP (DIRECT SUMMARY RETURN)
 
-* **Vị trí code:** [agent.py dòng 70-103](file:///d:/Tit-Chatbot/agent.py#L70-L103)
+* **Vị trí code:** [agent.py](../agent.py)
 
 ### Vấn đề thực tế (Problem):
 Theo chu trình chuẩn của LangGraph / ReAct Agent:
@@ -172,30 +174,31 @@ def emit_summary_node(state: AgentState) -> dict[str, list[AIMessage]]:
 
 ## 6. CƠ CHẾ 4: QUẢN LÝ & TỐI ƯU NGỮ CẢNH TOKEN (CONTEXT & PRUNING MANAGEMENT)
 
-* **Vị trí code:** [agent.py dòng 174-188](file:///d:/Tit-Chatbot/agent.py#L174-L188)
+* **Vị trí code:** [agent.py](../agent.py)
 
-Trước khi thực hiện `llm_with_tools.invoke()`, `chatbot_node` kích hoạt cơ chế chuẩn bị ngữ cảnh:
+Trước khi thực hiện `llm_with_tools.invoke()`, `chatbot_node` gọi [`prepare_context_for_llm()`](../services/context_manager.py). Project context/custom instructions/summary lịch sử được tách khỏi system; tool results chỉ được đóng gói trong bản sao input model. Xem [luồng nguồn tham khảo](prompt-injection.md). Ví dụ rút gọn:
 
 ```python
 final_messages, updated_summary = prepare_context_for_llm(
     messages=state.get("messages", []),
-    system_prompt=SYSTEM_PROMPT,
-    tools=tools,
+    system_prompt=dynamic_system_prompt,
+    tools=active_tools,
     existing_summary=existing_summary,
     model_name=selected_model,
+    references=references,
 )
 ```
 
 ### Trách nhiệm của bước này:
 1. **Lược bỏ Tool Output cũ (Tool Output Pruning):** Trong các lượt hội thoại trước, những kết quả tìm kiếm RAG hoặc dữ liệu thô từ các tool không còn giá trị ở lượt chat hiện tại sẽ được loại bỏ hoặc rút gọn để tiết kiệm không gian context.
-2. **Kiểm soát Ngân sách Token (Token Budgeting):** Cắt tỉa lịch sử theo ngân sách token tối đa của từng mô hình (tránh lỗi vượt quá 8k/32k/128k context window).
-3. **Đồng bộ System Prompt:** Luôn đảm bảo `SYSTEM_PROMPT` nằm ở đầu danh sách tin nhắn gửi sang LLM.
+2. **Giới hạn số lượt:** Giữ tối đa `max_history_turns` lượt gần nhất; module này không tính token hay bảo đảm không vượt context window.
+3. **Phân tách chỉ dẫn và dữ liệu:** System chứa quy tắc ứng dụng; preferences/context/summary lịch sử nằm trong reference messages trước lịch sử thực. Bản sao ToolMessage được gắn nhãn nguồn nhưng JSON/artifact gốc trong checkpoint giữ nguyên. Model vẫn tự chọn tool trong danh sách đã bind; không có selector hoặc tool gate mới.
 
 ---
 
 ## 7. CƠ CHẾ 5: CHỐNG LẶP TOKEN KHI STREAM & TỰ ĐỘNG THỬ LẠI (OUTPUT TRACKER & RATE LIMIT RETRY)
 
-* **Vị trí code:** [agent.py dòng 44-53](file:///d:/Tit-Chatbot/agent.py#L44-L53) và [dòng 189-198](file:///d:/Tit-Chatbot/agent.py#L189-L198)
+* **Vị trí code:** [agent.py](../agent.py) và [agent.py](../agent.py)
 
 ### Vấn đề (The Race Condition Problem):
 Hệ thống sử dụng Server-Sent Events (SSE) để stream câu trả lời theo thời gian thực tới trình duyệt của người dùng.
@@ -239,7 +242,7 @@ response = invoke_with_rate_limit_retry(
 
 ## 8. CƠ CHẾ 6: GIÁM SÁT & THỐNG KÊ CHI PHÍ TOKEN (USAGE LOGGING)
 
-* **Vị trí code:** [agent.py dòng 200-201](file:///d:/Tit-Chatbot/agent.py#L200-L201)
+* **Vị trí code:** [agent.py](../agent.py)
 
 ```python
 task_desc = "Tool Call Request" if getattr(response, "tool_calls", None) else "Chatbot Answer"
@@ -256,7 +259,7 @@ log_token_usage(selected_model, task_desc, response)
 
 ## 9. CƠ CHẾ 7: BỘ NHỚ TRẠNG THÁI PHÂN TÁN (DISTRIBUTED PERSISTENCE VỚI MONGODBSAVER)
 
-* **Vị trí code:** [agent.py dòng 55-68](file:///d:/Tit-Chatbot/agent.py#L55-L68) và [dòng 231-244](file:///d:/Tit-Chatbot/agent.py#L231-L244)
+* **Vị trí code:** [agent.py](../agent.py) và [agent.py](../agent.py)
 
 ### So sánh kiến trúc:
 
@@ -291,7 +294,7 @@ log_token_usage(selected_model, task_desc, response)
 
 ## 10. CƠ CHẾ 8: CHUẨN HÓA & CƠ CHẾ DỰ PHÒNG MÔ HÌNH (MODEL NORMALIZATION & FALLBACK)
 
-* **Vị trí code:** [agent.py dòng 107-141](file:///d:/Tit-Chatbot/agent.py#L107-L141)
+* **Vị trí code:** [agent.py](../agent.py)
 
 ```python
 DEFAULT_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
@@ -318,7 +321,7 @@ def normalize_model_name(model_name: str | None) -> str:
 
 ## 11. CƠ CHẾ 9: KHỞI TẠO THEO MẪU SINGLETON & CACHE (AGENT LIFECYCLE CACHING)
 
-* **Vị trí code:** [agent.py dòng 248-268](file:///d:/Tit-Chatbot/agent.py#L248-L268)
+* **Vị trí code:** [agent.py](../agent.py)
 
 Việc khởi tạo một agent gồm nhiều bước nặng nề:
 * Kết nối Groq API và khởi tạo metadata `ChatGroq`.
@@ -346,7 +349,7 @@ def get_agent(model_name: str | None = None) -> Any:
 
 ## 12. CƠ CHẾ 10: XỬ LÝ BẢO MẬT MÔI TRƯỜNG & CHỨNG CHỈ SSL (ENVIRONMENT & SSL HANDLING)
 
-* **Vị trí code:** [agent.py dòng 6-13](file:///d:/Tit-Chatbot/agent.py#L6-L13)
+* **Vị trí code:** [agent.py](../agent.py)
 
 ```python
 from dotenv import load_dotenv
@@ -366,18 +369,17 @@ os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
 
 ## 13. BẢNG TRA CỨU VỊ TRÍ CODE CHI TIẾT (CODE REFERENCE MAP)
 
-| STT | Khối Chức Năng / Thành Phần | Vị Trí Dòng | Hàm / Đối Tượng | Ý Nghĩa Kỹ Thuật |
-| :---: | :--- | :--- | :--- | :--- |
-| 1 | **SSL Configuration** | [L6-L13](file:///d:/Tit-Chatbot/agent.py#L6-L13) | `certifi.where()` | Thiết lập chứng chỉ CA chuẩn, chống lỗi SSL trên Windows |
-| 2 | **State Definition** | [L33-L42](file:///d:/Tit-Chatbot/agent.py#L33-L42) | `AgentState` | Khai báo cấu trúc bộ nhớ với `add_messages` reducer |
-| 3 | **Output Tracker** | [L44-L53](file:///d:/Tit-Chatbot/agent.py#L44-L53) | `_OutputStartedTracker` | Theo dõi token đã stream, chống replay câu trả lời lỗi |
-| 4 | **Checkpoint Cleaner** | [L55-L68](file:///d:/Tit-Chatbot/agent.py#L55-L68) | `delete_user_checkpoints()` | Dọn sạch checkpoint trong MongoDB khi xóa user/thread |
-| 5 | **Summary Router** | [L76-L96](file:///d:/Tit-Chatbot/agent.py#L76-L96) | `route_after_tools()` | Bỏ qua lượt gọi LLM thứ 2 khi tóm tắt văn bản thành công |
-| 6 | **Emit Summary Node** | [L99-L103](file:///d:/Tit-Chatbot/agent.py#L99-L103) | `emit_summary_node()` | Đóng gói kết quả tóm tắt thành AIMessage trực tiếp |
-| 7 | **Model Whitelist** | [L107-L117](file:///d:/Tit-Chatbot/agent.py#L107-L117) | `ALLOWED_MODELS`, `DEFAULT_MODEL` | Whitelist danh sách các mô hình Groq được phép dùng |
-| 8 | **Model Normalizer** | [L123-L141](file:///d:/Tit-Chatbot/agent.py#L123-L141) | `normalize_model_name()` | Làm sạch tên model và tự động fallback về model mặc định |
-| 9 | **Agent Builder** | [L146-L245](file:///d:/Tit-Chatbot/agent.py#L146-L245) | `build_agent()` | Khởi tạo ChatGroq, gắn tool, dựng đồ thị và compile |
-| 10 | **Chatbot Node** | [L174-L206](file:///d:/Tit-Chatbot/agent.py#L174-L206) | `chatbot_node()` | Cắt tỉa ngữ cảnh, gọi LLM qua cơ chế retry và log token |
-| 11 | **Graph Edges** | [L220-L229](file:///d:/Tit-Chatbot/agent.py#L220-L229) | `workflow.add_conditional_edges()` | Định tuyến luồng rẽ nhánh giữa chatbot, tools và emit_summary |
-| 12 | **MongoDB Checkpointer** | [L231-L244](file:///d:/Tit-Chatbot/agent.py#L231-L244) | `MongoDBSaver` | Lưu trữ checkpoint phân tán vào database `tit_chatbot_checkpoints` |
-| 13 | **Agent Cache & Factory** | [L248-L268](file:///d:/Tit-Chatbot/agent.py#L248-L268) | `_AGENT_CACHE`, `get_agent()` | Singleton Cache lưu trữ Runnable Agent đã biên dịch |
+| Thành phần | Hàm/class hiện hành | Vai trò |
+|---|---|---|
+| AgentState | [`AgentState`](../agent.py#L49) | State messages và conversation_summary |
+| _OutputStartedTracker | [`_OutputStartedTracker`](../agent.py#L60) | Theo dõi output trước khi retry |
+| delete_user_checkpoints | [`delete_user_checkpoints`](../agent.py#L83) | Xóa checkpoint theo user/thread |
+| route_after_tools | [`route_after_tools`](../agent.py#L126) | Định tuyến summary, image hoặc trở lại chatbot |
+| emit_summary_node | [`emit_summary_node`](../agent.py#L147) | Trả summary trực tiếp |
+| emit_image_node | [`emit_image_node`](../agent.py#L164) | Trả kết quả/notice ảnh trực tiếp |
+| normalize_model_name | [`normalize_model_name`](../agent.py#L175) | Chuẩn hóa model được hỗ trợ |
+| build_agent | [`build_agent`](../agent.py#L217) | Bind toàn bộ tool hiện có, compile graph |
+| chatbot_node | [`chatbot_node`](../agent.py#L250) | Tách references khỏi system, gọi model, log usage |
+| get_agent | [`get_agent`](../agent.py#L369) | Cache agent theo model và plugin |
+
+Các ví dụ code bên trên rút gọn luồng; bảng này dẫn tới code hiện hành. Chi tiết thay đổi nguồn tham khảo và giới hạn: [prompt injection](prompt-injection.md).

@@ -284,7 +284,8 @@ def list_text_uploads(
 def prepare_rag_context(query: str, documents: list[Document], model_name: str | None = None,
                         *, cross_thread: bool = False) -> str:
     """Return raw passages or question-specific evidence from all passage groups."""
-    # Build text and trusted source labels once, directly from retrieved records.
+    # Build citation labels from retrieved records. Display titles/content remain
+    # source data; both raw and condensed results are labelled at the model-input boundary.
     pieces = []
     for index, doc in enumerate(documents, start=1):
         label = doc.metadata["source"]

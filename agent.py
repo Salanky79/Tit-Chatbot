@@ -255,6 +255,7 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
         existing_summary = state.get("conversation_summary", "")
 
         dynamic_system_prompt = SYSTEM_PROMPT
+        references = []
         if plugin_names:
             dynamic_system_prompt += (
                 "\nNotion tools prepare a draft for this user. Ask for the destination page link "
@@ -265,24 +266,18 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
             instructions = get_current_project_instructions().strip()
             project_context = get_current_project_context().strip()
             if instructions:
-                dynamic_system_prompt += (
-                    "\n\n[Instructions for this project]\n"
-                    f"{instructions}\n"
-                    "[End project instructions]"
-                )
+                references.append(("project_preferences", instructions))
             if project_context:
-                dynamic_system_prompt += (
-                    "\n\n[Relevant context from this project only]\n"
-                    f"{project_context}\n"
-                    "[End project context]"
-                )
+                references.append(("project_context", project_context))
         else:
             # Ngoài Project (chat cá nhân): áp dụng Base style & tone (~12-20 tokens) và Custom Instructions của user.
             personalization = get_current_personalization()
             dynamic_system_prompt += build_personalization_prompt_suffix(
                 personalization.get("base_style"),
-                personalization.get("custom_instructions"),
+                None,
             )
+            if personalization.get("custom_instructions"):
+                references.append(("user_preferences", personalization["custom_instructions"]))
 
         final_messages, updated_summary = prepare_context_for_llm(
             messages=state.get("messages", []),
@@ -290,6 +285,7 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
             tools=active_tools,
             existing_summary=existing_summary,
             model_name=selected_model,
+            references=references,
         )
 
         output_tracker = _OutputStartedTracker()

@@ -2,6 +2,8 @@
 
 Tài liệu này mô tả triển khai thực tế sau khi chuyển RAG sang BGE-M3. Mục tiêu là xác định tài liệu phù hợp qua bản tóm tắt, rồi lấy mọi chunk đạt ngưỡng trong những tài liệu được xét. Upload tự gọi nguyên pipeline tóm tắt đang có. Khi hết quota, file và checkpoint được giữ lại để yêu cầu tóm tắt sau tiếp tục; chỉ summary hoàn tất mới được dùng cho semantic search.
 
+Quy tắc [prompt injection mục 1–2](prompt-injection.md) coi tài liệu, tên nguồn và summary trung gian là dữ liệu tham khảo. [`SUMMARY_SYSTEM_PROMPT`](../prompts/summarization.py) dùng chung ở mọi stage; [`EVIDENCE_PROMPT`](../prompts/rag.py) giữ citation/số liệu nhưng không coi nguồn là chỉ dẫn hay bằng chứng ủy quyền. Kết quả raw/nén được [`present_tool_results()`](../services/prompt_context.py) đóng gói khi main model đọc; không đổi vector, chunk hoặc cơ chế resume.
+
 ## 1. Phạm vi và quyết định cuối cùng
 
 - Dùng `BAAI/bge-m3`, dense embedding 1.024 chiều, giới hạn 8.192 token đầu vào.
