@@ -3,21 +3,19 @@ from __future__ import annotations
 from services.localization.i18n import gettext
 
 import config as cfg
+import asyncio
 import json
 import logging
 import uuid
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
-from fastapi.templating import Jinja2Templates
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
-from pydantic import BaseModel
-from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 
-from api.compat import AppValueProxy, app_callable, app_value
+from api.compat import AppValueProxy, app_callable
 from api.dependencies import (
     add_document_to_rag,
     add_image_to_rag,
@@ -43,6 +41,10 @@ create_or_update_conversation = app_callable('create_or_update_conversation', cr
 add_image_to_rag = app_callable('add_image_to_rag', add_image_to_rag)
 add_document_to_rag = app_callable('add_document_to_rag', add_document_to_rag)
 logger = AppValueProxy("logger", logging.getLogger("app"))
+
+# Keep started uploads alive until commit/rollback, even if the browser disconnects.
+_upload_tasks: set[asyncio.Task] = set()
+_UPLOAD_HEARTBEAT_SECONDS = 15
 
 
 @router.get("/threads/{thread_id}/images/{document_id}")
@@ -93,11 +95,7 @@ async def upload_document(
     is_temporary: str = Form(default="false"),
     project_id: str = Form(default=""),
 ):
-    """Upload file cá nhân hoặc file dùng chung trong Project."""
-    file_path: str | None = None
-    written_to_disk = False
-    indexed = False
-    registered = False
+    """Validate access, then stream upload stages and one terminal result."""
     try:
         filename = Path(file.filename or "uploaded_file").name
         suffix = Path(filename).suffix.lower()
@@ -154,13 +152,80 @@ async def upload_document(
                 return JSONResponse({"success": False, "message": gettext("Temporary chats cannot upload project files.")}, status_code=400)
         if not is_temp_bool and conv and conv.get("is_temporary"):
             is_temp_bool = True
+
+        return StreamingResponse(
+            _upload_events(
+                file_path=file_path, contents=contents, filename=filename,
+                suffix=suffix, file_id=file_id, thread_id=thread_id,
+                user_id=user_id, is_temporary=is_temp_bool, project_id=project_id,
+            ),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
+    except Exception as exc:
+        return JSONResponse({"success": False, "message": str(exc)}, status_code=500)
+
+
+async def _upload_events(**upload: Any) -> AsyncIterator[str]:
+    """Bridge the existing blocking pipeline to this request's SSE connection."""
+    events: asyncio.Queue[dict] = asyncio.Queue()
+    loop = asyncio.get_running_loop()
+    connected = True
+
+    def enqueue(event: dict) -> None:
+        if connected:
+            events.put_nowait(event)
+
+    def report_stage(stage: str) -> None:
+        try:
+            loop.call_soon_threadsafe(enqueue, {"stage": stage})
+        except RuntimeError:
+            pass  # The server loop may already be closed during shutdown.
+
+    async def process() -> None:
+        try:
+            result = await run_in_threadpool(_process_upload, **upload, on_stage=report_stage)
+        except Exception:
+            logger.exception("Could not run upload %s", upload["file_id"])
+            result = {"success": False, "status": "error", "message": gettext("Upload failed.")}
+        enqueue({"result": result})
+
+    task = asyncio.create_task(process())
+    _upload_tasks.add(task)
+    task.add_done_callback(_upload_tasks.discard)
+    try:
+        while True:
+            try:
+                event = await asyncio.wait_for(events.get(), timeout=_UPLOAD_HEARTBEAT_SECONDS)
+            except TimeoutError:
+                yield ": keep-alive\n\n"
+                continue
+            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+            if "result" in event:
+                break
+    finally:
+        connected = False
+
+
+def _process_upload(
+    *, file_path: str, contents: bytes, filename: str, suffix: str, file_id: str,
+    thread_id: str, user_id: str | None, is_temporary: bool, project_id: str,
+    on_stage: Callable[[str], None],
+) -> dict:
+    """Save, index and publish one upload, preserving partial results and rollback."""
+    written_to_disk = False
+    indexed = False
+    registered = False
+    try:
+        on_stage("saving")
         with open(file_path, "wb") as f:
+            written_to_disk = True
             f.write(contents)
-        written_to_disk = True
 
         if suffix in SUPPORTED_IMAGE_TYPES:
             # Dùng chung UUID của file lưu trên disk để liên kết metadata Chroma với file gốc.
-            result = await run_in_threadpool(add_image_to_rag,
+            on_stage("indexing")
+            result = add_image_to_rag(
                 file_path,
                 thread_id,
                 filename,
@@ -171,30 +236,32 @@ async def upload_document(
             indexed = True
             create_or_update_conversation(
                 thread_id, "Uploaded document", user_id=user_id,
-                is_temporary=is_temp_bool, project_id=project_id or None,
+                is_temporary=is_temporary, project_id=project_id or None,
             )
             if project_id:
+                on_stage("registering")
                 register_project_file(project_id, file_id, thread_id, filename, file_path, "image", user_id)
                 registered = True
-            return JSONResponse({
-                "success": True,
+            return {
+                "success": True, "status": "completed", "document_id": file_id,
                 "source": result["filename"],
                 "message": gettext("Uploaded image %(filename)s. You can now ask questions about it.") % {"filename": result["filename"]},
-            })
+            }
 
         # ID riêng cho lần upload giúp Admin xóa đúng chunks khi các file trùng tên.
         # The existing summary job needs the conversation's scope and TTL first.
         create_or_update_conversation(
             thread_id, "Uploaded document", user_id=user_id,
-            is_temporary=is_temp_bool, project_id=project_id or None,
+            is_temporary=is_temporary, project_id=project_id or None,
         )
-        result = await run_in_threadpool(add_document_to_rag,
+        result = add_document_to_rag(
             file_path=file_path,
             thread_id=thread_id,
             user_id=user_id,
             document_id=file_id,
             project_id=project_id or None,
             publish=False,
+            on_stage=on_stage,
             job_context={
                 "user_id": str(user_id or ""), "thread_id": thread_id,
                 "project_id": project_id, "document_id": file_id,
@@ -202,30 +269,32 @@ async def upload_document(
         )
         indexed = True
         if project_id:
+            on_stage("registering")
             register_project_file(project_id, file_id, thread_id, filename, file_path, suffix.lstrip("."), user_id)
             registered = True
         if result.get("summary_status", "completed") == "partial":
-            return JSONResponse({
+            return {
                 "success": True, "status": "partial", "source": result["filename"],
                 "document_id": file_id,
                 "message": result["summary_text"] + "\n\n" + gettext(
                     "Request a summary of this file again to continue; you do not need to upload it again."),
-            }, status_code=202)
+            }
 
-        await run_in_threadpool(publish_document, file_id)
+        on_stage("publishing")
+        publish_document(file_id)
 
-        return JSONResponse({
-            "success": True,
+        return {
+            "success": True, "status": "completed",
             "source": result["filename"],
             "document_id": file_id,
             "message": gettext("Uploaded %(filename)s. Chunks created: %(count)s.") % {"filename": result["filename"], "count": result["chunks"]}
-        })
+        }
 
     except Exception as e:
         retain_file = isinstance(e, RagCleanupError)
         if indexed:
             try:
-                await run_in_threadpool(discard_document_records, file_id)
+                discard_document_records(file_id)
                 if suffix in cfg.DOCUMENT_EXTENSIONS:
                     delete_summary_jobs({"document_id": file_id})
                 if registered:
@@ -238,10 +307,4 @@ async def upload_document(
                 Path(file_path).unlink(missing_ok=True)
             except OSError:
                 pass
-        return JSONResponse(
-            {
-                "success": False,
-                "message": str(e)
-            },
-            status_code=500
-        )
+        return {"success": False, "status": "error", "document_id": file_id, "message": str(e)}

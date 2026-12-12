@@ -42,6 +42,50 @@ msgstr ""
 msgid "%(tool)s completed"
 msgstr "Đã hoàn tất %(tool)s"
 
+#: static/js/chat.js
+msgid "Saving file..."
+msgstr "Đang lưu file…"
+
+#: static/js/chat.js
+msgid "Reading document / OCR..."
+msgstr "Đang đọc nội dung / OCR…"
+
+#: static/js/chat.js
+msgid "Splitting document into chunks..."
+msgstr "Đang chia chunk…"
+
+#: static/js/chat.js
+msgid "Summarizing document..."
+msgstr "Đang tóm tắt tài liệu…"
+
+#: static/js/chat.js
+msgid "Indexing document..."
+msgstr "Đang lập chỉ mục tài liệu…"
+
+#: static/js/chat.js
+msgid "Registering project file..."
+msgstr "Đang đăng ký file Project…"
+
+#: static/js/chat.js
+msgid "Making document ready to search..."
+msgstr "Đang chuẩn bị tài liệu để tra cứu…"
+
+#: static/js/chat.js
+msgid "Upload completed."
+msgstr "Đã hoàn tất tải tài liệu."
+
+#: static/js/chat.js
+msgid "Upload paused."
+msgstr "Đã lưu tài liệu, tạm dừng tóm tắt."
+
+#: static/js/chat.js
+msgid "Upload failed: %(message)s"
+msgstr "Tải tài liệu thất bại: %(message)s"
+
+#: static/js/chat.js
+msgid "The upload stream was interrupted. The upload result could not be confirmed."
+msgstr "Kết nối tiến trình bị gián đoạn. Chưa xác nhận được kết quả tải tài liệu."
+
 #: templates/index.html:577
 msgid "+ Bullet points"
 msgstr "+ Gạch đầu dòng"

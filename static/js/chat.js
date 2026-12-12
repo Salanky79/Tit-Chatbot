@@ -804,6 +804,14 @@
         toolProgress.text.textContent = gettext("%(tool)s completed", {tool: toolName});
     }
 
+    function finishUploadProgress(progress, status) {
+        progress.wrapper.classList.add("upload-finished", `upload-${status}`);
+        progress.icon.className = status === "completed" ? "tool-check" : "upload-status-icon";
+        progress.icon.textContent = status === "completed" ? "✓" : status === "partial" ? "⏸" : "!";
+        progress.text.textContent = status === "completed" ? gettext("Upload completed.")
+            : status === "partial" ? gettext("Upload paused.") : gettext("Upload failed.");
+    }
+
     // === KHỐI 09: Danh sách Project, quyền và lời mời ===
     async function loadProjects() {
         const version = ++projectLoadVersion;
@@ -2079,6 +2087,44 @@
         }
     }
 
+    async function readUploadStream(response, onStage) {
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.message || error.detail || gettext("Upload failed."));
+        }
+        if (!response.body) throw new Error(gettext("Streaming is not supported by this browser."));
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        const interruptedMessage = gettext("The upload stream was interrupted. The upload result could not be confirmed.");
+        let buffer = "";
+        let result = null;
+        function consume(part) {
+            const event = parseSSEPart(part);
+            if (event?.stage) onStage(event.stage);
+            if (event?.result) result = event.result;
+        }
+        try {
+            while (true) {
+                const {value, done} = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, {stream: true});
+                const parts = buffer.split(/\r?\n\r?\n/);
+                buffer = parts.pop() || "";
+                for (const part of parts) consume(part);
+            }
+            buffer += decoder.decode();
+            if (buffer.trim()) consume(buffer);
+        } catch (error) {
+            if (!result) throw new Error(interruptedMessage);
+        } finally {
+            reader.releaseLock();
+        }
+        if (!result) throw new Error(interruptedMessage);
+        if (!result.success) throw new Error(result.message || gettext("Upload failed."));
+        return result;
+    }
+
     async function sendMessage() {
         if (sendBtn.disabled) return;
 
@@ -2086,6 +2132,7 @@
         const attachment = pendingFile;
         const targetThreadId = threadId;
         const targetProjectId = activeProjectId;
+        const targetUserId = currentUser?.id;
         const notionVersion = notionPanel.version();
 
         if (!message && !attachment) return;
@@ -2101,33 +2148,48 @@
             sendBtn.disabled = true;
             statusText.textContent = gettext("Uploading attachment...");
             const uploadProgress = addToolProgress("File Upload");
+            uploadProgress.text.textContent = statusText.textContent;
+            uploadProgress.text.setAttribute("aria-live", "polite");
+            const isCurrentUpload = () => threadId === targetThreadId && activeProjectId === targetProjectId
+                && currentUser?.id === targetUserId;
+            const stages = {
+                saving: gettext("Saving file..."),
+                extracting: gettext("Reading document / OCR..."),
+                chunking: gettext("Splitting document into chunks..."),
+                summarizing: gettext("Summarizing document..."),
+                indexing: gettext("Indexing document..."),
+                registering: gettext("Registering project file..."),
+                publishing: gettext("Making document ready to search...")
+            };
 
             try {
                 const formData = new FormData();
                 formData.append("file", attachment);
                 formData.append("thread_id", targetThreadId);
                 formData.append("is_temporary", isTemporaryChat ? "true" : "false");
-                if (activeProjectId) formData.append("project_id", activeProjectId);
+                if (targetProjectId) formData.append("project_id", targetProjectId);
 
                 const uploadResponse = await fetch("/api/upload", {
                     method: "POST",
                     body: formData
                 });
-                const uploadData = await uploadResponse.json();
-
-                if (!uploadResponse.ok || !uploadData.success) {
-                    throw new Error(uploadData.message || gettext("Upload failed."));
-                }
-
-                uploadResult = uploadData;
+                uploadResult = await readUploadStream(uploadResponse, stage => {
+                    if (!isCurrentUpload() || !stages[stage]) return;
+                    uploadProgress.text.textContent = stages[stage];
+                    statusText.textContent = stages[stage];
+                });
+                if (!isCurrentUpload()) { sendBtn.disabled = false; return; }
                 await notionPanel.afterUpload(notionVersion, targetThreadId);
-                completeToolProgress(uploadProgress, "File Upload");
+                if (!isCurrentUpload()) { sendBtn.disabled = false; return; }
+                finishUploadProgress(uploadProgress, uploadResult.status);
                 clearPendingAttachment();
             } catch (error) {
-                completeToolProgress(uploadProgress, "File Upload");
-                addMessage("assistant", "Upload failed: " + error.message);
+                finishUploadProgress(uploadProgress, "error");
+                if (isCurrentUpload()) {
+                    addMessage("assistant", gettext("Upload failed: %(message)s", {message: error.message}));
+                    statusText.textContent = gettext("Ready");
+                }
                 sendBtn.disabled = false;
-                statusText.textContent = gettext("Ready");
                 return;
             }
         }

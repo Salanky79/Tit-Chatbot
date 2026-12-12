@@ -2,7 +2,6 @@
 
 import asyncio
 import io
-import json
 import os
 import tempfile
 import unittest
@@ -21,7 +20,7 @@ from api import documents as api
 from services.documents import rag, summarization, summary_jobs
 from services.documents.summarization import SummaryResult
 from storage import conversations
-from tests.rag_support import MemoryRagStore
+from tests.rag_support import MemoryRagStore, collect_upload
 
 
 class UploadSummaryResumeTests(unittest.TestCase):
@@ -62,12 +61,13 @@ class UploadSummaryResumeTests(unittest.TestCase):
         self.addCleanup(summary_jobs.ensure_summary_indexes.cache_clear)
 
     def upload(self, text="Physics source with facts and equations. " * 500):
-        response = asyncio.run(api.upload_document(
+        response, result, _ = asyncio.run(collect_upload(api.upload_document(
             Mock(), UploadFile(filename="physics.txt", file=io.BytesIO(text.encode())),
             self.thread, "false", self.project_id,
-        ))
-        self.assertIn(response.status_code, (200, 202), response.body)
-        return response, json.loads(response.body)
+        )))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(result["success"], result)
+        return response, result
 
     def resume(self, user_id=None, thread_id=None, project_id=None):
         with patch.object(document_tools, "get_current_user_id", return_value=user_id or self.an), \
@@ -80,7 +80,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
 
     def test_upload_retains_four_checkpoints_then_tool_resumes_only_missing_work(self):
         response, upload = self.upload()
-        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.status_code, 200)
         self.assertTrue(upload["success"])
         self.assertEqual(upload["status"], "partial")
         self.assertEqual(len(list(Path(self.tmp.name).iterdir())), 1)
@@ -117,7 +117,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
     def test_final_quota_resume_does_not_repeat_any_map_group(self):
         self.fail_at = ("final", 1)
         response, _ = self.upload()
-        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.status_code, 200)
         self.fail_at = None
         self.calls.clear()
         self.assertEqual(self.resume().status, "completed")
@@ -128,7 +128,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
         self.fail_at = ("single", 1)
         with patch.object(summarization.SummarySettings, "from_env", return_value=settings):
             response, _ = self.upload("Short source.")
-            self.assertEqual(response.status_code, 202)
+            self.assertEqual(response.status_code, 200)
             self.assertEqual(self.db.summary_job_checkpoints.count_documents({}), 0)
             self.fail_at = None
             self.calls.clear()
@@ -158,7 +158,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
                 patch.object(api, "can_edit_project", return_value=True), \
                 patch.object(api, "register_project_file") as register:
             response, _ = self.upload()
-        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.status_code, 200)
         register.assert_called_once()
         self.fail_at = None
         self.calls.clear()
@@ -182,7 +182,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
     def test_large_partial_draft_is_not_sent_to_the_embedding_model(self):
         with patch.object(rag, "summarize_documents", return_value=SummaryResult("x" * 50000, "partial")):
             response, upload = self.upload("Short source.")
-        self.assertEqual(response.status_code, 202)
+            self.assertEqual(response.status_code, 200)
         row = self.store._collection.get(where={"record_type": "summary"}, include=["documents", "metadatas"])
         self.assertEqual(row["documents"], [""])
         self.assertFalse(row["metadatas"][0]["ready"])

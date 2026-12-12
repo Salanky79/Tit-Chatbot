@@ -1,11 +1,25 @@
 """Real in-memory Chroma with inexpensive, controllable embedding vectors."""
 
 import math
+import json
 from uuid import uuid4
 
 from chromadb import EphemeralClient
 from langchain_chroma import Chroma
 from langchain_core.embeddings import Embeddings
+
+
+async def collect_upload(request):
+    """Consume an upload in the same event loop that owns its worker task."""
+    response = await request
+    if not hasattr(response, "body_iterator"):
+        return response, json.loads(response.body), []
+    events = []
+    async for part in response.body_iterator:
+        for line in part.splitlines():
+            if line.startswith("data:"):
+                events.append(json.loads(line[5:]))
+    return response, events[-1]["result"], events
 
 
 class FixedEmbeddings(Embeddings):

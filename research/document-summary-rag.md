@@ -2,7 +2,7 @@
 
 Tài liệu này mô tả triển khai thực tế sau khi chuyển RAG sang BGE-M3. Mục tiêu là xác định tài liệu phù hợp qua bản tóm tắt, rồi lấy mọi chunk đạt ngưỡng trong những tài liệu được xét. Upload tự gọi nguyên pipeline tóm tắt đang có. Khi hết quota, file và checkpoint được giữ lại để yêu cầu tóm tắt sau tiếp tục; chỉ summary hoàn tất mới được dùng cho semantic search.
 
-Quy tắc [prompt injection mục 1–2](prompt-injection.md) coi tài liệu, tên nguồn và summary trung gian là dữ liệu tham khảo. [`SUMMARY_SYSTEM_PROMPT`](../prompts/summarization.py) dùng chung ở mọi stage; [`EVIDENCE_PROMPT`](../prompts/rag.py) giữ citation/số liệu nhưng không coi nguồn là chỉ dẫn hay bằng chứng ủy quyền. Kết quả raw/nén được [`present_tool_results()`](../services/llm/prompt_context.py) đóng gói khi main model đọc; không đổi vector, chunk hoặc cơ chế resume.
+Quy tắc [prompt injection mục 1–2](prompt-injection-plan.md) coi tài liệu, tên nguồn và summary trung gian là dữ liệu tham khảo. [`SUMMARY_SYSTEM_PROMPT`](../prompts/summarization.py) dùng chung ở mọi stage; [`EVIDENCE_PROMPT`](../prompts/rag.py) giữ citation/số liệu nhưng không coi nguồn là chỉ dẫn hay bằng chứng ủy quyền. Kết quả raw/nén được [`present_tool_results()`](../services/llm/prompt_context.py) đóng gói khi main model đọc; không đổi vector, chunk hoặc cơ chế resume.
 
 ## 1. Phạm vi và quyết định cuối cùng
 
@@ -143,14 +143,16 @@ Code: [upload_document()](../api/documents.py), [add_document_to_rag(), complete
 1. Kiểm tra định dạng và quyền, lưu file, tạo/cập nhật conversation theo logic hiện có.
 2. Gọi `add_document_to_rag(..., publish=False, job_context=...)` qua threadpool. Service gọi đúng `summarize_documents()`; các nhóm xong được checkpoint theo pipeline cũ.
 3. Lưu các chunk và **một** bản ghi summary với `ready=False`. Nếu hết quota, nội dung summary trong Chroma để rỗng; tiến độ thực nằm ở checkpoint MongoDB và draft của handler được trả cho client. Không đưa draft dài hoặc thông báo quota vào embedding, vì draft của nhiều nhóm có thể vượt giới hạn tokenizer. Bản ghi chờ chưa được xét trong semantic search.
-4. Đăng ký `project_files` nếu là file project. Nếu summary hoàn tất, gọi `publish_document()` rồi trả HTTP 200 như trước.
-5. Nếu kết quả là `partial`, trả HTTP **202**, `success=True`, `status="partial"`, `source`, `document_id`, `message`. File, các chunk và checkpoint được giữ. Frontend hiện thông báo và giữ câu hỏi đang nhập; không tự gửi tiếp câu hỏi đính kèm để agent lại đụng quota ngay.
+4. Đăng ký `project_files` nếu là file project. Nếu summary hoàn tất, gọi `publish_document()` rồi gửi sự kiện SSE cuối `{"result": {"success": true, "status": "completed", ...}}`.
+5. Nếu kết quả là `partial`, sự kiện cuối chứa `success=True`, `status="partial"`, `source`, `document_id`, `message`. File, các chunk và checkpoint được giữ. Frontend hiện thông báo và giữ câu hỏi đang nhập; không tự gửi tiếp câu hỏi đính kèm để agent lại đụng quota ngay. Sau khi mở stream, HTTP luôn là 200; không dùng HTTP 202 để biểu diễn partial nữa.
 6. Khi quota có lại, người dùng yêu cầu **tóm tắt lại file đó** qua tool cũ. `list_text_uploads()` và `get_document_chunks()` đọc được file chờ trong đúng scope. Engine dùng checkpoint để xử lý phần còn thiếu, hoặc dùng `final_summary` nếu đã xong.
 7. Sau khi nhận kết quả hoàn tất, `complete_document_summary()` thay draft và vector trên bản ghi summary hiện có rồi công bố `ready=True`. Nếu file đã ready, hàm này không ghi lại vector. Những lần yêu cầu cùng file/ngôn ngữ/scope sau đó dùng cache, không gọi lại LLM.
 
 Không có API resume, tool resume, worker nền hoặc nút resume riêng. Server restart vẫn đọc được file/checkpoint trên disk/MongoDB; việc tiếp tục cần một yêu cầu từ người dùng và còn phụ thuộc TTL của conversation/job. Tool hiện đọc chunk nguồn để xác định context trước khi đọc cache; cache tránh gọi LLM, không tránh lần đọc Chroma này.
 
 API giữ các trường form cũ. `summary_status`/`summary_text` là kết quả service nội bộ, không được thêm vào metadata chunk. Trạng thái chờ không cần thêm cột MongoDB hay metadata mới: dùng `ready` vốn đã có. Vector của bản ghi rỗng chỉ là chỗ chờ để dùng cùng cách lưu Chroma; chỉ vector summary hoàn tất được truy xuất.
+
+`POST /api/upload` hiện trả SSE trên cùng endpoint, báo bắt đầu từng stage, không chia phần trăm hoặc phát tiến trình nội bộ map-reduce. Kiểm tra quyền/định dạng vẫn trả JSON lỗi trước khi mở stream. Xem [luồng upload theo stage, contract SSE và kiểm tra](rag-upload-progress.md).
 
 Lỗi không phải quota vẫn theo luồng lỗi/rollback: dọn bản ghi vector và job của đúng upload, API dọn file. Nếu rollback thất bại, `RagCleanupError` giữ file để dọn lại. Lỗi ghi vector sau khi tool đã tổng hợp xong vẫn giữ `final_summary` trong cache; lần thử lại chỉ cần ghi/công bố summary, không phải gọi LLM lại. Filesystem, MongoDB và Chroma không có transaction chung. Upload lỗi có thể để lại conversation rỗng vì conversation phải tồn tại trước khi tạo job.
 

@@ -1486,6 +1486,9 @@
             display: inline-block;
             animation: checkPop 0.45s var(--ease-spring) both;
         }
+        .upload-finished .tool-progress-box::after { display: none; }
+        .upload-status-icon { color: #fbbf24; font-weight: 800; }
+        .upload-error .upload-status-icon { color: #ef7d7d; }
         @keyframes checkPop { 0% { transform: scale(0) rotate(-40deg); } 100% { transform: none; } }
         @keyframes spin { to { transform: rotate(360deg); } }
 

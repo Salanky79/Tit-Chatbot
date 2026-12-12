@@ -242,7 +242,7 @@ flowchart TD
 
     Splitter --> Embeddings["HuggingFaceEmbeddings (BGE-M3, 1024 chiều, local CPU)"]
     Embeddings --> ChromaDocs["Lưu vào ChromaDB kèm metadata (thread_id, page, source, index)"]
-    ChromaDocs --> Response["Trả JSON: success, chunks count, pages count"]
+    ChromaDocs --> Response["Trả SSE: stage và kết quả upload"]
 ```
 
 ---
@@ -838,7 +838,7 @@ Tit-Chatbot/
 - **`POST /upload`**:
   - **Form Data:** `file` (File), `thread_id` (str).
   - **Xử lý:** Kiểm tra định dạng (PDF, DOCX, TXT, MD, PY, CSV, JPG, PNG, WEBP). Lưu file vào `uploads/`. Tự động gắn nhãn `user_id` vào metadata của vectorstore và bộ nhớ ảnh.
-  - **Phản hồi JSON:** `{"success": true, "message": "Uploaded ... and created X chunks."}`.
+  - **Phản hồi SSE:** báo bắt đầu từng stage bằng `{"stage": "summarizing"}`, kết thúc bằng `{"result": {"success": true, "status": "completed", ...}}`. Kết quả cuối có thể là `completed`, `partial` hoặc `error`; lỗi kiểm tra trước stream vẫn trả HTTP lỗi và JSON. Xem [contract và giới hạn upload](research/rag-upload-progress.md).
 
 ### 9.4. Trò chuyện thời gian thực (SSE Stream)
 - **`POST /chat/stream`**:

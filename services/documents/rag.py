@@ -1,6 +1,7 @@
 import config as cfg
 from pathlib import Path
 import logging
+from collections.abc import Callable
 from typing import Any
 import numpy as np
 from threading import RLock
@@ -103,20 +104,25 @@ def add_document_to_rag(
     project_id: str | None = None,
     publish: bool = True,
     job_context: dict[str, str] | None = None,
+    on_stage: Callable[[str], None] | None = None,
 ) -> dict:
     """Auto-call the existing summarizer; retain quota-interrupted uploads."""
     document_id = document_id or str(uuid4())
+    report_stage = on_stage or (lambda stage: None)
+    report_stage("extracting")
     raw_docs = _load_documents(file_path, thread_id, user_id=user_id)
     if not raw_docs:
         raise ValueError("No text could be extracted from this file.")
     base = _base_metadata(file_path, thread_id, user_id, project_id, document_id, "chunk")
     for doc in raw_docs:
         doc.metadata = {**base, "page": doc.metadata.get("page", 1)}
+    report_stage("chunking")
     chunks = _split_documents(raw_docs)
     if not chunks:
         raise ValueError("File has content but could not be split into chunks.")
     store = None
     try:
+        report_stage("summarizing")
         summary = summarize_documents(chunks, job_context=job_context)
         if not summary.text.strip():
             raise ValueError("The document summary is empty.")
@@ -125,11 +131,13 @@ def add_document_to_rag(
         summary_doc = Document(page_content=summary.text if summary.status == "completed" else "", metadata={
             **base, "record_type": "summary", "ready": False,
         })
+        report_stage("indexing")
         store = get_vectorstore()
         records = [*chunks, summary_doc]
         for start in range(0, len(records), cfg.RAG_SCAN_BATCH_SIZE):
             store.add_documents(records[start:start + cfg.RAG_SCAN_BATCH_SIZE])
         if publish and summary.status == "completed":
+            report_stage("publishing")
             publish_document(document_id)
     except Exception as exc:
         try:

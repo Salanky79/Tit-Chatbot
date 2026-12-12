@@ -177,7 +177,8 @@ class SummaryMongoTests(unittest.TestCase):
             upload = client.post("/upload", data={"thread_id": "web", "is_temporary": "true"},
                                  files={"file": ("report.txt", "Some facts in a report. " * 650)})
             self.assertEqual(upload.status_code, 200, upload.text)
-            file = upload.json()
+            events = [json.loads(line[5:]) for line in upload.text.splitlines() if line.startswith("data:")]
+            file = events[-1]["result"]
             payload = {"thread_id": "web", "message": "Summarize the report", "is_temporary": True,
                        "attachment_document_id": file["document_id"], "attachment_source": file["source"]}
             for attempt in range(2):

@@ -10,7 +10,7 @@ os.environ["LANGCHAIN_TRACING_V2"] = "false"
 from langchain_core.documents import Document
 from agent_tools import documents
 from services.documents import rag
-from tests.rag_support import MemoryRagStore
+from tests.rag_support import MemoryRagStore, collect_upload
 from agent_tools.context import get_current_attachment_source
 
 
@@ -146,8 +146,10 @@ class UploadResolutionTests(unittest.TestCase):
                 self.assertEqual(bad_resp.status_code, 400)
 
                 good_upload = UploadFile(filename="photo.jpg", file=io.BytesIO(webp_bytes))
-                good_resp = asyncio.run(api_documents.upload_document(Mock(), file=good_upload, thread_id="t1", is_temporary="false", project_id=""))
+                good_resp, result, _ = asyncio.run(collect_upload(api_documents.upload_document(
+                    Mock(), file=good_upload, thread_id="t1", is_temporary="false", project_id="")))
                 self.assertEqual(good_resp.status_code, 200)
+                self.assertEqual(result["status"], "completed")
                 saved_path = Path(add_img.call_args.args[0])
                 self.assertEqual(saved_path.suffix, ".webp")
                 self.assertTrue(saved_path.is_file())
