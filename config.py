@@ -137,6 +137,17 @@ RAG_OVERLAP_CHARS = 150
 RAG_DOCUMENT_THRESHOLD = _env_float("RAG_DOCUMENT_THRESHOLD", 0.45, -1.0, finite=True)
 RAG_CHUNK_THRESHOLD = _env_float("RAG_CHUNK_THRESHOLD", 0.50, -1.0, finite=True)
 RAG_SCAN_BATCH_SIZE = _env_int("RAG_SCAN_BATCH_SIZE", 256, 1)
+# Upload percentages estimate work within a stage; only publication reaches 100.
+UPLOAD_PROGRESS_INTERVAL_MS = 500
+UPLOAD_PROGRESS_TIME_SECONDS = 45
+UPLOAD_PROGRESS_HEARTBEAT_SECONDS = 15
+UPLOAD_PROGRESS_STAGES = {
+    "reading": {"start": 5, "ceiling": 19},
+    "splitting": {"start": 20, "ceiling": 29},
+    "summarizing": {"start": 30, "ceiling": 79},
+    "indexing": {"start": 80, "ceiling": 94},
+    "finalizing": {"start": 95, "ceiling": 99},
+}
 OCR_MIN_TEXT_CHARS = 40
 OCR_DPI = 300
 OCR_LANGUAGES = "vie+eng"

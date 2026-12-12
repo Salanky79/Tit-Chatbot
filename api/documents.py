@@ -3,10 +3,11 @@ from __future__ import annotations
 from services.localization.i18n import gettext
 
 import config as cfg
+import asyncio
 import json
 import logging
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +30,10 @@ from api.dependencies import (
     _can_access_conversation,
 )
 from services.images.image_analysis import detect_image_format, read_image_file
-from services.documents.rag import RagCleanupError, discard_document_records, publish_document, get_image_record
+from services.documents.rag import (
+    RagCleanupError, discard_document_records, publish_document, get_image_record,
+    write_upload_progress,
+)
 from services.documents.summary_jobs import delete_summary_jobs
 from storage.projects import (
     can_edit_project, delete_project_file_record, get_membership, get_project, register_project_file,
@@ -43,6 +47,8 @@ create_or_update_conversation = app_callable('create_or_update_conversation', cr
 add_image_to_rag = app_callable('add_image_to_rag', add_image_to_rag)
 add_document_to_rag = app_callable('add_document_to_rag', add_document_to_rag)
 logger = AppValueProxy("logger", logging.getLogger("app"))
+# Keep uploads alive until commit/rollback even when their HTTP stream disconnects.
+_upload_tasks: set[asyncio.Task] = set()
 
 
 @router.get("/threads/{thread_id}/images/{document_id}")
@@ -81,6 +87,136 @@ def _looks_like_image(contents: bytes, suffix: str) -> bool:
     return suffix.lower() in SUPPORTED_IMAGE_TYPES and detect_image_format(contents) is not None
 
 
+async def _upload_failure(error: Exception, *, file_path: str | None, file_id: str,
+                          suffix: str, project_id: str, indexed: bool,
+                          registered: bool, written_to_disk: bool = True) -> JSONResponse:
+    retain_file = isinstance(error, RagCleanupError)
+    if indexed:
+        try:
+            await run_in_threadpool(discard_document_records, file_id)
+            if suffix in cfg.DOCUMENT_EXTENSIONS:
+                delete_summary_jobs({"document_id": file_id})
+            if registered:
+                delete_project_file_record(project_id, file_id)
+        except Exception:
+            retain_file = True
+            logger.exception("Could not roll back uploaded document %s", file_id)
+    if written_to_disk and file_path and not retain_file:
+        try:
+            Path(file_path).unlink(missing_ok=True)
+        except OSError:
+            pass
+    return JSONResponse({"success": False, "message": str(error)}, status_code=500)
+
+
+async def _process_document_upload(*, file_path: str, file_id: str, filename: str,
+                                   suffix: str, thread_id: str, user_id: str | None,
+                                   is_temporary: bool, project_id: str,
+                                   writer: Callable[[dict], None] | None = None) -> JSONResponse:
+    """Process one document and return its terminal result for the SSE stream."""
+    indexed = registered = False
+    try:
+        # The existing summary job needs the conversation's scope and TTL first.
+        create_or_update_conversation(
+            thread_id, "Uploaded document", user_id=user_id,
+            is_temporary=is_temporary, project_id=project_id or None,
+        )
+        options = {"writer": writer} if writer is not None else {}
+        result = await run_in_threadpool(
+            add_document_to_rag, file_path=file_path, thread_id=thread_id,
+            user_id=user_id, document_id=file_id, project_id=project_id or None,
+            publish=False,
+            job_context={"user_id": str(user_id or ""), "thread_id": thread_id,
+                         "project_id": project_id, "document_id": file_id},
+            **options,
+        )
+        indexed = True
+        write_upload_progress(writer, "finalizing")
+        if project_id:
+            register_project_file(project_id, file_id, thread_id, filename, file_path, suffix.lstrip("."), user_id)
+            registered = True
+        if result.get("summary_status", "completed") == "partial":
+            return JSONResponse({
+                "success": True, "status": "partial", "source": result["filename"],
+                "document_id": file_id,
+                "message": result["summary_text"] + "\n\n" + gettext(
+                    "Request a summary of this file again to continue; you do not need to upload it again."),
+            }, status_code=202)
+        await run_in_threadpool(publish_document, file_id)
+        return JSONResponse({
+            "success": True, "source": result["filename"], "document_id": file_id,
+            "message": gettext("Uploaded %(filename)s. Chunks created: %(count)s.") % {
+                "filename": result["filename"], "count": result["chunks"]},
+        })
+    except Exception as error:
+        return await _upload_failure(error, file_path=file_path, file_id=file_id,
+                                     suffix=suffix, project_id=project_id,
+                                     indexed=indexed, registered=registered)
+
+
+def _stream_document_upload(**upload) -> StreamingResponse:
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue = asyncio.Queue(maxsize=32)
+    connected = True
+    terminal = False
+
+    def enqueue(event):
+        nonlocal terminal
+        if not connected or terminal:
+            return
+        # A slow client only needs recent progress; terminal events are last.
+        if queue.full():
+            queue.get_nowait()
+        queue.put_nowait(event)
+        terminal = "upload_progress" not in event
+
+    def writer(event):
+        if connected:
+            loop.call_soon_threadsafe(enqueue, {
+                "upload_progress": {**event, "document_id": upload["file_id"]},
+            })
+
+    async def process():
+        try:
+            response = await _process_document_upload(**upload, writer=writer)
+            result = json.loads(response.body)
+        except Exception:
+            logger.exception("Could not finish document upload %s", upload["file_id"])
+            result = {"success": False, "message": gettext("Upload failed.")}
+        event = ("upload_error" if not result["success"] else
+                 "upload_partial" if result.get("status") == "partial" else "upload_complete")
+        # Preserve ordering with progress scheduled from either thread.
+        loop.call_soon(enqueue, {event: {**result, "document_id": upload["file_id"]}})
+
+    # Start before sending headers so even an immediate disconnect cannot strand
+    # an accepted file without either publication or rollback.
+    task = asyncio.create_task(process())
+    _upload_tasks.add(task)
+    task.add_done_callback(_upload_tasks.discard)
+
+    async def events():
+        nonlocal connected
+        try:
+            while True:
+                try:
+                    event = await asyncio.wait_for(queue.get(), cfg.UPLOAD_PROGRESS_HEARTBEAT_SECONDS)
+                except asyncio.TimeoutError:
+                    yield ": keep-alive\n\n"
+                    continue
+                yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
+                if "upload_progress" not in event:
+                    break
+        finally:
+            # Do not cancel the worker halfway through its writes or rollback.
+            connected = False
+            while not queue.empty():
+                queue.get_nowait()
+
+    return StreamingResponse(events(), media_type="text/event-stream", headers={
+        "Cache-Control": "private, no-store", "X-Accel-Buffering": "no",
+    })
+
+
 # =============================================================================
 # 02. Upload: kiểm tra quyền, ghi file và lập chỉ mục
 # =============================================================================
@@ -95,6 +231,7 @@ async def upload_document(
 ):
     """Upload file cá nhân hoặc file dùng chung trong Project."""
     file_path: str | None = None
+    file_id = suffix = ""
     written_to_disk = False
     indexed = False
     registered = False
@@ -182,66 +319,13 @@ async def upload_document(
                 "message": gettext("Uploaded image %(filename)s. You can now ask questions about it.") % {"filename": result["filename"]},
             })
 
-        # ID riêng cho lần upload giúp Admin xóa đúng chunks khi các file trùng tên.
-        # The existing summary job needs the conversation's scope and TTL first.
-        create_or_update_conversation(
-            thread_id, "Uploaded document", user_id=user_id,
-            is_temporary=is_temp_bool, project_id=project_id or None,
-        )
-        result = await run_in_threadpool(add_document_to_rag,
-            file_path=file_path,
-            thread_id=thread_id,
-            user_id=user_id,
-            document_id=file_id,
-            project_id=project_id or None,
-            publish=False,
-            job_context={
-                "user_id": str(user_id or ""), "thread_id": thread_id,
-                "project_id": project_id, "document_id": file_id,
-            },
-        )
-        indexed = True
-        if project_id:
-            register_project_file(project_id, file_id, thread_id, filename, file_path, suffix.lstrip("."), user_id)
-            registered = True
-        if result.get("summary_status", "completed") == "partial":
-            return JSONResponse({
-                "success": True, "status": "partial", "source": result["filename"],
-                "document_id": file_id,
-                "message": result["summary_text"] + "\n\n" + gettext(
-                    "Request a summary of this file again to continue; you do not need to upload it again."),
-            }, status_code=202)
-
-        await run_in_threadpool(publish_document, file_id)
-
-        return JSONResponse({
-            "success": True,
-            "source": result["filename"],
-            "document_id": file_id,
-            "message": gettext("Uploaded %(filename)s. Chunks created: %(count)s.") % {"filename": result["filename"], "count": result["chunks"]}
-        })
+        upload = dict(file_path=file_path, file_id=file_id, filename=filename,
+                      suffix=suffix, thread_id=thread_id, user_id=user_id,
+                      is_temporary=is_temp_bool, project_id=project_id)
+        return _stream_document_upload(**upload)
 
     except Exception as e:
-        retain_file = isinstance(e, RagCleanupError)
-        if indexed:
-            try:
-                await run_in_threadpool(discard_document_records, file_id)
-                if suffix in cfg.DOCUMENT_EXTENSIONS:
-                    delete_summary_jobs({"document_id": file_id})
-                if registered:
-                    delete_project_file_record(project_id, file_id)
-            except Exception:
-                retain_file = True
-                logger.exception("Could not roll back uploaded document %s", file_id)
-        if written_to_disk and file_path and not retain_file:
-            try:
-                Path(file_path).unlink(missing_ok=True)
-            except OSError:
-                pass
-        return JSONResponse(
-            {
-                "success": False,
-                "message": str(e)
-            },
-            status_code=500
-        )
+        return await _upload_failure(e, file_path=file_path, file_id=file_id,
+                                     suffix=suffix, project_id=project_id,
+                                     indexed=indexed, registered=registered,
+                                     written_to_disk=written_to_disk)

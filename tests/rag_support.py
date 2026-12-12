@@ -1,11 +1,39 @@
 """Real in-memory Chroma with inexpensive, controllable embedding vectors."""
 
 import math
+import json
 from uuid import uuid4
 
 from chromadb import EphemeralClient
 from langchain_chroma import Chroma
 from langchain_core.embeddings import Embeddings
+
+
+async def upload_result(*args, **kwargs):
+    """Consume SSE in the upload's loop and expose its business outcome to tests.
+
+    Status codes here normalize terminal outcomes for existing ingestion assertions;
+    the actual streaming HTTP response remains 200, covered by upload progress tests.
+    """
+    from api.documents import upload_document
+    from fastapi.responses import JSONResponse, StreamingResponse
+
+    response = await upload_document(*args, **kwargs)
+    if not isinstance(response, StreamingResponse):
+        return response
+    terminal = None
+    async for frame in response.body_iterator:
+        if not frame.startswith("data: "):
+            continue
+        event = json.loads(frame[6:])
+        for kind in ("upload_complete", "upload_partial", "upload_error"):
+            if kind in event:
+                terminal = (kind, event[kind])
+    if terminal is None:
+        raise AssertionError("Upload stream ended without a terminal event")
+    kind, result = terminal
+    status = 500 if kind == "upload_error" else 202 if kind == "upload_partial" else 200
+    return JSONResponse(result, status_code=status)
 
 
 class FixedEmbeddings(Embeddings):

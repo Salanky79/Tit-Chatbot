@@ -415,3 +415,36 @@
     .message-content img[src^="/api/threads/"] { max-height: 65vh; }
 }
 @media (prefers-reduced-motion: reduce) { .image-progress-icon { animation: none; } }
+
+/* Document upload progress shares the image progress visual conventions. */
+.upload-progress {
+    display: grid; gap: 10px; width: 100%; max-width: 480px; box-sizing: border-box;
+    margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--border-strong);
+    border-radius: 14px; background: var(--bg-card); color: var(--text-main); font-size: 13px;
+}
+.upload-progress-file { overflow-wrap: anywhere; color: var(--text-secondary); }
+.upload-progress-header { display: flex; align-items: center; gap: 10px; }
+.upload-progress-label { flex: 1; overflow-wrap: anywhere; }
+.upload-progress-percent { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.upload-progress-icon {
+    flex: 0 0 16px; width: 16px; height: 16px; box-sizing: border-box;
+    border: 2px solid var(--border-strong); border-top-color: var(--accent-soft);
+    border-radius: 50%; animation: image-progress-spin 1s linear infinite;
+}
+.upload-progress progress {
+    appearance: none; width: 100%; height: 4px; border: 0; border-radius: 4px;
+    overflow: hidden; background: var(--border-color); accent-color: var(--accent-soft);
+}
+.upload-progress progress::-webkit-progress-bar { background: var(--border-color); }
+.upload-progress progress::-webkit-progress-value { background: var(--accent-soft); }
+.upload-progress progress::-moz-progress-bar { background: var(--accent-soft); }
+.upload-progress small { color: var(--text-muted); font-size: 11px; }
+.upload-progress.done .upload-progress-icon,
+.upload-progress.partial .upload-progress-icon,
+.upload-progress.failed .upload-progress-icon {
+    border: 0; animation: none; font-weight: 600; text-align: center; color: #65c9a5;
+}
+.upload-progress.partial .upload-progress-icon { color: #e6b867; }
+.upload-progress.failed .upload-progress-icon { color: #ef7d7d; }
+.upload-progress [hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .upload-progress-icon { animation: none; } }

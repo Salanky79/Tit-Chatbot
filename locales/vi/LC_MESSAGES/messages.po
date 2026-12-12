@@ -2763,3 +2763,39 @@ msgstr "Đang tải lời mời…"
 #: static/js/notifications.js:104
 msgid "No pending invitations."
 msgstr "Không có lời mời đang chờ."
+
+#: static/js/upload-progress.js:30
+msgid "Document processing progress"
+msgstr "Tiến độ xử lý tài liệu"
+
+#: static/js/upload-progress.js:51
+msgid "Reading document"
+msgstr "Đang đọc tài liệu"
+
+#: static/js/upload-progress.js:52
+msgid "Preparing document content"
+msgstr "Đang chuẩn bị nội dung"
+
+#: static/js/upload-progress.js:53
+msgid "Summarizing document"
+msgstr "Đang tóm tắt tài liệu"
+
+#: static/js/upload-progress.js:54
+msgid "Indexing document"
+msgstr "Đang lập chỉ mục tài liệu"
+
+#: static/js/upload-progress.js:55
+msgid "Finalizing document"
+msgstr "Đang hoàn tất lưu tài liệu"
+
+#: static/js/upload-progress.js:90
+msgid "Document ready"
+msgstr "Tài liệu đã sẵn sàng"
+
+#: static/js/upload-progress.js:91
+msgid "Document saved; summary incomplete"
+msgstr "Đã lưu tài liệu, tóm tắt chưa hoàn tất"
+
+#: static/js/upload-progress.js:92
+msgid "Upload connection lost; the result is unknown."
+msgstr "Mất kết nối tải tài liệu; chưa xác định được kết quả."

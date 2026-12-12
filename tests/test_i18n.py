@@ -44,6 +44,8 @@ class InterfaceLanguageTests(unittest.TestCase):
         self.assertEqual(browser["No pending invitations."], "Không có lời mời đang chờ.")
         self.assertEqual(browser["Notifications: %(count)s pending invitations"], "Thông báo: %(count)s lời mời đang chờ")
         self.assertEqual(browser["Download image"], "Tải ảnh xuống")
+        self.assertEqual(browser["Summarizing document"], "Đang tóm tắt tài liệu")
+        self.assertEqual(browser["Document saved; summary incomplete"], "Đã lưu tài liệu, tóm tắt chưa hoàn tất")
         self.assertEqual(browser["Updated the role for %(name)s."], "Đã cập nhật quyền của %(name)s.")
         self.assertNotIn("Your Tit Chatbot verification code is: %(code)s", browser)
 

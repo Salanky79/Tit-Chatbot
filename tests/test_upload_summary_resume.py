@@ -21,7 +21,7 @@ from api import documents as api
 from services.documents import rag, summarization, summary_jobs
 from services.documents.summarization import SummaryResult
 from storage import conversations
-from tests.rag_support import MemoryRagStore
+from tests.rag_support import MemoryRagStore, upload_result
 
 
 class UploadSummaryResumeTests(unittest.TestCase):
@@ -62,7 +62,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
         self.addCleanup(summary_jobs.ensure_summary_indexes.cache_clear)
 
     def upload(self, text="Physics source with facts and equations. " * 500):
-        response = asyncio.run(api.upload_document(
+        response = asyncio.run(upload_result(
             Mock(), UploadFile(filename="physics.txt", file=io.BytesIO(text.encode())),
             self.thread, "false", self.project_id,
         ))

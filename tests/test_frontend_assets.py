@@ -39,7 +39,7 @@ class FrontendAssetTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             html = response.text
             paths = re.findall(r'(?:href|src)="(/static/[^"]+)"', html)
-            self.assertEqual(len(paths), 7 if page == "/" else 4, page)
+            self.assertEqual(len(paths), 8 if page == "/" else 4, page)
             for path in paths:
                 with self.subTest(path=path):
                     self.assertRegex(path, r'\?v=\d+$')

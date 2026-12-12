@@ -69,6 +69,11 @@ async def home(request: Request):
                 "processing": cfg.IMAGE_PROGRESS_PROCESSING,
                 "waitMax": cfg.IMAGE_PROGRESS_WAIT_MAX,
             },
+            "upload_progress_settings": {
+                "intervalMs": cfg.UPLOAD_PROGRESS_INTERVAL_MS,
+                "timeSeconds": cfg.UPLOAD_PROGRESS_TIME_SECONDS,
+                "stages": cfg.UPLOAD_PROGRESS_STAGES,
+            },
         } # gán các biến config, hằng số để JS frontend dùng
     )
 

@@ -18,7 +18,7 @@ from starlette.datastructures import UploadFile
 from services.documents import rag, summarization
 from services.llm.rag_embeddings import CheckedEmbeddings
 from services.documents.summarization import SummaryResult
-from tests.rag_support import MemoryRagStore
+from tests.rag_support import MemoryRagStore, upload_result
 
 
 class RagPipelineTests(unittest.TestCase):
@@ -249,7 +249,7 @@ class UploadPublicationTests(unittest.TestCase):
             def check_pending(*args):
                 self.assertEqual(rag.search_rag("q", "thread", "editor", project_id="p"), ([], False))
             register.side_effect = check_pending
-            response = asyncio.run(api.upload_document(Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")),
+            response = asyncio.run(upload_result(Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")),
                                                       "thread", "false", "p"))
             self.assertEqual(response.status_code, 200)
             self.assertEqual(len(rag.list_text_uploads("thread", "viewer", project_id="p")), 1)
@@ -266,7 +266,7 @@ class UploadPublicationTests(unittest.TestCase):
                 patch.object(api, "publish_document", side_effect=RuntimeError("publish failed")), \
                 patch.object(rag, "get_vectorstore", return_value=store), \
                 patch.object(rag, "summarize_documents", return_value=SummaryResult("summary")):
-            response = asyncio.run(api.upload_document(Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")),
+            response = asyncio.run(upload_result(Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")),
                                                       "thread", "false", ""))
             self.assertEqual(response.status_code, 500)
             self.assertEqual(store._collection.count(), 0)
@@ -289,7 +289,7 @@ class UploadPublicationTests(unittest.TestCase):
                 patch.object(rag, "discard_document_records", side_effect=RuntimeError("cleanup failed")), \
                 patch.object(rag, "summarize_documents", return_value=SummaryResult("summary")), \
                 self.assertLogs(rag.logger, level="ERROR"):
-            response = asyncio.run(api.upload_document(Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")),
+            response = asyncio.run(upload_result(Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")),
                                                       "thread", "false", ""))
             self.assertEqual(response.status_code, 500)
             self.assertEqual(len(list(Path(tmp).iterdir())), 1)
@@ -303,7 +303,7 @@ class UploadPublicationTests(unittest.TestCase):
                 patch.object(api, "get_conversation", return_value=None), \
                 patch.object(api, "create_or_update_conversation"), \
                 patch.object(rag, "summarize_documents", side_effect=RuntimeError("summary unavailable")):
-            response = asyncio.run(api.upload_document(Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")),
+            response = asyncio.run(upload_result(Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")),
                                                       "thread", "false", ""))
             self.assertEqual(response.status_code, 500)
             self.assertEqual(list(Path(tmp).iterdir()), [])
@@ -318,7 +318,7 @@ class UploadPublicationTests(unittest.TestCase):
                 patch.object(api, "get_membership", return_value={"role": "viewer"}), \
                 patch.object(api, "can_edit_project", return_value=False), \
                 patch.object(api, "add_document_to_rag") as index:
-            response = asyncio.run(api.upload_document(Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")),
+            response = asyncio.run(upload_result(Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")),
                                                       "thread", "false", "p"))
             self.assertEqual(response.status_code, 403)
             index.assert_not_called()

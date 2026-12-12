@@ -2100,32 +2100,52 @@
         if (attachment) {
             sendBtn.disabled = true;
             statusText.textContent = gettext("Uploading attachment...");
-            const uploadProgress = addToolProgress("File Upload");
+            const documentUpload = !isImageFile(attachment);
+            const uploadProgress = documentUpload
+                ? uploadTools.createProgress(chatContainer, attachment.name)
+                : addToolProgress("File Upload");
 
             try {
                 const formData = new FormData();
                 formData.append("file", attachment);
                 formData.append("thread_id", targetThreadId);
                 formData.append("is_temporary", isTemporaryChat ? "true" : "false");
-                if (activeProjectId) formData.append("project_id", activeProjectId);
+                if (targetProjectId) formData.append("project_id", targetProjectId);
 
                 const uploadResponse = await fetch("/api/upload", {
                     method: "POST",
                     body: formData
                 });
-                const uploadData = await uploadResponse.json();
+                const uploadData = documentUpload
+                    ? await uploadTools.readResponse(uploadResponse,
+                        event => uploadTools.updateProgress(uploadProgress, event), parseSSEPart)
+                    : await uploadResponse.json();
 
                 if (!uploadResponse.ok || !uploadData.success) {
                     throw new Error(uploadData.message || gettext("Upload failed."));
                 }
 
                 uploadResult = uploadData;
+                if (documentUpload) {
+                    uploadTools.finishProgress(uploadProgress, uploadData.status === "partial" ? "partial" : "completed");
+                }
                 await notionPanel.afterUpload(notionVersion, targetThreadId);
-                completeToolProgress(uploadProgress, "File Upload");
+                if (!documentUpload) {
+                    completeToolProgress(uploadProgress, "File Upload");
+                }
                 clearPendingAttachment();
             } catch (error) {
-                completeToolProgress(uploadProgress, "File Upload");
-                addMessage("assistant", "Upload failed: " + error.message);
+                if (documentUpload) {
+                    uploadTools.finishProgress(uploadProgress, error.uploadStatus || "interrupted");
+                } else {
+                    completeToolProgress(uploadProgress, "File Upload");
+                }
+                const uploadNotice = documentUpload && uploadResult
+                    ? uploadResult.message + "\n\n" + error.message
+                    : documentUpload && error.uploadStatus !== "error"
+                        ? gettext("Upload connection lost; the result is unknown.")
+                        : "Upload failed: " + error.message;
+                addMessage("assistant", uploadNotice);
                 sendBtn.disabled = false;
                 statusText.textContent = gettext("Ready");
                 return;
