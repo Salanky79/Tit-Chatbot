@@ -26,7 +26,7 @@ from services.documents import rag
 from services.documents.summarization import SummaryResult
 
 
-class RagWriterTests(unittest.TestCase):
+class RagGeneratorTests(unittest.TestCase):
     def setUp(self):
         self.directory = self.enterContext(tempfile.TemporaryDirectory())
         self.path = Path(self.directory) / "source.txt"
@@ -36,37 +36,42 @@ class RagWriterTests(unittest.TestCase):
         self.enterContext(patch.object(rag, "summarize_documents", return_value=SummaryResult("A summary.")))
         self.enterContext(patch.object(rag.cfg, "RAG_SCAN_BATCH_SIZE", 2))
 
-    def test_batches_report_only_committed_writes_and_never_complete_publication(self):
+    def test_batches_report_only_committed_writes(self):
         events = []
-        rag.add_document_to_rag(str(self.path), "chat", publish=False,
-                                writer=lambda event: events.append((event, self.store.add_documents.call_count)))
-        stages = [event["stage"] for event, _ in events]
-        self.assertEqual(stages[:4], ["reading", "splitting", "summarizing", "indexing"])
-        batches = [(event, writes) for event, writes in events if "completed_batches" in event]
-        self.assertGreater(len(batches), 1)
-        for number, (event, writes) in enumerate(batches, 1):
-            self.assertEqual(event["completed_batches"], number)
-            self.assertEqual(writes, number)
-        percentages = [event["percent"] for event, _ in events]
+        for event in rag.iter_document_ingestion(str(self.path), "chat", publish=False):
+            events.append(event)
+            if "completed_batches" in event:
+                self.assertEqual(event["completed_batches"], self.store.add_documents.call_count)
+        self.assertEqual([event["stage"] for event in events[:4]],
+                         ["reading", "splitting", "summarizing", "indexing"])
+        percentages = [event["percent"] for event in events]
         self.assertEqual(percentages, sorted(percentages))
         self.assertEqual(percentages[-1], 94)
-        self.assertNotIn(100, percentages)
 
     def test_failed_batch_is_not_counted_and_is_rolled_back(self):
         events = []
         self.store.add_documents.side_effect = RuntimeError("write failed")
         with patch.object(rag, "discard_document_records") as discard:
             with self.assertRaisesRegex(RuntimeError, "write failed"):
-                rag.add_document_to_rag(str(self.path), "chat", document_id="one", writer=events.append)
+                for event in rag.iter_document_ingestion(str(self.path), "chat", document_id="one"):
+                    events.append(event)
         discard.assert_called_once_with("one")
         self.assertFalse(any("completed_batches" in event for event in events))
 
-    def test_notification_failure_does_not_fail_ingestion(self):
-        with self.assertLogs(rag.logger, level="WARNING"):
-            result = rag.add_document_to_rag(str(self.path), "chat", publish=False,
-                                             writer=Mock(side_effect=RuntimeError("connection lost")))
+    def test_closing_after_a_written_batch_rolls_back_and_stops_next_batch(self):
+        events = rag.iter_document_ingestion(str(self.path), "chat", document_id="one", publish=False)
+        with patch.object(rag, "discard_document_records") as discard:
+            for event in events:
+                if "completed_batches" in event:
+                    break
+            events.close()
+        self.assertEqual(self.store.add_documents.call_count, 1)
+        discard.assert_called_once_with("one")
+
+    def test_non_streaming_wrapper_still_returns_dictionary(self):
+        result = rag.add_document_to_rag(str(self.path), "chat", publish=False)
         self.assertEqual(result["summary_status"], "completed")
-        self.assertGreater(self.store.add_documents.call_count, 0)
+        self.assertGreater(result["chunks"], 0)
 
 
 class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
@@ -85,13 +90,12 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(api, "get_membership", return_value={"role": "editor"}))
         self.enterContext(patch("api.dependencies._get_project_membership_impl", return_value={"role": "editor"}))
         self.can_edit = self.enterContext(patch.object(api, "can_edit_project", return_value=True))
-        self.index = self.enterContext(patch.object(api, "add_document_to_rag", side_effect=self.index_document))
+        self.index = self.enterContext(patch.object(api, "iter_document_ingestion", side_effect=self.index_document))
 
     @staticmethod
-    def index_document(*, writer=None, **kwargs):
-        if writer:
-            rag.write_upload_progress(writer, "reading")
-            rag.write_upload_progress(writer, "summarizing")
+    def index_document(**kwargs):
+        yield rag.document_progress("reading")
+        yield rag.document_progress("summarizing")
         return {"filename": "source.txt", "chunks": 2, "summary_status": "completed", "summary_text": "Summary."}
 
     async def upload(self, *, accept=None, project_id="", filename="source.txt"):
@@ -105,26 +109,13 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
         return [json.loads(part.removeprefix("data: ")) async for part in response.body_iterator
                 if part.startswith("data: ")]
 
-    async def test_progress_arrives_while_worker_is_running_and_complete_follows_publication(self):
-        release = threading.Event()
-
-        def index(**kwargs):
-            result = self.index_document(**kwargs)
-            if not release.wait(5):
-                raise TimeoutError("test did not release worker")
-            return result
-
-        self.index.side_effect = index
+    async def test_progress_is_lazy_and_complete_follows_publication(self):
         response = await self.upload()
         self.assertIsInstance(response, StreamingResponse)
         self.assertEqual(response.headers["x-accel-buffering"], "no")
-        iterator = response.body_iterator
-        try:
-            first = await asyncio.wait_for(anext(iterator), 2)
-            self.assertIn("upload_progress", first)
-            self.publish.assert_not_called()
-        finally:
-            release.set()
+        first = await anext(response.body_iterator)
+        self.assertIn("reading", first)
+        self.publish.assert_not_called()
         events = [json.loads(first.removeprefix("data: ")), *await self.collect(response)]
         self.assertIn("upload_complete", events[-1])
         self.publish.assert_called_once()
@@ -138,11 +129,13 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         events = await self.collect(response)
         self.assertTrue(events[-1]["upload_complete"]["success"])
-        self.assertTrue(callable(self.index.call_args.kwargs["writer"]))
+        self.assertNotIn("writer", self.index.call_args.kwargs)
 
     async def test_partial_retains_file_and_never_publishes(self):
-        self.index.return_value = {**self.index_document(), "summary_status": "partial"}
-        self.index.side_effect = None
+        def partial(**kwargs):
+            yield rag.document_progress("reading")
+            return {"filename": "source.txt", "chunks": 2, "summary_status": "partial", "summary_text": "Draft."}
+        self.index.side_effect = partial
         events = await self.collect(await self.upload())
         self.assertEqual(events[-1]["upload_partial"]["status"], "partial")
         self.publish.assert_not_called()
@@ -214,25 +207,30 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([len(ids) for ids in identities], [1, 1])
         self.assertTrue(identities[0].isdisjoint(identities[1]))
 
-    async def test_slow_consumer_keeps_terminal_event_when_progress_queue_fills(self):
+    async def test_closing_before_next_stage_does_not_continue_ingestion(self):
+        advanced = Mock()
         def index(**kwargs):
-            for _ in range(100):
-                kwargs["writer"]({"stage": "reading", "percent": 5})
-            return self.index_document()
-
+            yield rag.document_progress("reading")
+            advanced()
+            yield rag.document_progress("summarizing")
         self.index.side_effect = index
         response = await self.upload()
-        await asyncio.wait_for(asyncio.gather(*api._upload_tasks), 2)
-        events = await self.collect(response)
-        self.assertLessEqual(len(events), 32)
-        self.assertIn("upload_complete", events[-1])
+        response.upload_events.close()
+        advanced.assert_not_called()
+        self.publish.assert_not_called()
+        self.assertEqual(list(Path(self.directory).iterdir()), [])
 
-    async def test_accepted_file_is_processed_even_before_response_body_is_consumed(self):
+    async def test_closing_after_indexing_rolls_back_pending_document(self):
         response = await self.upload()
-        await asyncio.wait_for(asyncio.gather(*api._upload_tasks), 2)
-        self.publish.assert_called_once()
-        self.assertFalse(api._upload_tasks)
-        await self.collect(response)
+        while True:
+            frame = await anext(response.body_iterator)
+            if "finalizing" in frame:
+                break
+        response.upload_events.close()
+        self.discard.assert_called_once()
+        self.delete_jobs.assert_called_once()
+        self.publish.assert_not_called()
+        self.assertEqual(list(Path(self.directory).iterdir()), [])
 
     async def test_http_multipart_upload_streams_without_accept_and_preserves_early_errors(self):
         application = FastAPI()
@@ -251,47 +249,43 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(denied.headers["content-type"], "application/json")
             self.index.assert_not_called()
 
-    async def test_disconnect_still_finishes_publication_and_releases_task(self):
+    async def test_send_failure_closes_upload_and_removes_file(self):
+        response = await self.upload()
+        async def receive():
+            return {"type": "http.disconnect"}
+        async def send(message):
+            if message["type"] == "http.response.body":
+                raise OSError("client disconnected")
+        from starlette.requests import ClientDisconnect
+        with self.assertRaises(ClientDisconnect):
+            await response({"type": "http", "asgi": {"spec_version": "2.4"}}, receive, send)
+        self.publish.assert_not_called()
+        self.assertEqual(list(Path(self.directory).iterdir()), [])
+
+    async def test_disconnect_during_step_waits_then_rolls_back_without_next_stage(self):
+        entered = threading.Event()
         release = threading.Event()
-
+        next_stage = Mock()
         def index(**kwargs):
-            result = self.index_document(**kwargs)
+            yield rag.document_progress("reading")
+            entered.set()
             if not release.wait(5):
-                raise TimeoutError("test did not release worker")
-            return result
-
+                raise TimeoutError("test did not release step")
+            yield rag.document_progress("summarizing")
+            next_stage()
+            return {}
         self.index.side_effect = index
         response = await self.upload()
-        try:
-            await asyncio.wait_for(anext(response.body_iterator), 2)
-            await response.body_iterator.aclose()
-        finally:
+        async def receive():
+            await asyncio.to_thread(entered.wait, 2)
             release.set()
-        await asyncio.wait_for(asyncio.gather(*api._upload_tasks), 2)
-        self.publish.assert_called_once()
-        self.assertFalse(api._upload_tasks)
-
-    async def test_waiting_worker_sends_heartbeat(self):
-        release = threading.Event()
-
-        def index(**kwargs):
-            result = self.index_document(**kwargs)
-            if not release.wait(5):
-                raise TimeoutError("test did not release worker")
-            return result
-
-        self.index.side_effect = index
-        with patch.object(api.cfg, "UPLOAD_PROGRESS_HEARTBEAT_SECONDS", 0.01):
-            response = await self.upload()
-            try:
-                for _ in range(8):
-                    part = await asyncio.wait_for(anext(response.body_iterator), 2)
-                    if part.startswith(": keep-alive"):
-                        break
-                self.assertTrue(part.startswith(": keep-alive"))
-            finally:
-                release.set()
-            await self.collect(response)
+            return {"type": "http.disconnect"}
+        async def send(message):
+            pass
+        await response({"type": "http", "asgi": {"spec_version": "2.3"}}, receive, send)
+        next_stage.assert_not_called()
+        self.publish.assert_not_called()
+        self.assertEqual(list(Path(self.directory).iterdir()), [])
 
 
 class FrontendUploadProgressTests(unittest.TestCase):

@@ -1,7 +1,7 @@
 import config as cfg
 from pathlib import Path
 import logging
-from collections.abc import Callable
+from collections.abc import Generator
 from typing import Any
 import numpy as np
 from threading import RLock
@@ -95,23 +95,17 @@ def publish_document(document_id: str) -> None:
     collection.update(ids=rows["ids"], metadatas=[metadata])
 
 
-def write_upload_progress(writer: Callable[[dict], None] | None, stage: str,
-                          *, completed_batches: int = 0, total_batches: int = 0) -> None:
-    """Report completed work without making notification failures abort an upload."""
-    if writer is None:
-        return
+def document_progress(stage: str, *, completed_batches: int = 0, total_batches: int = 0) -> dict:
+    """Build one progress event from stage limits and successful batch writes."""
     limits = cfg.UPLOAD_PROGRESS_STAGES[stage]
     event = {"stage": stage, "percent": limits["start"]}
     if total_batches:
         event.update(completed_batches=completed_batches, total_batches=total_batches)
         event["percent"] += int((limits["ceiling"] - limits["start"]) * completed_batches / total_batches)
-    try:
-        writer(event)
-    except Exception:
-        logger.warning("Could not report document upload progress", exc_info=True)
+    return event
 
 
-def add_document_to_rag(
+def iter_document_ingestion(
     file_path: str,
     thread_id: str,
     user_id: str | None = None,
@@ -120,24 +114,23 @@ def add_document_to_rag(
     project_id: str | None = None,
     publish: bool = True,
     job_context: dict[str, str] | None = None,
-    writer: Callable[[dict], None] | None = None,
-) -> dict:
+) -> Generator[dict, None, dict]:
     """Auto-call the existing summarizer; retain quota-interrupted uploads."""
     document_id = document_id or str(uuid4())
-    write_upload_progress(writer, "reading")
+    yield document_progress("reading")
     raw_docs = _load_documents(file_path, thread_id, user_id=user_id)
     if not raw_docs:
         raise ValueError("No text could be extracted from this file.")
     base = _base_metadata(file_path, thread_id, user_id, project_id, document_id, "chunk")
     for doc in raw_docs:
         doc.metadata = {**base, "page": doc.metadata.get("page", 1)}
-    write_upload_progress(writer, "splitting")
+    yield document_progress("splitting")
     chunks = _split_documents(raw_docs)
     if not chunks:
         raise ValueError("File has content but could not be split into chunks.")
     store = None
     try:
-        write_upload_progress(writer, "summarizing")
+        yield document_progress("summarizing")
         summary = summarize_documents(chunks, job_context=job_context)
         if not summary.text.strip():
             raise ValueError("The document summary is empty.")
@@ -146,17 +139,17 @@ def add_document_to_rag(
         summary_doc = Document(page_content=summary.text if summary.status == "completed" else "", metadata={
             **base, "record_type": "summary", "ready": False,
         })
-        write_upload_progress(writer, "indexing")
+        yield document_progress("indexing")
         store = get_vectorstore()
         records = [*chunks, summary_doc]
         total_batches = (len(records) + cfg.RAG_SCAN_BATCH_SIZE - 1) // cfg.RAG_SCAN_BATCH_SIZE
         for start in range(0, len(records), cfg.RAG_SCAN_BATCH_SIZE):
             store.add_documents(records[start:start + cfg.RAG_SCAN_BATCH_SIZE])
-            write_upload_progress(writer, "indexing", total_batches=total_batches,
-                                  completed_batches=start // cfg.RAG_SCAN_BATCH_SIZE + 1)
+            yield document_progress("indexing", total_batches=total_batches,
+                                    completed_batches=start // cfg.RAG_SCAN_BATCH_SIZE + 1)
         if publish and summary.status == "completed":
             publish_document(document_id)
-    except Exception as exc:
+    except (Exception, GeneratorExit) as exc:
         try:
             if store is not None:
                 discard_document_records(document_id)
@@ -173,6 +166,16 @@ def add_document_to_rag(
         "summary_status": summary.status,
         "summary_text": summary.text,
     }
+
+
+def add_document_to_rag(file_path: str, thread_id: str, user_id: str | None = None, **options) -> dict:
+    """Keep the non-streaming Python interface for existing callers."""
+    events = iter_document_ingestion(file_path, thread_id, user_id, **options)
+    while True:
+        try:
+            next(events)
+        except StopIteration as done:
+            return done.value
 
 
 def _scope_candidates(thread_id: str, user_id: str | None, project_id: str | None,

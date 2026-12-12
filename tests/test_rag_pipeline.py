@@ -317,7 +317,7 @@ class UploadPublicationTests(unittest.TestCase):
                 patch.object(api, "get_project", return_value={"id": "p"}), \
                 patch.object(api, "get_membership", return_value={"role": "viewer"}), \
                 patch.object(api, "can_edit_project", return_value=False), \
-                patch.object(api, "add_document_to_rag") as index:
+                patch.object(api, "iter_document_ingestion") as index:
             response = asyncio.run(upload_result(Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")),
                                                       "thread", "false", "p"))
             self.assertEqual(response.status_code, 403)

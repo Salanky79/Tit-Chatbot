@@ -140,7 +140,6 @@ RAG_SCAN_BATCH_SIZE = _env_int("RAG_SCAN_BATCH_SIZE", 256, 1)
 # Upload percentages estimate work within a stage; only publication reaches 100.
 UPLOAD_PROGRESS_INTERVAL_MS = 500
 UPLOAD_PROGRESS_TIME_SECONDS = 45
-UPLOAD_PROGRESS_HEARTBEAT_SECONDS = 15
 UPLOAD_PROGRESS_STAGES = {
     "reading": {"start": 5, "ceiling": 19},
     "splitting": {"start": 20, "ceiling": 29},
