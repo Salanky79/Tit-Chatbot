@@ -175,7 +175,7 @@ documents, cross_thread = search_rag(query, thread_id, user_id)
 context = prepare_rag_context(query, documents, model_name, cross_thread=cross_thread)
 ```
 
-Nếu request đã chỉ định file hoặc `document_id`, bỏ ngưỡng chọn tài liệu nhưng vẫn yêu cầu đúng phạm vi và trạng thái sẵn sàng; các chunk vẫn phải đạt ngưỡng riêng. Tool ưu tiên ID file đính kèm trong request để tránh chọn nhầm lần upload.
+Nếu request đã chỉ định file, `document_id` hoặc danh sách `document_ids`, bỏ ngưỡng chọn tài liệu nhưng vẫn yêu cầu đúng phạm vi và trạng thái sẵn sàng; các chunk vẫn phải đạt ngưỡng riêng. Tool ưu tiên ID file đính kèm trong request để tránh chọn nhầm lần upload. Danh sách nhiều attachment được resolve theo user/Project/chat trước khi chạy agent; tìm kiếm chỉ dùng các ID tài liệu text trong lượt đó. Xem [chọn nhiều ảnh/tài liệu và vòng đời lượt gửi](multi-file-attachments.md).
 
 ### Fallback
 

@@ -10,6 +10,7 @@ _current_user_id: ContextVar[str] = ContextVar("current_user_id", default="")
 _current_model_name: ContextVar[str] = ContextVar("current_model_name", default="")
 _attachment_document_id: ContextVar[str] = ContextVar("attachment_document_id", default="")
 _current_attachment_source: ContextVar[str] = ContextVar("current_attachment_source", default="")
+_current_attachments: ContextVar[tuple[dict[str, str], ...]] = ContextVar("current_attachments", default=())
 _current_project_id: ContextVar[str] = ContextVar("current_project_id", default="")
 _current_project_chat_enabled: ContextVar[bool] = ContextVar("current_project_chat_enabled", default=False)
 _current_project_instructions: ContextVar[str] = ContextVar("current_project_instructions", default="")
@@ -37,6 +38,20 @@ def set_current_attachment_source(source: str | None, document_id: str | None = 
     """Identify the upload attached to this request, without changing access scope."""
     _current_attachment_source.set(source or "")
     _attachment_document_id.set(document_id or "")
+    _current_attachments.set(())
+
+
+def set_current_attachments(attachments: list[dict[str, str]]) -> None:
+    """Keep this turn's verified uploads; retain the legacy single-upload getters."""
+    _current_attachments.set(tuple(dict(item) for item in attachments))
+    single = attachments[0] if len(attachments) == 1 else {}
+    _current_attachment_source.set(single.get("source", ""))
+    _attachment_document_id.set(single.get("document_id", ""))
+
+
+def get_current_attachments(kind: str | None = None) -> list[dict[str, str]]:
+    """Return copies so tools cannot mutate another consumer's request context."""
+    return [dict(item) for item in _current_attachments.get() if kind is None or item["kind"] == kind]
 
 
 def get_attachment_document_id() -> str:

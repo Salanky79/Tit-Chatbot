@@ -1538,6 +1538,15 @@
         }
         .attachment-row[hidden] { display: none !important; }
 
+        #attachmentPreview {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            min-width: 0;
+            width: 100%;
+        }
+        #attachmentPreview[hidden] { display: none !important; }
+
         .attachment-preview {
             display: inline-flex;
             align-items: center;

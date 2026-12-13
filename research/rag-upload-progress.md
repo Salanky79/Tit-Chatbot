@@ -36,6 +36,8 @@ Upload ảnh chỉ có `saving`, `indexing`, và `registering` nếu thuộc Pro
 
 ## API và sự kiện
 
+Giao diện cho phép chọn nhiều ảnh/tài liệu trong một lượt gửi, upload tuần tự qua các request riêng và chỉ gửi câu hỏi chung khi tất cả completed. Mỗi request vẫn xử lý một tệp với contract bên dưới. Xem [danh sách đính kèm, xử lý lỗi/partial và phạm vi truy xuất](multi-file-attachments.md).
+
 Form giữ nguyên: `file`, `thread_id`, `is_temporary`, `project_id`. Sau kiểm tra thành công, response là HTTP 200, `Content-Type: text/event-stream`, `Cache-Control: no-store`, `X-Accel-Buffering: no`.
 
 ```text

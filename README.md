@@ -836,6 +836,7 @@ Tit-Chatbot/
 
 ### 9.3. Tải lên tài liệu & Hình ảnh (User-Isolated)
 - **`POST /upload`**:
+  - **Nhiều tệp trong một lượt:** Chọn đồng thời nhiều ảnh/tài liệu, bỏ riêng từng tệp trước khi gửi. Frontend upload lần lượt bằng các request riêng và gửi một câu hỏi chung sau khi tất cả completed; lỗi/partial dừng lượt, giữ câu hỏi và các tệp đã hoàn tất. Xem [luồng và giới hạn nhiều tệp đính kèm](research/multi-file-attachments.md).
   - **Form Data:** `file` (File), `thread_id` (str).
   - **Xử lý:** Kiểm tra định dạng (PDF, DOCX, TXT, MD, PY, CSV, JPG, PNG, WEBP). Lưu file vào `uploads/`. Tự động gắn nhãn `user_id` vào metadata của vectorstore và bộ nhớ ảnh.
   - **Phản hồi SSE:** báo bắt đầu từng stage bằng `{"stage": "summarizing", "percent": 30}`; mốc % lấy từ `config.RAG_UPLOAD_STAGE_PERCENT`. Frontend tăng % ước lượng giữa các mốc, hiển thị `≈`, theo `UPLOAD_PROGRESS_INTERVAL_MS`/`UPLOAD_PROGRESS_TIME_SECONDS`. Kết thúc bằng `{"result": {"success": true, "status": "completed", "percent": 100, ...}}`. Chỉ completed đạt 100%; partial/lỗi dừng timer và giữ % đang hiện, lỗi kiểm tra trước stream vẫn trả HTTP lỗi và JSON. Xem [cấu hình, contract và giới hạn upload](research/rag-upload-progress.md).

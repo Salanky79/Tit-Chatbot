@@ -17,7 +17,9 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Stre
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
-from agent_tools.context import set_current_attachment_source
+from agent_tools.context import set_current_attachment_source, set_current_attachments
+from services.documents.rag import resolve_chat_attachments
+from starlette.concurrency import run_in_threadpool
 from services.integrations import plugin_actions
 from storage import plugins as plugin_store
 from plugins.notion import PluginError
@@ -267,10 +269,13 @@ def _apply_chat_context(
     personalization: dict[str, Any] | None,
     attachment_source: str = "",
     attachment_document_id: str = "",
+    attachments: list[dict[str, str]] | None = None,
 ) -> None:
     """Thiết lập toàn bộ ContextVar cho request chat hiện tại."""
     set_current_thread_id(thread_id)
     set_current_attachment_source(attachment_source, attachment_document_id)
+    if attachments is not None:
+        set_current_attachments(attachments)
     set_current_user_id(user_id or "")
     set_current_model_name(selected_model)
     set_current_language(user_lang)
@@ -300,6 +305,7 @@ def _chat_event_generator(
     attachment_source: str = "",
     attachment_document_id: str = "",
     plugin_runtime: plugin_actions.Runtime | None = None,
+    attachments: list[dict[str, str]] | None = None,
 ) -> Iterator[str]:
     """Stream câu trả lời và giữ ContextVar xuyên suốt mọi lần yield qua threadpool."""
 
@@ -318,6 +324,7 @@ def _chat_event_generator(
         personalization=personalization,
         attachment_source=attachment_source,
         attachment_document_id=attachment_document_id,
+        attachments=attachments,
     )
 
     final_answer = "" #tích lũy câu trả lời cuối cùng để lưu vào DB, reasoning sẽ không lưu vào DB
@@ -469,6 +476,16 @@ async def chat_stream(request: Request):
     attachment_document_id = data.get("attachment_document_id") or ""
     if not isinstance(attachment_source, str) or not isinstance(attachment_document_id, str):
         return JSONResponse({"error": gettext("Invalid attachment source.")}, status_code=400)
+    attachments = data.get("attachments")
+    if attachments is not None and (
+        not isinstance(attachments, list) or any(
+            not isinstance(item, dict)
+            or not isinstance(item.get("document_id"), str) or not item["document_id"].strip()
+            or not isinstance(item.get("source", ""), str)
+            for item in attachments
+        )
+    ):
+        return JSONResponse({"error": gettext("Invalid attachment source.")}, status_code=400)
     thread_id = data.get("thread_id", cfg.DEFAULT_THREAD_ID)
     selected_model = normalize_model_name(data.get("model", cfg.CHAT_MODEL))
 
@@ -510,6 +527,14 @@ async def chat_stream(request: Request):
             return JSONResponse({"error": gettext("This conversation is not part of that project.")}, status_code=403)
         project_instructions = project.get("instructions", "")
         project_context = build_project_context(project_id, thread_id, user_message)
+
+    if attachments is not None:
+        try:
+            attachments = await run_in_threadpool(
+                resolve_chat_attachments, attachments, thread_id, user_id, project_id,
+            )
+        except ValueError:
+            return JSONResponse({"error": gettext("An attachment is unavailable or not ready in this conversation.")}, status_code=400)
 
     is_temporary = bool(data.get("is_temporary", False)) #temporary chat
     if project_id and is_temporary:
@@ -556,6 +581,7 @@ async def chat_stream(request: Request):
         personalization=personalization,
         attachment_source=attachment_source,
         attachment_document_id=attachment_document_id,
+        attachments=attachments,
     )
 
     return StreamingResponse(
@@ -574,6 +600,7 @@ async def chat_stream(request: Request):
             personalization=personalization,
             attachment_source=attachment_source,
             attachment_document_id=attachment_document_id,
+            attachments=attachments,
         ), # trả lại từng phần token và reasoning cho frontend qua SSE
         media_type="text/event-stream",
         headers={

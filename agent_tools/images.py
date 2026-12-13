@@ -13,8 +13,9 @@ import config as cfg
 from agent_tools.context import (
     get_attachment_document_id, get_current_attachment_source, get_current_project_id,
     get_current_thread_id, get_current_user_id,
+    get_current_attachments,
 )
-from agent_tools.documents import _select_uploaded_name
+from agent_tools.documents import _prefer_attached_uploads, _select_uploaded_name
 from services.localization.i18n import gettext
 from services.images.image_generation import check_image_permissions, generate_or_edit_image, save_generated_image
 from services.documents.rag import get_image_record, list_uploaded_images
@@ -27,8 +28,13 @@ def _resolve_image(filename: str, state: dict) -> dict:
     thread_id, user_id = get_current_thread_id(), get_current_user_id()
     scope = {"user_id": user_id, "project_id": get_current_project_id() or None}
     requested = filename.strip().strip('"\'')
+    attachments = get_current_attachments("image")
     if not requested:
         document_id = get_attachment_document_id()
+        if len(attachments) > 1:
+            raise ValueError(gettext("Specify which image to edit, or attach the intended image."))
+        if attachments:
+            document_id = attachments[0]["document_id"]
         if not document_id:
             for message in reversed(state.get("messages", [])):
                 artifact = getattr(message, "artifact", None)
@@ -43,8 +49,12 @@ def _resolve_image(filename: str, state: dict) -> dict:
                 raise ValueError(gettext("The selected image is no longer available in this scope."))
             return image
     images = list_uploaded_images(thread_id, **scope)
+    images = _prefer_attached_uploads(images, requested, attachments)
     names = [image["source"] for image in images]
-    selected, _ = _select_uploaded_name(names, requested, attached_source=get_current_attachment_source())
+    selected, _ = _select_uploaded_name(
+        names, requested, attached_source=get_current_attachment_source(),
+        attached_sources=[item["source"] for item in attachments] if attachments else None,
+    )
     candidates = [image for image in images if image["source"] == selected] if selected else []
     if len(candidates) != 1:
         raise ValueError(gettext("Specify which image to edit, or attach the intended image."))

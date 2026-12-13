@@ -13,6 +13,7 @@ from agent_tools.context import (
     SUMMARY_RESULT_PREFIX_VI,
     get_current_attachment_source,
     get_attachment_document_id,
+    get_current_attachments,
     get_current_model_name as _get_current_model_name,
     get_current_project_id as _get_current_project_id,
     get_current_thread_id as _get_current_thread_id,
@@ -63,13 +64,18 @@ def search_uploaded_documents(query: str) -> str:
     Use this tool ONLY to answer specific factual questions or retrieve
     relevant excerpts from an uploaded PDF, DOCX, TXT, Markdown, CSV, or Python file.
     """
+    attachments = get_current_attachments()
+    if attachments:
+        filters = {"document_ids": [item["document_id"] for item in attachments if item["kind"] == "file"]}
+    else:
+        filters = {"source": get_current_attachment_source() or None,
+                   "document_id": get_attachment_document_id() or None}
     documents, cross_thread = search_rag(
         query=query,
         thread_id=get_current_thread_id(),
         user_id=get_current_user_id() or None,
         project_id=get_current_project_id() or None,
-        source=get_current_attachment_source() or None,
-        document_id=get_attachment_document_id() or None,
+        **filters,
     )
     return prepare_rag_context(query, documents, get_current_model_name(), cross_thread=cross_thread)
 
@@ -89,8 +95,21 @@ def _clean_source_name(name: str) -> str:
     return " ".join(cleaned.replace("_", " ").split()).strip().casefold()
 
 
+def _prefer_attached_uploads(
+    records: list[dict], requested: str, attachments: list[dict[str, str]],
+) -> list[dict]:
+    """Disambiguate current uploads by ID while allowing an explicitly older source."""
+    if attachments and (not requested or any(
+        _clean_source_name(requested) == _clean_source_name(item["source"]) for item in attachments
+    )):
+        ids = {item["document_id"] for item in attachments}
+        return [record for record in records if record.get("document_id") in ids]
+    return records
+
+
 def _select_uploaded_name(
-    names: list[str], requested: str, *, attached_source: str = ""
+    names: list[str], requested: str, *, attached_source: str = "",
+    attached_sources: list[str] | None = None,
 ) -> tuple[str | None, list[str]]:
     """Select an uploaded source, returning ambiguous matches when necessary."""
     # This preference is only valid within the sources the caller may access.
@@ -98,6 +117,13 @@ def _select_uploaded_name(
     exact_matches = [name for name in names if name.casefold() == requested.casefold()]
     if len(exact_matches) == 1:
         return exact_matches[0], []
+    if attached_sources is not None:
+        current = [name for name in names if name in attached_sources]
+        if not requested:
+            return (current[0], []) if len(current) == 1 else (None, current)
+        matches = [name for name in current if _clean_source_name(name) == _clean_source_name(requested)]
+        if matches:
+            return (matches[0], []) if len(matches) == 1 else (None, matches)
     if attached_source and (
         not requested or _clean_source_name(requested) == _clean_source_name(attached_source)
     ):
@@ -139,7 +165,9 @@ def summarize_uploaded_document(filename: str = "", target_language: str = cfg.S
     Pass its exact filename when it is named or clearly identified in the
     conversation. If only one file is uploaded, an empty filename selects that
     file. If several files exist and the user has not identified one, call with
-    an empty filename to return a clarification request. Never combine files.
+    an empty filename to return a clarification request. If the user explicitly
+    requests summaries of several files, call this tool separately for each exact
+    source filename in the current attachments. Never merge their source chunks.
 
     Pass target_language:
     - 'auto' (default): Keep the document's original language (e.g., English file -> English summary, Vietnamese file -> Vietnamese summary).
@@ -168,6 +196,9 @@ def _summarize_upload(filename: str, target_language: str) -> SummaryResult:
         uploads = list_text_uploads(thread_id, **scope)
         sources = sorted(set(uploads.values()), key=str.casefold)
         attachment_id = get_attachment_document_id()
+        attachments = get_current_attachments("file")
+        if len(attachments) == 1:
+            attachment_id = attachments[0]["document_id"]
         attached = uploads.get(attachment_id, "") if attachment_id else get_current_attachment_source()
         if not sources:
             return SummaryResult("No uploaded documents were found in this conversation or your account.", "clarification")
@@ -178,6 +209,7 @@ def _summarize_upload(filename: str, target_language: str) -> SummaryResult:
             return SummaryResult("The attached document is no longer available in this conversation.", "clarification")
         selected, matches = _select_uploaded_name(
             sources, requested, attached_source=attached,
+            attached_sources=[item["source"] for item in attachments] if attachments else None,
         )
         if selected is None:
             if matches:
@@ -186,6 +218,10 @@ def _summarize_upload(filename: str, target_language: str) -> SummaryResult:
             available = ", ".join(f'"{source}"' for source in sources)
             return SummaryResult(f'No uploaded file named "{requested}" was found. Available files: {available}.', "clarification")
         ids = [doc_id for doc_id, source in uploads.items() if source == selected]
+        attached_ids = {item["document_id"] for item in attachments}
+        current_ids = [doc_id for doc_id in ids if doc_id in attached_ids]
+        if current_ids:
+            ids = current_ids
         if attachment_id in ids:
             document_id = attachment_id
         elif len(ids) == 1:
@@ -234,20 +270,24 @@ def analyze_uploaded_image(question: str, filename: str = "") -> str:
     Use for image descriptions, visual questions, charts, diagrams, or text/OCR
     in an uploaded image. Pass the image filename when named or clearly
     identified. An empty filename selects the only uploaded image; when several
-    images exist, ask which one instead of combining or guessing.
+    images exist, ask which one instead of guessing. For a question explicitly
+    about several images, call separately for each exact attached source filename.
     """
     user_id = get_current_user_id() or None
     images = list_uploaded_images(
         get_current_thread_id(), user_id=user_id,
         project_id=get_current_project_id() or None,
     )
+    requested = (filename or "").strip().strip('"\'')
+    attachments = get_current_attachments("image")
+    images = _prefer_attached_uploads(images, requested, attachments)
     if not images:
         return "No uploaded images were found in this conversation or your account. Upload a JPG, PNG, or WEBP image first."
 
-    requested = (filename or "").strip().strip('"\'')
     image_names = [image["source"] for image in images]
     selected_name, matches = _select_uploaded_name(
         image_names, requested, attached_source=get_current_attachment_source(),
+        attached_sources=[item["source"] for item in attachments] if attachments else None,
     )
     if selected_name is None:
         if matches:

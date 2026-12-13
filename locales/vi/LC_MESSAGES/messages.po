@@ -2807,3 +2807,7 @@ msgstr "Đang tải lời mời…"
 #: static/js/notifications.js:104
 msgid "No pending invitations."
 msgstr "Không có lời mời đang chờ."
+
+#: api/chat.py
+msgid "An attachment is unavailable or not ready in this conversation."
+msgstr "Một tệp đính kèm không còn khả dụng hoặc chưa sẵn sàng trong cuộc trò chuyện này."

@@ -322,7 +322,7 @@
         statusObserver.observe(statusText, { childList: true, characterData: true, subtree: true });
     }
 
-    let pendingFile = null;
+    let pendingFiles = [];
     let isTemporaryChat = false;
     let threadId = localStorage.getItem("thread_id");
     let activeProjectId = localStorage.getItem("active_project_id") || "";
@@ -578,11 +578,11 @@
     }
 
     function openFilePicker() {
-        document.getElementById("fileInput").click();
+        if (!sendBtn.disabled) document.getElementById("fileInput").click();
     }
 
     function clearPendingAttachment() {
-        pendingFile = null;
+        pendingFiles = [];
         const fileInput = document.getElementById("fileInput");
         if (fileInput) fileInput.value = "";
         const preview = document.getElementById("attachmentPreview");
@@ -596,39 +596,50 @@
         }
     }
 
-    function showPendingAttachment(file) {
+    function showPendingAttachments() {
         const row = document.getElementById("attachmentRow");
         const preview = document.getElementById("attachmentPreview");
         if (!preview) return;
-
         preview.innerHTML = "";
+        for (const entry of pendingFiles) {
+            const file = entry.file;
+            const chip = document.createElement("div");
+            chip.className = "attachment-preview";
+            const isImg = isImageFile(file);
+            const iconSvg = isImg
+                ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ff8a94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`
+                : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ff8a94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>`;
 
-        const isImg = isImageFile(file);
-        const iconSvg = isImg
-            ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ff8a94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`
-            : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ff8a94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>`;
+            const icon = document.createElement("span");
+            icon.className = "attachment-icon";
+            icon.innerHTML = iconSvg;
 
-        const icon = document.createElement("span");
-        icon.className = "attachment-icon";
-        icon.innerHTML = iconSvg;
+            const name = document.createElement("span");
+            name.className = "attachment-name";
+            name.textContent = gettext("Attached: %(file)s", {file: file.name});
+            name.title = file.name;
+            if (entry.result || entry.error) {
+                const state = entry.error ? gettext("Upload failed.")
+                    : entry.result.status === "completed" ? gettext("Upload completed.") : gettext("Upload paused.");
+                name.textContent += ` — ${state}`;
+            }
 
-        const name = document.createElement("span");
-        name.className = "attachment-name";
-        name.textContent = gettext("Attached: %(file)s", {file: file.name});
-        name.title = file.name;
+            const remove = document.createElement("button");
+            remove.className = "remove-attachment";
+            remove.type = "button";
+            remove.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+            remove.title = gettext("Remove attachment");
+            remove.onclick = () => {
+                if (sendBtn.disabled) return;
+                pendingFiles = pendingFiles.filter(item => item !== entry);
+                showPendingAttachments();
+            };
 
-        const remove = document.createElement("button");
-        remove.className = "remove-attachment";
-        remove.type = "button";
-        remove.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
-        remove.title = gettext("Remove attachment");
-        remove.onclick = clearPendingAttachment;
-
-        preview.append(icon, name, remove);
-        preview.hidden = false;
-        if (row) {
-            row.hidden = false;
+            chip.append(icon, name, remove);
+            preview.append(chip);
         }
+        preview.hidden = pendingFiles.length === 0;
+        if (row) row.hidden = preview.hidden;
     }
 
     function isImageFile(file) {
@@ -2171,29 +2182,25 @@
         if (sendBtn.disabled) return;
 
         let message = messageInput.value.trim();
-        const attachment = pendingFile;
+        const attachments = pendingFiles.slice();
         const targetThreadId = threadId;
         const targetProjectId = activeProjectId;
         const targetUserId = currentUser?.id;
         const notionVersion = notionPanel.version();
 
-        if (!message && !attachment) return;
+        if (!message && !attachments.length) return;
 
         if (isDictating) {
             stopDictation();
         }
 
         const selectedModel = modelSelect ? modelSelect.value : "openai/gpt-oss-20b";
-        let uploadResult = null;
+        const uploadResults = [];
+        const isCurrentUpload = () => threadId === targetThreadId && activeProjectId === targetProjectId
+            && currentUser?.id === targetUserId;
 
-        if (attachment) {
+        if (attachments.length) {
             sendBtn.disabled = true;
-            statusText.textContent = gettext("Uploading attachment...");
-            const uploadProgress = addToolProgress("File Upload");
-            uploadProgress.text.textContent = statusText.textContent;
-            uploadProgress.text.setAttribute("aria-live", "polite");
-            const isCurrentUpload = () => threadId === targetThreadId && activeProjectId === targetProjectId
-                && currentUser?.id === targetUserId;
             const stages = {
                 saving: gettext("Saving file..."),
                 extracting: gettext("Reading document / OCR..."),
@@ -2204,57 +2211,81 @@
                 publishing: gettext("Making document ready to search...")
             };
 
-            try {
-                const formData = new FormData();
-                formData.append("file", attachment);
-                formData.append("thread_id", targetThreadId);
-                formData.append("is_temporary", isTemporaryChat ? "true" : "false");
-                if (targetProjectId) formData.append("project_id", targetProjectId);
-
-                const uploadResponse = await fetch("/api/upload", {
-                    method: "POST",
-                    body: formData
-                });
-                uploadResult = await readUploadStream(uploadResponse, (stage, percent) => {
-                    if (!isCurrentUpload() || !stages[stage]) return;
-                    updateUploadProgress(uploadProgress, stages[stage], percent, isCurrentUpload);
-                });
+            for (const entry of attachments) {
                 if (!isCurrentUpload()) { sendBtn.disabled = false; return; }
-                finishUploadProgress(uploadProgress, uploadResult.status, uploadResult.percent);
-                await notionPanel.afterUpload(notionVersion, targetThreadId);
-                if (!isCurrentUpload()) { sendBtn.disabled = false; return; }
-                clearPendingAttachment();
-            } catch (error) {
-                finishUploadProgress(uploadProgress, "error");
-                if (isCurrentUpload()) {
-                    addMessage("assistant", gettext("Upload failed: %(message)s", {message: error.message}));
+                if (entry.error || entry.result?.status === "partial") {
+                    addMessage("assistant", entry.error || entry.result.message);
                     statusText.textContent = gettext("Ready");
+                    sendBtn.disabled = false;
+                    return;
                 }
-                sendBtn.disabled = false;
-                return;
-            } finally {
-                clearInterval(uploadProgress.timer);
-                uploadProgress.timer = null;
+                if (entry.result?.status === "completed") {
+                    uploadResults.push(entry.result);
+                    continue;
+                }
+                const attachment = entry.file;
+                statusText.textContent = gettext("Uploading attachment...");
+                const uploadProgress = addToolProgress(`File Upload — ${attachment.name}`);
+                uploadProgress.text.textContent = statusText.textContent;
+                uploadProgress.text.setAttribute("aria-live", "polite");
+                try {
+                    const formData = new FormData();
+                    formData.append("file", attachment);
+                    formData.append("thread_id", targetThreadId);
+                    formData.append("is_temporary", isTemporaryChat ? "true" : "false");
+                    if (targetProjectId) formData.append("project_id", targetProjectId);
+                    const uploadResponse = await fetch("/api/upload", {method: "POST", body: formData});
+                    const result = await readUploadStream(uploadResponse, (stage, percent) => {
+                        if (!isCurrentUpload() || !stages[stage]) return;
+                        updateUploadProgress(uploadProgress, stages[stage], percent, isCurrentUpload);
+                    });
+                    if (!isCurrentUpload()) { sendBtn.disabled = false; return; }
+                    entry.result = result;
+                    finishUploadProgress(uploadProgress, result.status, result.percent);
+                    showPendingAttachments();
+                    await notionPanel.afterUpload(notionVersion, targetThreadId);
+                    if (!isCurrentUpload()) { sendBtn.disabled = false; return; }
+                    if (result.status === "partial") {
+                        addMessage("user", `📎 ${attachment.name}`, activeProjectId ? (currentUser?.full_name || currentUser?.username || "") : "");
+                        addMessage("assistant", result.message);
+                        statusText.textContent = gettext("Ready");
+                        sendBtn.disabled = false;
+                        return;
+                    }
+                    uploadResults.push(result);
+                } catch (error) {
+                    finishUploadProgress(uploadProgress, "error");
+                    if (isCurrentUpload()) {
+                        entry.error = error.message;
+                        showPendingAttachments();
+                        addMessage("assistant", gettext("Upload failed: %(message)s", {message: error.message}));
+                        statusText.textContent = gettext("Ready");
+                    }
+                    sendBtn.disabled = false;
+                    return;
+                } finally {
+                    clearInterval(uploadProgress.timer);
+                    uploadProgress.timer = null;
+                }
             }
+            clearPendingAttachment();
         }
 
-        if (attachment && (!message || uploadResult.status === "partial")) {
-            addMessage("user", `📎 ${attachment.name}`, activeProjectId ? (currentUser?.full_name || currentUser?.username || "") : "");
-            addMessage("assistant", uploadResult.message);
+        const attachmentNames = attachments.map(entry => `📎 ${entry.file.name}`).join("\n");
+        if (attachments.length && !message) {
+            addMessage("user", attachmentNames, activeProjectId ? (currentUser?.full_name || currentUser?.username || "") : "");
+            addMessage("assistant", uploadResults.map(result => result.message).join("\n\n"));
             sendBtn.disabled = false;
             statusText.textContent = gettext("Ready");
-            if (!isTemporaryChat) {
-                await loadConversations();
-            }
+            if (!isTemporaryChat) await loadConversations();
             return;
         }
 
-        const fileKind = attachment && isImageFile(attachment) ? "image" : "file";
-        const submittedMessage = attachment
-            ? `${message}\n\n[Attached ${fileKind}: ${attachment.name}]`
-            : message;
-
-        addMessage("user", attachment ? `${message}\n\n📎 ${attachment.name}` : message, activeProjectId ? (currentUser?.full_name || currentUser?.username || "") : "");
+        const markers = attachments.map((entry, index) =>
+            `[Attached ${isImageFile(entry.file) ? "image" : "file"}: ${uploadResults[index].source}]`).join("\n");
+        const submittedMessage = attachments.length ? `${message}\n\n${markers}` : message;
+        addMessage("user", attachments.length ? `${message}\n\n${attachmentNames}` : message,
+            activeProjectId ? (currentUser?.full_name || currentUser?.username || "") : "");
 
         messageInput.value = "";
         messageInput.style.height = "auto";
@@ -2410,8 +2441,9 @@
                 body: JSON.stringify({
                     message: submittedMessage,
                     thread_id: targetThreadId,
-                    attachment_source: uploadResult?.source || null,
-                    attachment_document_id: uploadResult?.document_id || null,
+                    attachments: uploadResults.map(result => ({document_id: result.document_id, source: result.source})),
+                    attachment_source: uploadResults.length === 1 ? uploadResults[0].source : null,
+                    attachment_document_id: uploadResults.length === 1 ? uploadResults[0].document_id : null,
                     model: selectedModel,
                     is_temporary: isTemporaryChat,
                     project_id: targetProjectId || null,
@@ -2511,12 +2543,12 @@
     async function uploadFile() {
         const fileInput = document.getElementById("fileInput");
 
-        if (!fileInput.files.length) {
+        if (sendBtn.disabled || !fileInput.files.length) {
             return;
         }
 
-        pendingFile = fileInput.files[0];
-        showPendingAttachment(pendingFile);
+        pendingFiles.push(...Array.from(fileInput.files, file => ({file, result: null})));
+        showPendingAttachments();
         fileInput.value = "";
     }
 

@@ -26,6 +26,9 @@ class FrontendAssetTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('/static/css/chat.css', response.text)
         self.assertIn('/static/js/chat.js', response.text)
+        picker = re.search(r'<input\b[^>]*\bid="fileInput"[^>]*>', response.text)[0]
+        self.assertIn("multiple", picker)
+        self.assertIn(".pdf,.docx,.txt,.md,.py,.csv,.jpg,.jpeg,.png,.webp", picker)
         self.assertIn('id="notificationButton"', response.text)
         self.assertLess(response.text.index('/static/js/notifications.js'), response.text.index('/static/js/chat.js'))
         self.assertIn('id="pluginsDialog"', response.text)

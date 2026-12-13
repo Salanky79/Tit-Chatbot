@@ -34,6 +34,7 @@ from agent_tools.context import (
     get_current_personalization,
     get_current_project_context,
     get_current_project_instructions,
+    get_current_attachments,
     is_project_chat,
 )
 from services.chat.context_manager import prepare_context_for_llm
@@ -124,19 +125,21 @@ def _summary_status(message: ToolMessage) -> str | None:
 
 
 def route_after_tools(state: AgentState) -> str:
+    recent = []
+    for message in reversed(state.get("messages", [])):
+        if not isinstance(message, ToolMessage):
+            break
+        recent.append(message)
     images = _image_tool_results(state)
     if images:
         # A mixed batch still needs the agent to answer its other tool results.
-        recent = []
-        for message in reversed(state.get("messages", [])):
-            if not isinstance(message, ToolMessage):
-                break
-            recent.append(message)
         return "emit_image" if len(images) == len(recent) else "chatbot"
     results = _summary_tool_results(state)
     # Failures and clarification must not start an automatic retry loop.
     if any(_summary_status(message) in {"error", "clarification"} for message in results):
         return "emit_summary"
+    if len(get_current_attachments()) > 1 and results and len(results) != len(recent):
+        return "chatbot"  # A mixed-file question also needs the other tool results.
     if SUMMARY_DIRECT_RETURN and results and all(
         _summary_status(message) in {"completed", "partial"} for message in results
     ):
@@ -256,6 +259,9 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
 
         dynamic_system_prompt = SYSTEM_PROMPT
         references = []
+        attachments = get_current_attachments()
+        if attachments:
+            references.append(("current_attachments", attachments))
         if plugin_names:
             dynamic_system_prompt += (
                 "\nNotion tools prepare a draft for this user. Ask for the destination page link "

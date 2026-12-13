@@ -184,13 +184,46 @@ def _available_summaries(thread_id, user_id, project_id, current_chat_only, filt
     return [], {}
 
 
+def resolve_chat_attachments(
+    attachments: list[dict[str, str]], thread_id: str,
+    user_id: str | None = None, project_id: str | None = None,
+) -> list[dict[str, str]]:
+    """Resolve IDs against this chat's scope; never trust client titles or types."""
+    if not attachments:
+        return []
+    ids = list(dict.fromkeys(item["document_id"] for item in attachments))
+    conditions = [
+        {"thread_id": thread_id}, {"project_id": str(project_id or "")},
+        {"document_id": {"$in": ids}}, {"record_type": {"$in": ["summary", "image"]}},
+    ]
+    if not project_id:
+        conditions.append({"user_id": str(user_id or "")})
+    rows = list(iter_records(get_vectorstore()._collection, where_all(*conditions), ["metadatas"]))
+    records = {}
+    for row in rows:
+        metadata = row["metadatas"]
+        document_id = metadata["document_id"]
+        if document_id in records:
+            raise ValueError("An attachment has ambiguous records.")
+        if metadata["record_type"] == "summary" and not metadata.get("ready"):
+            raise ValueError("An attached document is not ready. Complete its summary before sending the question.")
+        records[document_id] = {
+            "document_id": document_id, "source": metadata["source"],
+            "kind": "image" if metadata["record_type"] == "image" else "file",
+        }
+    if any(document_id not in records for document_id in ids):
+        raise ValueError("An attachment is unavailable in this conversation.")
+    return [records[document_id] for document_id in ids]
+
+
 def search_rag(
     query: str, thread_id: str, user_id: str | None = None,
     project_id: str | None = None, current_chat_only: bool = False,
     source: str | None = None, document_id: str | None = None,
+    document_ids: list[str] | None = None,
 ) -> tuple[list[Document], bool]:
     """Select documents by summary, then return every chunk above the threshold."""
-    if not query.strip():
+    if not query.strip() or document_ids == []:
         return [], False
     store = get_vectorstore()
     query_vector = np.asarray(store.embeddings.embed_query(query), dtype=np.float32)
@@ -201,6 +234,10 @@ def search_rag(
         filters.append({"source": source})
     if document_id:
         filters.append({"document_id": document_id})
+    if document_ids is not None:
+        if not document_ids:
+            return [], False
+        filters.append({"document_id": {"$in": document_ids}})
 
     # Prefer the current chat; broaden only to this user's other personal files.
     for scope, cross_thread in _scope_candidates(thread_id, user_id, project_id, current_chat_only):
@@ -210,7 +247,7 @@ def search_rag(
         for row in iter_records(store._collection, summary_filter, ["embeddings", "metadatas"]):
             doc_id = row["metadatas"]["document_id"]
             eligible.add(doc_id)
-            if source or document_id or cosine_score(query_vector, row["embeddings"]) >= cfg.RAG_DOCUMENT_THRESHOLD:
+            if source or document_id or document_ids or cosine_score(query_vector, row["embeddings"]) >= cfg.RAG_DOCUMENT_THRESHOLD:
                 selected.add(doc_id)
         if not eligible:
             continue
@@ -220,9 +257,9 @@ def search_rag(
         document_groups = [selected or eligible]
         if selected and selected != eligible:
             document_groups.append(eligible)
-        for document_ids in document_groups:
+        for candidate_ids in document_groups:
             chunk_filter = where_all(scope, {"record_type": "chunk"},
-                                     {"document_id": {"$in": sorted(document_ids)}})
+                                     {"document_id": {"$in": sorted(candidate_ids)}})
             matches = []
             for row in iter_records(store._collection, chunk_filter, ["embeddings", "metadatas", "documents"]):
                 score = cosine_score(query_vector, row["embeddings"])

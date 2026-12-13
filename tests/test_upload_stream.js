@@ -170,15 +170,20 @@ function senderContext() {
     const progress = progressElement();
     const runtime = progressRuntime();
     const context = {
-        sendBtn: {disabled: false}, messageInput: {value: "Summarize this file"},
-        pendingFile: {name: "report.txt"}, threadId: "source-chat", activeProjectId: "project",
-        currentUser: {id: "an"}, notionPanel: {version: () => 1, afterUpload: async () => {}},
+        sendBtn: {disabled: false}, messageInput: {value: "Summarize this file", style: {}, focus() {}},
+        pendingFiles: [{file: {name: "report.txt", type: "text/plain"}, result: null}], threadId: "source-chat", activeProjectId: "project",
+        currentUser: {id: "an"}, notionPanel: {version: () => 1, afterUpload: async () => {}, chatSaved() {}},
         isDictating: false, isTemporaryChat: true, modelSelect: null, statusText: runtime.statusText,
-        FormData: class { append() {} }, gettext: text => text, readUploadStream,
+        FormData: class { constructor() { this.items = {}; } append(key, value) { this.items[key] = value; } },
+        gettext: text => text, readUploadStream, TextDecoder, parseSSEPart: vm.runInNewContext(`${readerSource}\nparseSSEPart`, {console}),
+        navigator: {language: "en"}, localStorage: {removeItem() {}}, noticeText: null,
+        console: {error: (...args) => assert.fail(args.map(String).join(" "))},
         addToolProgress: () => progress, updateUploadProgress: runtime.updateUploadProgress,
         finishUploadProgress: runtime.finishUploadProgress, clearInterval: runtime.clearInterval,
-        clearPendingAttachment() { context.pendingFile = null; },
-        addMessage: (...args) => messages.push(args)
+        clearPendingAttachment() { context.pendingFiles = []; },
+        showPendingAttachments() {},
+        isImageFile: file => /\.(png|jpg|jpeg|webp)$/i.test(file.name),
+        addMessage: (...args) => { messages.push(args); return {dataset: {raw: ""}}; }
     };
     const sendSource = source.slice(source.indexOf("    async function sendMessage("),
         source.indexOf("    // === KHỐI 19:"));
@@ -201,6 +206,119 @@ test("partial keeps the typed question, stage percent and does not start chat", 
     assert.equal(context.sendBtn.disabled, false);
     assert.equal(progress.text.textContent, "Upload paused. — ≈ 75%");
     assert.equal(runtime.timers.size, 0);
+});
+
+function uploadResult(file, status = "completed") {
+    return {success: true, status, source: `stored_${file.name}`, document_id: file.name,
+        percent: status === "completed" ? 100 : undefined, message: status};
+}
+
+test("mixed attachments upload sequentially, then send one chat with every ID", async () => {
+    const {context, send, messages} = senderContext();
+    context.pendingFiles = ["report.pdf", "photo.png", "table.csv"].map(name => ({file: {name}, result: null}));
+    let inFlight = 0;
+    const paths = [];
+    const uploaded = [];
+    let chatBody;
+    context.fetch = async (path, options) => {
+        paths.push(path);
+        if (path === "/api/upload") {
+            assert.equal(inFlight++, 0);
+            const file = options.body.items.file;
+            uploaded.push(file.name);
+            await Promise.resolve();
+            inFlight--;
+            return responseFor(`data: ${JSON.stringify({result: uploadResult(file)})}\n\n`);
+        }
+        chatBody = JSON.parse(options.body);
+        assert.equal(uploaded.length, 3);
+        return responseFor('data: {"done":true}\n\n');
+    };
+    await send();
+    assert.deepEqual(paths, ["/api/upload", "/api/upload", "/api/upload", "/api/chat/stream"]);
+    assert.deepEqual(chatBody.attachments.map(item => item.document_id), uploaded);
+    assert.equal(chatBody.attachment_document_id, null);
+    assert.match(chatBody.message, /Attached image: stored_photo.png/);
+    assert.equal(messages.filter(([role]) => role === "user").length, 1);
+    assert.equal(context.pendingFiles.length, 0);
+});
+
+for (const status of ["partial", "error"]) {
+    test(`second upload ${status} stops the batch and preserves completed uploads for the next send`, async () => {
+        const {context, send} = senderContext();
+        context.pendingFiles = ["first.pdf", "second.pdf", "third.png"].map(name => ({file: {name}, result: null}));
+        const entries = context.pendingFiles;
+        const uploads = [];
+        context.fetch = async (path, options) => {
+            assert.equal(path, "/api/upload");
+            const file = options.body.items.file;
+            uploads.push(file.name);
+            const result = uploadResult(file, file.name === "second.pdf" ? status : "completed");
+            if (status === "error" && file.name === "second.pdf") result.success = false;
+            return responseFor(`data: ${JSON.stringify({result})}\n\n`);
+        };
+        await send();
+        assert.deepEqual(uploads, ["first.pdf", "second.pdf"]);
+        assert.equal(entries[0].result.status, "completed");
+        assert.equal(entries[2].result, null);
+        assert.equal(context.messageInput.value, "Summarize this file");
+        await send();
+        assert.equal(uploads.length, 2); // Never silently retry partial, failed or uncertain uploads.
+        context.pendingFiles = [entries[0], entries[2]]; // User removes the failed/partial file.
+        context.fetch = async (path, options) => {
+            if (path === "/api/upload") {
+                uploads.push(options.body.items.file.name);
+                return responseFor(`data: ${JSON.stringify({result: uploadResult(options.body.items.file)})}\n\n`);
+            }
+            assert.deepEqual(JSON.parse(options.body).attachments.map(item => item.document_id), ["first.pdf", "third.png"]);
+            return responseFor('data: {"done":true}\n\n');
+        };
+        await send();
+        assert.deepEqual(uploads, ["first.pdf", "second.pdf", "third.png"]);
+    });
+}
+
+test("switching chat after the first upload prevents starting the remaining uploads", async () => {
+    const {context, send} = senderContext();
+    context.pendingFiles.push({file: {name: "second.pdf"}, result: null});
+    let calls = 0;
+    context.fetch = async () => {
+        calls++;
+        context.threadId = "new-chat";
+        return responseFor(`data: ${JSON.stringify({result: uploadResult({name: "first.pdf"})})}\n\n`);
+    };
+    await send();
+    assert.equal(calls, 1);
+    assert.equal(context.pendingFiles[1].result, null);
+});
+
+test("picker appends mixed files, removes one chip, and clears on context reset", async () => {
+    function element() {
+        return {children: [], hidden: true, innerHTML: "", append(...children) { this.children.push(...children); }};
+    }
+    const picker = {files: [], value: ""};
+    const preview = element();
+    Object.defineProperty(preview, "innerHTML", {set() { this.children = []; }});
+    const row = element();
+    const context = {pendingFiles: [], sendBtn: {disabled: false},
+        document: {getElementById: id => ({fileInput: picker, attachmentPreview: preview, attachmentRow: row})[id], createElement: element},
+        gettext: text => text};
+    const previewSource = source.slice(source.indexOf("    function clearPendingAttachment("), source.indexOf("    // === KHỐI 06:"));
+    const pickerSource = source.slice(source.indexOf("    async function uploadFile("), source.indexOf("    async function newChat("));
+    const functions = vm.runInNewContext(`${previewSource}\n${pickerSource}\n({uploadFile, clearPendingAttachment})`, context);
+    picker.files = [{name: "a.pdf", type: "application/pdf"}, {name: "b.png", type: "image/png"}];
+    await functions.uploadFile();
+    picker.files = [{name: "c.csv", type: "text/csv"}];
+    await functions.uploadFile();
+    assert.equal(context.pendingFiles.length, 3);
+    assert.equal(preview.children.length, 3);
+    preview.children[1].children[2].onclick();
+    assert.equal(context.pendingFiles.map(item => item.file.name).join(","), "a.pdf,c.csv");
+    assert.equal(preview.children.length, 2);
+    functions.clearPendingAttachment();
+    assert.equal(context.pendingFiles.length, 0);
+    assert.equal(row.hidden, true);
+    assert.equal(preview.children.length, 0);
 });
 
 test("stage percent is displayed as received and completion shows 100%", async () => {
@@ -240,7 +358,7 @@ test("changing chat or account ignores the old upload's stages and result", asyn
         };
         await send();
         assert.deepEqual(messages, []);
-        assert.equal(context.pendingFile.name, "report.txt");
+        assert.equal(context.pendingFiles[0].file.name, "report.txt");
         assert.equal(context.statusText.textContent, "New context");
         assert.equal(progress.text.textContent, "Uploading attachment...");
     }
