@@ -154,7 +154,7 @@ async def upload_document(
             is_temp_bool = True
 
         return StreamingResponse(
-            _upload_events(
+            rag_generator(
                 file_path=file_path, contents=contents, filename=filename,
                 suffix=suffix, file_id=file_id, thread_id=thread_id,
                 user_id=user_id, is_temporary=is_temp_bool, project_id=project_id,
@@ -166,40 +166,50 @@ async def upload_document(
         return JSONResponse({"success": False, "message": str(exc)}, status_code=500)
 
 
-async def _upload_events(**upload: Any) -> AsyncIterator[str]:
+async def rag_generator(**upload: Any) -> AsyncIterator[str]: # hàm sẽ phát ra các chuỗi bằng yield
     """Bridge the existing blocking pipeline to this request's SSE connection."""
     events: asyncio.Queue[dict] = asyncio.Queue()
-    loop = asyncio.get_running_loop()
-    connected = True
+    loop = asyncio.get_running_loop() # lấy event loop đang phục vụ request này
+    connected = True # Cho phép/ngừng thêm event khi generator còn hoạt động hoặc đã đóng
 
     def enqueue(event: dict) -> None:
         if connected:
-            events.put_nowait(event)
+            events.put_nowait(event) # thêm sự kiện vào queue mà ko cần await
 
-    def report_stage(stage: str) -> None:
+    def write_progress(stage: str) -> None: # đưa tên stage thành event tiến trình
         try:
-            loop.call_soon_threadsafe(enqueue, {"stage": stage})
+            # công việc RAG chạy trong worker thread, còn asyncio.Queue được sử dụng trong event loop.
+            # => chuyển báo cáo stage từ worker thread sang event loop bằng call_soon_threadsafe để tránh lỗi.
+            loop.call_soon_threadsafe(enqueue, {
+                "stage": stage,
+                "percent": cfg.RAG_UPLOAD_STAGE_PERCENT[stage],
+            })
         except RuntimeError:
             pass  # The server loop may already be closed during shutdown.
 
     async def process() -> None:
-        try:
-            result = await run_in_threadpool(_process_upload, **upload, on_stage=report_stage)
+        try: # chạy _run_rag_upload trong thread pool để tránh blocking event loop chính
+             # khi cần báo bước đang chạy => gọi write_progress để gửi sự kiện về cho client
+            result = await run_in_threadpool(_run_rag_upload, **upload, on_stage=write_progress)
         except Exception:
             logger.exception("Could not run upload %s", upload["file_id"])
             result = {"success": False, "status": "error", "message": gettext("Upload failed.")}
+        if result.get("status") == "completed":
+            result["percent"] = 100
         enqueue({"result": result})
 
-    task = asyncio.create_task(process())
-    _upload_tasks.add(task)
-    task.add_done_callback(_upload_tasks.discard)
+    task = asyncio.create_task(process()) # bắt đầu công việc upload - task
+    _upload_tasks.add(task) # cho vào tập hợp _upload_tasks để quản lý các task đang chạy
+    task.add_done_callback(_upload_tasks.discard) # khi task hoàn thành, loại bỏ nó khỏi tập hợp _upload_tasks
     try:
         while True:
             try:
+                # đọc queue events
                 event = await asyncio.wait_for(events.get(), timeout=_UPLOAD_HEARTBEAT_SECONDS)
             except TimeoutError:
                 yield ": keep-alive\n\n"
                 continue
+            # dòng phát sự kiện SSE theo định dạng "data: <json>\n\n"
             yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
             if "result" in event:
                 break
@@ -207,7 +217,7 @@ async def _upload_events(**upload: Any) -> AsyncIterator[str]:
         connected = False
 
 
-def _process_upload(
+def _run_rag_upload(
     *, file_path: str, contents: bytes, filename: str, suffix: str, file_id: str,
     thread_id: str, user_id: str | None, is_temporary: bool, project_id: str,
     on_stage: Callable[[str], None],

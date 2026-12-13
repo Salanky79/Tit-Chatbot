@@ -1,28 +1,36 @@
-# Stream stage khi thêm tài liệu vào RAG
+# Stream stage và tiến độ ước lượng khi thêm tài liệu vào RAG
 
 ## Mục đích
 
-Hiển thị công việc server đang bắt đầu xử lý trong tab upload, thay vì chỉ đợi một JSON cuối. Dùng duy nhất `POST /api/upload`, không có phần trăm, thanh tiến độ, số nhóm hoặc tầng map-reduce. Không đổi nội dung tóm tắt, embedding, chunk, batching hoặc kết quả tìm kiếm.
+Hiển thị công việc server đang bắt đầu xử lý trong tab upload, thay vì chỉ đợi một JSON cuối. Dùng duy nhất `POST /api/upload`; backend gửi mốc % cố định của stage, frontend tăng % ước lượng theo thời gian giữa các mốc. Cách này gọi là **tiến độ ước lượng theo thời gian** (time-based estimated progress). Có dấu `≈` và tooltip "Estimated progress"; không đếm nhóm/tầng map-reduce và không thêm thanh tiến độ. Không đổi nội dung tóm tắt, embedding, chunk, batching hoặc kết quả tìm kiếm.
 
 ## Code và luồng xử lý
 
-- [api/documents.py](../api/documents.py): `upload_document()` kiểm tra định dạng, ảnh và quyền trước khi mở stream; `_upload_events()` nối sự kiện từ threadpool sang SSE; `_process_upload()` thực hiện lưu file, ingestion, đăng ký Project, publish và rollback.
-- [services/documents/rag.py](../services/documents/rag.py): `add_document_to_rag(..., on_stage=None)` nhận callback tùy chọn. Caller nội bộ/evaluation không truyền callback vẫn nhận kết quả như trước. `publish_document()` tiếp tục là điểm công bố `ready=True`.
-- [static/js/chat.js](../static/js/chat.js): `sendMessage()` gọi cùng API; `readUploadStream()` dùng `parseSSEPart()` để đọc các frame; `finishUploadProgress()` phân biệt hoàn tất, partial và lỗi.
+- [api/documents.py](../api/documents.py): `upload_document()` kiểm tra định dạng, ảnh và quyền trước khi mở stream; `rag_generator()` nối sự kiện từ threadpool sang SSE; `_run_rag_upload()` thực hiện lưu file, ingestion, đăng ký Project, publish và rollback. Trong generator, `process()` chạy pipeline qua threadpool với `on_stage=write_progress`; `write_progress()` chuyển stage sang event loop, còn `enqueue()` đưa event vào queue của request.
+- [config.py](../config.py): `RAG_UPLOAD_STAGE_PERCENT` chứa mốc % của từng stage. `write_progress()` trong `rag_generator()` đọc trực tiếp mapping này để tạo event. `UPLOAD_PROGRESS_INTERVAL_MS=500` và `UPLOAD_PROGRESS_TIME_SECONDS=45` điều chỉnh tốc độ cập nhật và đường cong ước lượng của frontend.
+- [api/pages.py](../api/pages.py), [templates/index.html](../templates/index.html): `home()` truyền `upload_progress_settings` vào thuộc tính `data-upload-progress` của script chat. `uploadProgressSettings` trong JavaScript đọc JSON này; không khai báo lặp lại các mốc % trong JavaScript.
+- [services/documents/rag.py](../services/documents/rag.py): `add_document_to_rag(..., on_stage=None)` nhận callback tùy chọn, gọi qua biến cục bộ `write_progress`. Caller nội bộ/evaluation không truyền callback vẫn nhận kết quả như trước. `publish_document()` tiếp tục là điểm công bố `ready=True`.
+- [static/js/chat.js](../static/js/chat.js): `sendMessage()` gọi cùng API; `readUploadStream()` dùng `parseSSEPart()` để đọc các frame; `updateUploadProgress()` tăng % ước lượng bằng timer; `finishUploadProgress()` dừng timer và phân biệt hoàn tất, partial và lỗi.
 - [static/css/chat.css](../static/css/chat.css): `.upload-finished` dừng hiệu ứng chờ; `.upload-status-icon` và `.upload-error` hiển thị partial/lỗi, không dùng dấu hoàn tất.
 - [locales/vi/LC_MESSAGES/messages.po](../locales/vi/LC_MESSAGES/messages.po): bản dịch trạng thái. Dùng lại locale theo request từ [LocaleMiddleware](../services/localization/i18n.py), được threadpool sao chép vào pipeline xử lý.
 
 Stage được phát **ngay trước** bước tương ứng:
 
-| Stage | Công việc bắt đầu |
-|---|---|
-| `saving` | Ghi file đã nhận xuống thư mục upload |
-| `extracting` | Đọc nội dung tài liệu, gồm OCR PDF khi cần |
-| `chunking` | Chia nội dung thành chunks theo cấu hình hiện có |
-| `summarizing` | Gọi nguyên pipeline single/map-reduce/final hiện có |
-| `indexing` | Lấy vectorstore/model, embedding và ghi Chroma |
-| `registering` | Đăng ký file Project, chỉ có khi upload vào Project |
-| `publishing` | Công bố tài liệu text sẵn sàng truy xuất, chỉ có khi summary hoàn tất |
+| Stage | % mặc định | Công việc bắt đầu |
+|---|---:|---|
+| `saving` | 0 | Ghi file đã nhận xuống thư mục upload |
+| `extracting` | 10 | Đọc nội dung tài liệu, gồm OCR PDF khi cần |
+| `chunking` | 25 | Chia nội dung thành chunks theo cấu hình hiện có |
+| `summarizing` | 30 | Gọi nguyên pipeline single/map-reduce/final hiện có |
+| `indexing` | 75 | Lấy vectorstore/model, embedding và ghi Chroma |
+| `registering` | 95 | Đăng ký file Project, chỉ có khi upload vào Project |
+| `publishing` | 98 | Công bố tài liệu text sẵn sàng truy xuất, chỉ có khi summary hoàn tất |
+
+Ví dụ, backend báo bắt đầu tóm tắt với 30%. Frontend có thể hiện `Đang tóm tắt tài liệu… — ≈ 31%`, `≈ 32%`... trong lúc chưa có sự kiện mới. Chờ lâu thì dừng tối đa 74%, ngay trước mốc indexing 75%. Stage mới sẽ lấy mốc server gửi làm điểm bắt đầu, không làm % lùi. Publishing 98% chỉ được ước lượng tới 99%; chỉ kết quả `completed` có `percent=100`. `partial`/`error` dừng timer và giữ % ước lượng đang hiển thị.
+
+Các số trung gian là ước lượng từ thời gian đã chờ, không đo khối lượng công việc hay thời gian còn lại. Chỉnh các giá trị trong `config.py`, khởi động lại server và tải lại trang; giữ đủ khóa stage, các mốc tăng dần trong khoảng 0–99, interval/timeSeconds dương.
+
+`updateUploadProgress()` dùng cùng dạng đường cong với tiến trình tạo ảnh: `start + (limit - start) * (1 - exp(-elapsed / timeSeconds))`, trong đó `limit` thấp hơn mốc kế tiếp một điểm %. Mỗi 500 ms cập nhật giao diện; 45 giây là hằng số điều chỉnh tốc độ tăng, không phải timeout hoặc thời gian hoàn tất. Không bảo đảm hiện đủ mọi số nguyên nếu các bước hoàn tất nhanh. Các số trung gian được tính tại frontend, không phát thêm sự kiện SSE cho từng số.
 
 Upload ảnh chỉ có `saving`, `indexing`, và `registering` nếu thuộc Project; không chạy stage đọc/chia/tóm tắt tài liệu. Việc thêm `document_id` vào kết quả ảnh cho phép frontend giữ đúng ID ảnh đính kèm.
 
@@ -31,13 +39,13 @@ Upload ảnh chỉ có `saving`, `indexing`, và `registering` nếu thuộc Pro
 Form giữ nguyên: `file`, `thread_id`, `is_temporary`, `project_id`. Sau kiểm tra thành công, response là HTTP 200, `Content-Type: text/event-stream`, `Cache-Control: no-store`, `X-Accel-Buffering: no`.
 
 ```text
-data: {"stage": "saving"}
+data: {"stage": "saving", "percent": 0}
 
-data: {"stage": "extracting"}
+data: {"stage": "extracting", "percent": 10}
 
-data: {"stage": "summarizing"}
+data: {"stage": "summarizing", "percent": 30}
 
-data: {"result": {"success": true, "status": "completed", "source": "...", "document_id": "...", "message": "..."}}
+data: {"result": {"success": true, "status": "completed", "percent": 100, "source": "...", "document_id": "...", "message": "..."}}
 
 ```
 
@@ -49,13 +57,13 @@ Ví dụ trên lược bỏ các stage còn lại. Mỗi kết nối có queue r
 
 Lỗi định dạng/quyền/ảnh không hợp lệ trước stream vẫn trả JSON cùng HTTP 4xx tương ứng; lỗi chuẩn bị ngoài dự kiến trả HTTP 500. Khi headers SSE đã gửi, lỗi/partial nằm trong `result`, không đổi HTTP thành 500/202. Client cũ dùng `response.json()` phải chuyển sang đọc stream; không duy trì chế độ JSON thành công riêng.
 
-Trong lúc xử lý lâu, `_upload_events()` gửi comment `: keep-alive` sau 15 giây không có event. Comment không phải stage. Không có cấu hình phần trăm hoặc dependency mới cho tính năng.
+Trong lúc xử lý lâu, `rag_generator()` gửi comment `: keep-alive` sau 15 giây không có event. Comment không phải stage và không làm tăng %. Không có dependency mới cho tính năng.
 
 ## Vòng đời kết nối và giao diện
 
 Pipeline blocking chạy một lần trong threadpool hiện có. `_upload_tasks` giữ tham chiếu tới các task đang chạy, bỏ tham chiếu khi xong; đây là trạng thái RAM, không phải kho job. Đóng stream không hủy pipeline đã bắt đầu: pipeline tiếp tục tới kết quả hoặc rollback; callback ngừng đưa event vào queue của kết nối đã đóng.
 
-Frontend xử lý frame bị cắt giữa các network chunk, UTF-8, heartbeat và frame cuối không có dòng trống. Nếu EOF không có `result` hoặc mạng lỗi, giao diện báo không xác nhận được kết quả, không tự gửi lại file. Stage chỉ cập nhật khi user, thread và Project vẫn đúng với lúc bắt đầu; kết quả của chat cũ không tự gửi vào chat mới.
+Frontend xử lý frame bị cắt giữa các network chunk, UTF-8, heartbeat và frame cuối không có dòng trống. `readUploadStream()` truyền `stage, percent` cho callback của `sendMessage()`; `updateUploadProgress()` thay timer stage cũ bằng timer của stage mới. `finishUploadProgress()` dừng timer, nhận 100% khi completed, giữ % ước lượng hiện tại khi partial/lỗi. Khối `finally` trong nhánh upload cũng dọn timer khi thoát sớm. Nếu EOF không có `result` hoặc mạng lỗi, giao diện báo không xác nhận được kết quả, không tự gửi lại file. Stage và mỗi tick timer đều kiểm tra user, thread và Project còn đúng với lúc bắt đầu; khi đổi ngữ cảnh timer dừng, không cập nhật màn hình của chat/tài khoản mới.
 
 ## Quyền truy cập
 
@@ -71,9 +79,10 @@ Checkpoint/cache và resume tiếp tục dùng [SummaryJobStore](../services/doc
 
 ## Kiểm tra
 
-- [UploadProgressTests](../tests/test_upload_progress.py): thứ tự stage và result, stage/heartbeat đến trước khi summary xong, HTTP SSE và lỗi JSON, partial chưa searchable, rollback, ảnh bỏ qua summary, đăng ký Project trước publish, hai queue riêng và pipeline hoàn tất sau disconnect.
+- [UploadProgressTests](../tests/test_upload_progress.py): thứ tự stage/% và result, thay đổi config được phản ánh trong stream, chỉ completed có 100%, stage/heartbeat đến trước khi summary xong, HTTP SSE và lỗi JSON, partial chưa searchable, rollback, ảnh bỏ qua summary, đăng ký Project trước publish, hai queue riêng và pipeline hoàn tất sau disconnect.
 - [UploadPublicationTests](../tests/test_rag_pipeline.py): rollback, giữ file khi cleanup lỗi và viewer bị chặn trước ghi file. [UploadSummaryResumeTests](../tests/test_upload_summary_resume.py): giữ checkpoint và tiếp tục phần thiếu, cache, cô lập hai user và chia sẻ Project.
-- [test_upload_stream.js](../tests/test_upload_stream.js): chạy chính `readUploadStream()`/`finishUploadProgress()` của frontend với frame phân mảnh, UTF-8, partial/error, EOF thiếu result, mất kết nối và HTTP 403; chạy `sendMessage()` để xác nhận partial giữ câu hỏi và đổi chat/tài khoản bỏ qua upload cũ.
+- [test_upload_stream.js](../tests/test_upload_stream.js): chạy chính `readUploadStream()`/`updateUploadProgress()`/`finishUploadProgress()` với frame phân mảnh, UTF-8, lỗi và HTTP 403; dùng đồng hồ giả để kiểm tra % tăng khi chưa có SSE mới, tôn trọng timing/mốc config, không lùi hoặc chạm mốc sau, publishing không tự đạt 100%, partial/lỗi giữ % và dừng timer, đổi chat không cập nhật ngữ cảnh mới. Chạy `sendMessage()` để kiểm tra giữ câu hỏi và dọn timer khi stream bị gián đoạn.
+- [FrontendAssetTests](../tests/test_frontend_assets.py): kiểm tra `home()` đưa các giá trị interval, timeSeconds và stagePercent từ config vào script chat, gồm trường hợp thay cấu hình.
 - [collect_upload()](../tests/rag_support.py) đọc stream trong cùng event loop của worker để test không kết thúc loop trước khi ingestion chạy.
 
 ```powershell
@@ -85,6 +94,12 @@ node --test tests/test_upload_stream.js
 ```
 
 Kết quả kiểm tra ngày 2026-12-12: bộ ứng dụng chạy 196 test, thành công với 4 test MongoDB thật được bỏ qua vì chưa đặt `SUMMARY_TEST_MONGOD`; hai bộ đánh giá RAG lần lượt 29 và 20 test thành công; 9 test Node thành công. Kiểm tra cú pháp JavaScript, catalog bản dịch và link Markdown tương đối cũng thành công. Dependency kiểm thử còn thiếu được cài vào `.cache/test-deps` của workspace; không đổi requirements hay môi trường Python toàn cục. Các suite Python được chạy bằng cách thêm thư mục này vào cuối `sys.path` trước khi gọi `unittest`, để tiếp tục dùng dependency hiện có của môi trường.
+
+Kiểm tra bổ sung ngày 2026-12-13 cho mốc % từ config: 81 test Python liên quan upload/RAG/summary/frontend assets và 10 test Node đều thành công. Có test đổi mốc `summarizing` trong config, xác nhận payload SSE và giao diện sử dụng giá trị mới; partial/lỗi giữ % trước đó và chỉ completed đạt 100%.
+
+Kiểm tra bổ sung ngày 2026-12-13 cho frontend ước lượng: 14 test Node và 28 test Python (frontend assets, upload progress, image stream, i18n) thành công. Kiểm tra timer dùng đồng hồ giả, gồm tăng % khi không có SSE mới, giới hạn mốc tiếp theo, giữ % khi partial/lỗi và dừng khi đổi ngữ cảnh. Chưa kiểm tra trực quan bằng trình duyệt hoặc upload qua provider thật trong lần cập nhật này.
+
+Kiểm tra đổi tên ngày 2026-12-13: dùng `rag_generator()`, `_run_rag_upload()` và `write_progress`, giữ nguyên `process()`, `on_stage` và `enqueue()`. Ba bộ Python `tests.test_upload_progress`, `tests.test_rag_pipeline`, `tests.test_upload_summary_resume` chạy 52 test thành công; `node --test tests/test_upload_stream.js` chạy 14 test thành công. Kiểm tra cú pháp ba file Python liên quan và 21 link Markdown tương đối trong tài liệu đều thành công. Chỉ đổi tên và tham chiếu, giữ nguyên endpoint, payload SSE, config, phân quyền và DB.
 
 Các test upload dùng Chroma trong bộ nhớ, embedding rẻ cố định và model được mock. Chưa kiểm chứng OCR/LLM thật hoặc streaming qua reverse proxy production trong lần triển khai này.
 

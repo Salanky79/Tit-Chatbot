@@ -55,13 +55,22 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
                          ["saving", "extracting", "chunking", "summarizing", "indexing", "publishing"])
         self.assertEqual(sum("result" in e for e in events), 1)
         self.assertEqual(result["status"], "completed")
+        self.assertEqual([e["percent"] for e in events if "stage" in e], [0, 10, 25, 30, 75, 98])
+        self.assertEqual(result["percent"], 100)
         self.assertTrue(self.store._collection.get(where={"record_type": "summary"},
                                                   include=["metadatas"])["metadatas"][0]["ready"])
+
+    async def test_stage_percent_is_read_from_config(self):
+        with patch.dict(api.cfg.RAG_UPLOAD_STAGE_PERCENT, {"summarizing": 42}):
+            _, result, events = await collect_upload(self.upload())
+        self.assertIn({"stage": "summarizing", "percent": 42}, events)
+        self.assertEqual(result["percent"], 100)
 
     async def test_partial_upload_keeps_file_and_chunks_without_publishing(self):
         with patch.object(rag, "summarize_documents", return_value=SummaryResult("Saved draft.", "partial")):
             _, result, events = await collect_upload(self.upload())
         self.assertEqual(result["status"], "partial")
+        self.assertNotIn("percent", result)  # The UI keeps the last stage's percent.
         self.assertNotIn("publishing", [e.get("stage") for e in events])
         self.assertEqual(len(list(Path(self.directory.name).iterdir())), 1)
         self.assertEqual(rag.search_rag("facts", "thread", "an"), ([], False))
@@ -73,6 +82,7 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)  # Headers were already streamed.
         self.assertFalse(result["success"])
         self.assertEqual(result["status"], "error")
+        self.assertNotIn("percent", result)
         self.assertEqual(events[-1], {"result": result})
         self.assertEqual(self.store._collection.count(), 0)
         self.assertEqual(list(Path(self.directory.name).iterdir()), [])
@@ -92,7 +102,9 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
             try:
                 for stage in ("saving", "extracting", "chunking", "summarizing"):
                     part = await asyncio.wait_for(anext(stream), 3)
-                    self.assertEqual(json.loads(part[5:]), {"stage": stage})
+                    self.assertEqual(json.loads(part[5:]), {
+                        "stage": stage, "percent": api.cfg.RAG_UPLOAD_STAGE_PERCENT[stage],
+                    })
                 self.assertEqual(await anext(stream), ": keep-alive\n\n")
                 self.assertEqual(self.store._collection.count(), 0)
             finally:
@@ -125,17 +137,17 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_two_uploads_have_separate_event_queues(self):
         def process(*, file_id, on_stage):
-            on_stage(file_id)
+            on_stage("saving" if file_id == "an-upload" else "indexing")
             return {"success": True, "status": "completed", "document_id": file_id}
 
         async def read(file_id):
-            return [json.loads(part[5:]) async for part in api._upload_events(file_id=file_id)
+            return [json.loads(part[5:]) async for part in api.rag_generator(file_id=file_id)
                     if part.startswith("data:")]
 
-        with patch.object(api, "_process_upload", side_effect=process):
+        with patch.object(api, "_run_rag_upload", side_effect=process):
             an, binh = await asyncio.gather(read("an-upload"), read("binh-upload"))
-        self.assertEqual(an[0], {"stage": "an-upload"})
-        self.assertEqual(binh[0], {"stage": "binh-upload"})
+        self.assertEqual(an[0], {"stage": "saving", "percent": 0})
+        self.assertEqual(binh[0], {"stage": "indexing", "percent": 75})
         self.assertEqual(an[-1]["result"]["document_id"], "an-upload")
         self.assertEqual(binh[-1]["result"]["document_id"], "binh-upload")
 
@@ -156,6 +168,7 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
             _, result, events = await collect_upload(self.upload(filename="photo.webp", contents=contents))
         self.assertEqual([e["stage"] for e in events if "stage" in e], ["saving", "indexing"])
         self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["percent"], 100)
         self.assertTrue(result["document_id"])
 
     async def test_project_registration_precedes_publication(self):
@@ -169,6 +182,7 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
             _, result, events = await collect_upload(self.upload(project_id="project"))
         self.assertEqual([e.get("stage") for e in events][-3:-1], ["registering", "publishing"])
         self.assertEqual(result["status"], "completed")
+        self.assertIn({"stage": "registering", "percent": 95}, events)
         self.assertTrue(rag.search_rag("facts", "thread", "binh", project_id="project")[0])
 
     async def test_http_endpoint_returns_sse_and_validation_errors_remain_json(self):
@@ -185,7 +199,7 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
                                        files={"file": ("report.txt", b"Source facts.")})
                 self.assertTrue(response.headers["content-type"].startswith("text/event-stream"))
                 events = [json.loads(line[5:]) for line in response.text.splitlines() if line.startswith("data:")]
-                self.assertEqual(events[0], {"stage": "saving"})
+                self.assertEqual(events[0], {"stage": "saving", "percent": 0})
                 self.assertEqual(events[-1]["result"]["status"], "completed")
 
         await asyncio.to_thread(request)

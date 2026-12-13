@@ -1,6 +1,7 @@
 """Check the HTTP wiring after moving inline UI assets into static files."""
 
 import re
+import json
 import os
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from app import app
 from api.pages import static_url
+import config as cfg
 
 
 class FrontendAssetTests(unittest.TestCase):
@@ -48,6 +50,16 @@ class FrontendAssetTests(unittest.TestCase):
                     mime = response.headers["content-type"]
                     self.assertIn("javascript" if urlsplit(path).path.endswith(".js") else "text/css", mime)
                     self.assertGreater(len(response.content), 100)
+
+    def test_upload_progress_settings_are_passed_from_config_to_chat_script(self):
+        with patch.object(cfg, "UPLOAD_PROGRESS_INTERVAL_MS", 700), \
+                patch.object(cfg, "UPLOAD_PROGRESS_TIME_SECONDS", 60), \
+                patch.dict(cfg.RAG_UPLOAD_STAGE_PERCENT, {"summarizing": 42}):
+            response = self.client.get("/")
+        settings = json.loads(re.search(r"data-upload-progress='([^']+)'", response.text)[1])
+        self.assertEqual(settings["intervalMs"], 700)
+        self.assertEqual(settings["timeSeconds"], 60)
+        self.assertEqual(settings["stagePercent"]["summarizing"], 42)
 
     def test_updating_an_asset_changes_its_url_for_cached_browsers(self):
         with tempfile.TemporaryDirectory() as directory:

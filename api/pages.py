@@ -63,6 +63,11 @@ async def home(request: Request):
             "conversation_title_chars": cfg.MAX_TITLE_CHARS,
             "project_description_chars": cfg.PROJECT_DESCRIPTION_CHARS,
             "project_instruction_chars": cfg.PROJECT_INSTRUCTION_CHARS,
+            "upload_progress_settings": {
+                "intervalMs": cfg.UPLOAD_PROGRESS_INTERVAL_MS,
+                "timeSeconds": cfg.UPLOAD_PROGRESS_TIME_SECONDS,
+                "stagePercent": cfg.RAG_UPLOAD_STAGE_PERCENT,
+            },
             "image_tool_settings": {
                 "intervalMs": cfg.IMAGE_PROGRESS_INTERVAL_MS,
                 "timeSeconds": cfg.IMAGE_PROGRESS_TIME_SECONDS,

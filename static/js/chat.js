@@ -2,6 +2,8 @@
  * Các khối giữ nguyên thứ tự để bảo toàn cascade và thứ tự khởi tạo.
  */
 
+    const uploadProgressSettings = JSON.parse(document.currentScript.dataset.uploadProgress);
+
     // === KHỐI 01: Tiện ích hiển thị và điều hướng sidebar ===
     function escapeHtml(str) {
         if (!str) return "";
@@ -804,12 +806,52 @@
         toolProgress.text.textContent = gettext("%(tool)s completed", {tool: toolName});
     }
 
-    function finishUploadProgress(progress, status) {
+    function updateUploadProgress(progress, label, percent, isCurrent) {
+        clearInterval(progress.timer);
+        if (!Number.isFinite(percent)) {
+            progress.text.textContent = label;
+            statusText.textContent = label;
+            return;
+        }
+        const start = Math.max(progress.percent ?? 0, percent);
+        // Chỉ ước lượng tới trước mốc stage tiếp theo, không tự đạt 100%.
+        const next = Math.min(100, ...Object.values(uploadProgressSettings.stagePercent).filter(value => value > percent));
+        const limit = Math.max(start, next - 1);
+        const started = performance.now();
+        progress.percent = start;
+        progress.text.title = gettext("Estimated progress");
+        const render = () => {
+            const text = `${label} — ≈ ${Math.floor(progress.percent)}%`;
+            progress.text.textContent = text;
+            statusText.textContent = text;
+        };
+        render();
+        progress.timer = setInterval(() => {
+            if (progress.finished || !isCurrent()) {
+                clearInterval(progress.timer);
+                progress.timer = null;
+                return;
+            }
+            const elapsed = (performance.now() - started) / 1000;
+            // Cùng đường cong ước lượng theo thời gian như tiến trình tạo ảnh.
+            progress.percent = start + (limit - start) * (1 - Math.exp(-elapsed / uploadProgressSettings.timeSeconds));
+            render();
+        }, uploadProgressSettings.intervalMs);
+    }
+
+    function finishUploadProgress(progress, status, percent = progress.percent) {
+        clearInterval(progress.timer);
+        progress.timer = null;
+        progress.finished = true;
+        progress.percent = percent;
         progress.wrapper.classList.add("upload-finished", `upload-${status}`);
         progress.icon.className = status === "completed" ? "tool-check" : "upload-status-icon";
         progress.icon.textContent = status === "completed" ? "✓" : status === "partial" ? "⏸" : "!";
-        progress.text.textContent = status === "completed" ? gettext("Upload completed.")
+        const label = status === "completed" ? gettext("Upload completed.")
             : status === "partial" ? gettext("Upload paused.") : gettext("Upload failed.");
+        const estimate = status === "completed" ? "" : "≈ ";
+        progress.text.title = status === "completed" ? "" : gettext("Estimated progress");
+        progress.text.textContent = Number.isFinite(percent) ? `${label} — ${estimate}${Math.floor(percent)}%` : label;
     }
 
     // === KHỐI 09: Danh sách Project, quyền và lời mời ===
@@ -2101,7 +2143,7 @@
         let result = null;
         function consume(part) {
             const event = parseSSEPart(part);
-            if (event?.stage) onStage(event.stage);
+            if (event?.stage) onStage(event.stage, event.percent);
             if (event?.result) result = event.result;
         }
         try {
@@ -2173,15 +2215,14 @@
                     method: "POST",
                     body: formData
                 });
-                uploadResult = await readUploadStream(uploadResponse, stage => {
+                uploadResult = await readUploadStream(uploadResponse, (stage, percent) => {
                     if (!isCurrentUpload() || !stages[stage]) return;
-                    uploadProgress.text.textContent = stages[stage];
-                    statusText.textContent = stages[stage];
+                    updateUploadProgress(uploadProgress, stages[stage], percent, isCurrentUpload);
                 });
                 if (!isCurrentUpload()) { sendBtn.disabled = false; return; }
+                finishUploadProgress(uploadProgress, uploadResult.status, uploadResult.percent);
                 await notionPanel.afterUpload(notionVersion, targetThreadId);
                 if (!isCurrentUpload()) { sendBtn.disabled = false; return; }
-                finishUploadProgress(uploadProgress, uploadResult.status);
                 clearPendingAttachment();
             } catch (error) {
                 finishUploadProgress(uploadProgress, "error");
@@ -2191,6 +2232,9 @@
                 }
                 sendBtn.disabled = false;
                 return;
+            } finally {
+                clearInterval(uploadProgress.timer);
+                uploadProgress.timer = null;
             }
         }
 

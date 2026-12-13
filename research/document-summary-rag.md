@@ -152,7 +152,7 @@ Không có API resume, tool resume, worker nền hoặc nút resume riêng. Serv
 
 API giữ các trường form cũ. `summary_status`/`summary_text` là kết quả service nội bộ, không được thêm vào metadata chunk. Trạng thái chờ không cần thêm cột MongoDB hay metadata mới: dùng `ready` vốn đã có. Vector của bản ghi rỗng chỉ là chỗ chờ để dùng cùng cách lưu Chroma; chỉ vector summary hoàn tất được truy xuất.
 
-`POST /api/upload` hiện trả SSE trên cùng endpoint, báo bắt đầu từng stage, không chia phần trăm hoặc phát tiến trình nội bộ map-reduce. Kiểm tra quyền/định dạng vẫn trả JSON lỗi trước khi mở stream. Xem [luồng upload theo stage, contract SSE và kiểm tra](rag-upload-progress.md).
+`POST /api/upload` hiện trả SSE trên cùng endpoint, báo bắt đầu từng stage kèm % cố định lấy từ `config.RAG_UPLOAD_STAGE_PERCENT`. Frontend dùng `UPLOAD_PROGRESS_INTERVAL_MS`/`UPLOAD_PROGRESS_TIME_SECONDS` để tăng % ước lượng giữa các mốc, có dấu `≈`, không phát tiến trình nội bộ map-reduce. Chỉ kết quả completed đạt 100%; partial/lỗi dừng timer và giữ % ước lượng đang hiện. Kiểm tra quyền/định dạng vẫn trả JSON lỗi trước khi mở stream. Xem [luồng upload theo stage, cấu hình %, contract SSE và kiểm tra](rag-upload-progress.md).
 
 Lỗi không phải quota vẫn theo luồng lỗi/rollback: dọn bản ghi vector và job của đúng upload, API dọn file. Nếu rollback thất bại, `RagCleanupError` giữ file để dọn lại. Lỗi ghi vector sau khi tool đã tổng hợp xong vẫn giữ `final_summary` trong cache; lần thử lại chỉ cần ghi/công bố summary, không phải gọi LLM lại. Filesystem, MongoDB và Chroma không có transaction chung. Upload lỗi có thể để lại conversation rỗng vì conversation phải tồn tại trước khi tạo job.
 
