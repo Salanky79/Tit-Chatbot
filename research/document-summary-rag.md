@@ -67,23 +67,24 @@ Code: [add_document_to_rag()](../services/documents/rag.py), [_load_documents(),
 
 Upload đọc file, chia chunk rồi gọi thẳng `summarize_documents(chunks, job_context=...)`. Đây là cùng hàm, cùng prompt và cùng single/map-reduce mà tool [summarize_uploaded_document()](../agent_tools/documents.py) đã dùng. Không có chế độ, wrapper hoặc bộ prompt tóm tắt riêng cho RAG. `prompts/rag.py` chỉ còn prompt trích bằng chứng khi kết quả tìm kiếm quá dài.
 
-Reader PDF vẫn OCR khi cần; DOCX/text giữ reader hiện có. Chunk tối đa 900 ký tự, overlap 150, có trang và `start_index`. Engine `page_texts()` dựng lại nội dung từ các chunk theo cơ chế đã có. Upload và lần tiếp tục đều đưa cùng các chunk theo đúng thứ tự vào engine, giữ cách chia nhóm ổn định khi đọc checkpoint.
+Reader PDF vẫn OCR khi cần; text giữ reader hiện có. DOCX có bảng dùng hàng đầu làm nhãn cột, giữ tên cột cạnh từng giá trị trước khi chia chunk; DOCX không bảng vẫn dùng nguyên `docx2txt.process()`. Xem [luồng và giới hạn reader DOCX](docx-table-extraction.md). Chunk tối đa 900 ký tự, overlap 150, có trang và `start_index`. Engine `page_texts()` dựng lại nội dung từ các chunk theo cơ chế đã có. Upload và lần tiếp tục đều đưa cùng các chunk theo đúng thứ tự vào engine, giữ cách chia nhóm ổn định khi đọc checkpoint.
 
 | Công đoạn | Ngân sách mặc định |
 |---|---:|
-| Khung xử lý map/single | 3.200 token ước lượng, trừ prompt và output dự phòng |
-| Khung xử lý reduce | 5.500 token ước lượng, trừ prompt và output dự phòng |
-| Output map/reduce trung gian | Tối đa 350 token LLM |
-| Output cuối | Tối đa 900 token LLM |
+| Khung xử lý map/single | 7.500 token ước lượng, trừ prompt, output dự phòng và margin 512 |
+| Khung xử lý reduce/final | 7.500 token ước lượng, trừ prompt, output dự phòng và margin 512 |
+| Output map | Tối đa 1.024 token LLM |
+| Output reduce trung gian | Tối đa 1.536 token LLM |
+| Output cuối | Tối đa 4.096 token LLM; mục tiêu 800–1.200 từ khi nguồn đủ nội dung |
 
-File vừa ngân sách dùng single; file dài dùng map/reduce/final. Không sửa cách ước lượng token hoặc mục tiêu nội dung của prompt tóm tắt hiện có. Giới hạn embedding được kiểm tra riêng bằng tokenizer BGE-M3.
+File vừa ngân sách dùng single; file dài dùng map/reduce/final. Giữ cách ước lượng token theo ký tự; prompt ưu tiên luận điểm, bằng chứng, điều kiện và hạn chế thay vì cố tái tạo mọi bảng. Giới hạn embedding được kiểm tra riêng bằng tokenizer BGE-M3. Chi tiết tại [ngân sách token summary](summary-token-budget.md).
 
 ### Xử lý token và checkpoint dùng nguyên logic hiện có
 
 - [_invoke()](../services/documents/summary_model.py) gọi `invoke_with_rate_limit_retry()` của [token_limit_handler.py](../services/llm/token_limit_handler.py). Giới hạn theo phút/lượt được chờ và retry theo header/backoff; `max_retries=None` giữ quy tắc retry không giới hạn số lần hiện có.
 - Hết quota ngày: handler fail-fast cho model đó, `_invoke()` thử model dự phòng đã cấu hình. Nếu không thể hoàn tất, engine trả `SummaryResult(status="partial")`, ghép phần đã xong bằng `assemble_partial_summary()`.
-- Không có kiểm tra riêng từ chối output chỉ vì `finish_reason` báo đạt cap. Giới hạn 350/900 token và cách nhận output giữ nguyên như trước; không có cơ chế tự sinh tiếp phần bị cắt.
-- [SummaryJobStore](../services/documents/summary_jobs.py) lưu từng nhóm thành công, đọc các nhóm đã có và chỉ gọi LLM cho phần thiếu. Upload và tool dùng **chung job và chung `final_summary`**. Không thêm trường kết quả, collection hoặc index để tách hai luồng.
+- Output có `finish_reason=length/max_tokens/max_output_tokens` bị từ chối trước khi ghi checkpoint hoặc final. Engine trả partial với thông báo giới hạn độ dài riêng, không nhầm với quota ngày; không tự sinh tiếp phần bị cắt.
+- [SummaryJobStore](../services/documents/summary_jobs.py) lưu từng nhóm thành công, đọc các nhóm đã có trong cùng namespace và chỉ gọi LLM cho phần thiếu. Stage vật lý có hash của prompt/budget để không đọc nhầm nhóm sau khi đổi cấu hình. Upload và tool dùng **chung job và chung `final_summary`**. Không thêm trường kết quả, collection hoặc index để tách hai luồng; final cache cũ cần tái tạo có chủ đích khi đã xác định lỗi.
 
 `job_context` dùng `document_id`, `target_language` và scope của **file nguồn**: `user_id`, `thread_id`, `project_id` lấy từ metadata chunk. Nhờ vậy resume từ chat khác của chính user hoặc bởi thành viên có quyền đọc file project vẫn dùng job đã tạo lúc upload. Model đang chọn không nằm trong khóa job theo thiết kế cũ, nên có thể đổi model rồi tiếp tục. Yêu cầu một ngôn ngữ khác vẫn tạo job theo ngôn ngữ đó như trước.
 

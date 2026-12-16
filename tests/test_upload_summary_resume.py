@@ -36,7 +36,8 @@ class UploadSummaryResumeTests(unittest.TestCase):
         self.calls = []
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        settings = summarization.SummarySettings(input_tokens=800, workers=1, stagger_seconds=0)
+        settings = summarization.SummarySettings(input_tokens=1100, workers=1, stagger_seconds=0,
+            map_output_tokens=200, reduce_output_tokens=200, final_output_tokens=500, framing_tokens=32)
 
         def invoke(llm, prompt, stage, number, **kwargs):
             self.calls.append((stage, number))
@@ -86,7 +87,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
         self.assertEqual(len(list(Path(self.tmp.name).iterdir())), 1)
         job = self.db.summary_jobs.find_one({"document_id": upload["document_id"]})
         self.assertIsNone(job["final_summary"])
-        checkpoints = list(self.db.summary_job_checkpoints.find({"job_id": job["_id"], "stage": "map"}))
+        checkpoints = list(self.db.summary_job_checkpoints.find({"job_id": job["_id"], "stage": {"$regex": "^map@"}}))
         self.assertEqual({row["group_index"] for row in checkpoints}, {0, 1, 2, 3})
         self.assertEqual(rag.search_rag("physics", self.thread, self.an), ([], False))
         with self.assertRaisesRegex(ValueError, "incomplete"):
@@ -134,6 +135,21 @@ class UploadSummaryResumeTests(unittest.TestCase):
             self.calls.clear()
             self.assertEqual(self.resume().status, "completed")
         self.assertEqual(self.calls, [("single", 1)])
+
+    def test_output_length_limit_keeps_upload_pending_instead_of_publishing_or_caching(self):
+        from types import SimpleNamespace
+        from services.documents import summary_model
+        model = SimpleNamespace(invoke=lambda messages: SimpleNamespace(
+            content="unfinished result", response_metadata={"finish_reason": "length"}))
+        with patch.object(summarization, "_invoke", wraps=summary_model._invoke), \
+                patch.object(summarization, "_build_groq_llm", return_value=model):
+            _, result = self.upload("Short source.")
+        self.assertEqual(result["status"], "partial")
+        self.assertNotIn("percent", result)
+        self.assertIsNone(self.db.summary_jobs.find_one()["final_summary"])
+        self.assertEqual(self.db.summary_job_checkpoints.count_documents({}), 0)
+        self.assertEqual(len(list(Path(self.tmp.name).iterdir())), 1)
+        self.assertEqual(rag.search_rag("source", self.thread, self.an), ([], False))
 
     def test_other_user_in_same_chat_cannot_resume_personal_upload(self):
         self.upload()

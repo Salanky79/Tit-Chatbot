@@ -7,6 +7,8 @@ from config import DEFAULT_INPUT_TOKEN_BUDGET, REDUCE_INPUT_TOKEN_BUDGET
 
 import math
 import os
+import hashlib
+import json
 from dataclasses import dataclass
 from typing import Sequence
 
@@ -23,6 +25,10 @@ class SummarySettings:
     reduce_tokens: int = REDUCE_INPUT_TOKEN_BUDGET
     workers: int = cfg.SUMMARY_WORKERS
     stagger_seconds: float = cfg.SUMMARY_STAGGER_SECONDS
+    map_output_tokens: int = cfg.MAP_SUMMARY_OUTPUT_TOKENS
+    reduce_output_tokens: int = cfg.REDUCE_SUMMARY_OUTPUT_TOKENS
+    final_output_tokens: int = cfg.FINAL_SUMMARY_OUTPUT_TOKENS
+    framing_tokens: int = cfg.SUMMARY_FRAMING_TOKENS
 
     def __post_init__(self) -> None:
         if self.input_tokens < cfg.MIN_SUMMARY_BUDGET or self.reduce_tokens < cfg.MIN_SUMMARY_BUDGET:
@@ -31,6 +37,26 @@ class SummarySettings:
             raise ValueError("SUMMARY_WORKERS must be positive.")
         if not math.isfinite(self.stagger_seconds) or self.stagger_seconds < 0:
             raise ValueError("Summary stagger must be finite and non-negative.")
+        if min(self.map_output_tokens, self.reduce_output_tokens, self.final_output_tokens) < 1 or self.framing_tokens < 0:
+            raise ValueError("Summary output limits must be positive and the safety margin non-negative.")
+
+    def output_tokens(self, stage: str) -> int:
+        if stage == "map":
+            return self.map_output_tokens
+        if stage.startswith("reduce:"):
+            return self.reduce_output_tokens
+        return self.final_output_tokens
+
+    def checkpoint_stage(self, stage: str, prompts: list[str], language: str) -> str:
+        """Namespace the existing stage field by the exact work being cached."""
+        signature = {
+            "prompts": prompts, "system": summary_system_prompt(language),
+            "input_tokens": self.input_tokens, "reduce_tokens": self.reduce_tokens,
+            "output_tokens": self.output_tokens(stage), "framing_tokens": self.framing_tokens,
+            "reasoning_effort": cfg.SUMMARY_REASONING_EFFORT,
+        }
+        digest = hashlib.sha256(json.dumps(signature, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
+        return f"{stage}@{digest}"
 
     @classmethod
     def from_env(cls, input_tokens: int | None = None) -> SummarySettings:
@@ -43,10 +69,11 @@ class SummarySettings:
         )
 
 
-def text_budget(limit: int, template: str, language: str, output_tokens: int) -> int:
+def text_budget(limit: int, template: str, language: str, output_tokens: int,
+                framing_tokens: int = cfg.SUMMARY_FRAMING_TOKENS) -> int:
     instruction = template.format(language=language_phrase(language), documents="")
     overhead = estimate_prompt_tokens(summary_system_prompt(language) + instruction)
-    return limit - output_tokens - overhead - cfg.SUMMARY_FRAMING_TOKENS  # message framing and safety margin
+    return limit - output_tokens - overhead - framing_tokens
 
 
 def language_phrase(language: str) -> str:

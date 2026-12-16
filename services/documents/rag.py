@@ -300,8 +300,8 @@ def get_document_chunks(
 
 def complete_document_summary(document_id: str, text: str, thread_id: str,
                               user_id: str | None = None, project_id: str | None = None,
-                              current_chat_only: bool = False) -> None:
-    """Replace the pending draft after the existing summary job completes."""
+                               current_chat_only: bool = False, *, replace_ready: bool = False) -> None:
+    """Complete a pending draft, or explicitly refresh a ready summary in scope."""
     if not text.strip():
         raise ValueError("The document summary is empty.")
     rows, _ = _available_summaries(thread_id, user_id, project_id, current_chat_only,
@@ -309,7 +309,7 @@ def complete_document_summary(document_id: str, text: str, thread_id: str,
     if len(rows) != 1:
         raise ValueError("The uploaded document is no longer available in this scope.")
     row = rows[0]
-    if row["metadatas"].get("ready"):
+    if row["metadatas"].get("ready") and not replace_ready:
         return
     store = get_vectorstore()
     store._collection.update(ids=[row["id"]], documents=[text],

@@ -18,8 +18,17 @@ from prompts.summarization import (
 from services.localization.language import normalize_summary_language
 from services.llm.token_limit_handler import is_daily_token_limit, invoke_with_rate_limit_retry
 from utils.usage_logging import log_token_usage
+from utils.token_utils import estimate_prompt_tokens, estimate_tokens
 
 logger = logging.getLogger(__name__)
+
+
+class SummaryOutputLimitError(RuntimeError):
+    """A response stopped at its output cap and must never become a checkpoint."""
+    def __init__(self, stage: str, finish_reason: str):
+        super().__init__(f"Summary output limit reached during {stage} ({finish_reason}).")
+        self.completed_groups: list[tuple[int, str]] = []
+        self.total_groups = 1
 
 
 # =============================================================================
@@ -103,9 +112,26 @@ def _invoke(
                 )
             continue
 
+        metadata = getattr(response, "response_metadata", {})
+        metadata = metadata if isinstance(metadata, dict) else {}
+        finish_reason = str(metadata.get("finish_reason") or "unknown").lower()
+        usage = log_token_usage(str(model_name), operation, response)
+        details = (getattr(response, "usage_metadata", None) or {})
+        details = details.get("output_token_details", {}) if isinstance(details, dict) else {}
+        reasoning_tokens = details.get("reasoning") if isinstance(details, dict) else None
+        output_cap = getattr(candidate, "max_tokens", None)
+        logger.info(
+            "[SummaryCompletion] model=%s stage=%s group=%d estimated_input=%d output_cap=%s "
+            "prompt_tokens=%d completion_tokens=%d reasoning_tokens=%s finish_reason=%s",
+            model_name, stage, group_number,
+            estimate_prompt_tokens(messages[0].content) + estimate_tokens(prompt),
+            output_cap if isinstance(output_cap, int) else None,
+            usage["prompt_tokens"], usage["completion_tokens"], reasoning_tokens, finish_reason,
+        )
+        if finish_reason in {"length", "max_tokens", "max_output_tokens"}:
+            raise SummaryOutputLimitError(stage, finish_reason)
         result = _content_text(response)
         if result:
-            log_token_usage(str(model_name), operation, response)
             return result
         last_error = RuntimeError("the model returned an empty result")
 
@@ -127,10 +153,12 @@ def _invoke(
 
 def _build_groq_llm(model_name: str | None = None, max_tokens: int = FINAL_SUMMARY_OUTPUT_TOKENS) -> ChatGroq:
     model = model_name or os.getenv("SUMMARIZATION_MODEL") or cfg.CHAT_MODEL
+    kwargs = {"reasoning_effort": cfg.SUMMARY_REASONING_EFFORT} if model.startswith("openai/gpt-oss") else {}
     return ChatGroq(
         model=model,
         temperature=cfg.SUMMARY_TEMPERATURE,
         max_tokens=max_tokens,
+        **kwargs,
     )
 
 

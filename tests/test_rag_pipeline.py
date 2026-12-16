@@ -56,6 +56,21 @@ class RagPipelineTests(unittest.TestCase):
         rag.publish_document("doc")
         self.assertEqual(rag.list_text_uploads("thread", "user"), {"doc": "file.pdf"})
 
+    def test_explicit_summary_refresh_keeps_chunks_and_requires_the_same_scope(self):
+        self.store.seed(chunks=["original chunk"])
+        count = self.store._collection.count()
+        rag.complete_document_summary("doc", "ignored normal retry", "thread", "user")
+        before = self.store._collection.get(where={"record_type": "summary"}, include=["documents"])["documents"]
+        self.assertNotEqual(before, ["ignored normal retry"])
+        rag.complete_document_summary("doc", "regenerated summary", "thread", "user", replace_ready=True)
+        rows = self.store._collection.get(where={"record_type": "summary"}, include=["documents", "metadatas"])
+        self.assertEqual(rows["documents"], ["regenerated summary"])
+        self.assertTrue(rows["metadatas"][0]["ready"])
+        self.assertEqual(self.store._collection.count(), count)
+        self.assertEqual(rag.get_document_chunks("file.pdf", "thread", "user")[0].page_content, "original chunk")
+        with self.assertRaises(ValueError):
+            rag.complete_document_summary("doc", "wrong user", "thread", "binh", replace_ready=True)
+
     def test_failed_vector_write_rolls_back_partial_rows(self):
         original = self.store.add_documents
         def partial(documents):
@@ -165,12 +180,12 @@ class RagPipelineTests(unittest.TestCase):
 
 
 class EmbeddingAndSummaryTests(unittest.TestCase):
-    def test_output_limit_metadata_uses_existing_response_handling(self):
-        from services.documents.summary_model import _invoke
+    def test_output_limit_metadata_is_not_accepted_as_a_completed_summary(self):
+        from services.documents.summary_model import SummaryOutputLimitError, _invoke
         llm = SimpleNamespace(invoke=lambda messages: SimpleNamespace(
             content="unfinished description", response_metadata={"finish_reason": "length"}))
-        with patch("services.documents.summary_model.log_token_usage"):
-            self.assertEqual(_invoke(llm, "source", "single", 1), "unfinished description")
+        with patch("services.documents.summary_model.log_token_usage"), self.assertRaises(SummaryOutputLimitError):
+            _invoke(llm, "source", "single", 1)
 
     def test_daily_limit_uses_existing_handler_and_model_fallback(self):
         from services.documents import summary_model

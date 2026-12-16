@@ -142,7 +142,7 @@ overhead = estimate_prompt_tokens(summary_system_prompt(language) + instruction)
 return limit - output_tokens - overhead - 32
 ```
 
-`text_budget()` tính số token ước lượng còn dành cho dữ liệu sau khi dành chỗ cho hướng dẫn, ngôn ngữ, output và biên an toàn 32 token. Mặc định tổng ngân sách single/map là 3.200, reduce là 5.500. Output trung gian dành 350 token, output cuối dành 900. Đây là ước lượng theo ký tự nên chi phí provider đo được có thể khác. Cả việc chọn single lẫn quyết định gộp thêm một tầng đều dùng ngân sách của prompt tương ứng. [Lập kế hoạch](../services/documents/summary_planning.py) · [Giới hạn output và prompt hệ thống](../services/documents/summary_model.py)
+`text_budget()` tính số token ước lượng còn dành cho dữ liệu sau khi dành chỗ cho hướng dẫn, ngôn ngữ, output và biên an toàn 512 token. Tổng ngân sách single/map và reduce/final mặc định đều là 7.500. Output map tối đa 1.024, reduce trung gian 1.536 và single/final 4.096 token. GPT-OSS summary dùng reasoning low, một worker. Output đạt cap bị từ chối trước lưu cache; checkpoint mới có stage kèm hash kế hoạch để không trộn nhóm khi đổi budget/prompt. Xem [ngân sách, cache, giới hạn và kiểm tra](summary-token-budget.md). Đây vẫn là ước lượng theo ký tự; usage provider có thể khác. [Lập kế hoạch](../services/documents/summary_planning.py) · [Giới hạn output và prompt hệ thống](../services/documents/summary_model.py)
 
 ## 5. Lưu ngay khi một nhóm hoàn thành
 

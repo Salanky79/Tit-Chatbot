@@ -228,7 +228,7 @@ flowchart TD
     DocFlow --> Dispatcher["_load_documents (rag_helpers.py)"]
     
     Dispatcher -->|PDF| PDFReader["_read_pdf (pypdf + PyMuPDF OCR fallback)"]
-    Dispatcher -->|DOCX| DOCXReader["_read_docx (docx2txt)"]
+    Dispatcher -->|DOCX| DOCXReader["_read_docx (giữ nhãn cột bảng)"]
     Dispatcher -->|TXT/MD/PY/CSV| TextReader["_read_text (UTF-8)"]
 
     PDFReader --> CheckScan{Số ký tự < 40?}
@@ -658,7 +658,7 @@ Hệ thống đã được tái cấu trúc theo mô hình **Lazy Singleton (PEP
 - Quản lý ChromaDB vectorstore tại thư mục `chroma_db_hf`.
 - Đọc tài liệu:
   - `_read_pdf`: Trích xuất text từng trang; tự động kích hoạt PyMuPDF + Tesseract OCR khi số ký tự $< 40$ (hỗ trợ song ngữ `vie+eng` ở độ phân giải 300 DPI).
-  - `_read_docx`: Dùng `docx2txt`.
+  - `_read_docx`: Giữ nhãn cột cạnh giá trị bảng, dùng `docx2txt` cho nội dung chữ; file không bảng giữ reader cũ. Xem [reader DOCX](research/docx-table-extraction.md).
   - `_read_text`: Đọc file UTF-8 (`.txt`, `.md`, `.py`, `.csv`).
 - Chunking: `RecursiveCharacterTextSplitter` với `chunk_size=900`, `chunk_overlap=150` ký tự, giữ trang và vị trí bắt đầu để đọc lại đúng thứ tự.
 - Upload tự gọi nguyên `summarize_documents()` cùng prompt, map-reduce, checkpoint và cache đang dùng cho tool tóm tắt. Hết quota thì giữ file/tiến độ; yêu cầu tóm tắt lại sẽ làm tiếp phần thiếu. Chỉ dùng summary hoàn tất để tìm kiếm.
@@ -966,10 +966,12 @@ MAX_TOOL_RESULT_TOKENS=1000
 # Tóm tắt tài liệu Thích ứng & Đa luồng (summarization.py & agent.py)
 # ===========================================================================
 # Ngân sách token đầu vào an toàn cho 1 chunk tóm tắt (hiệu chuẩn theo 8.000 TPM limit)
-SUMMARIZATION_MAX_INPUT_TOKENS=3500
+SUMMARIZATION_MAX_INPUT_TOKENS=7500
+SUMMARIZATION_REDUCE_INPUT_TOKENS=7500
 
 # Cấu hình trong config.py: SUMMARY_DIRECT_RETURN = True,
-# SUMMARY_WORKERS = 2, SUMMARY_STAGGER_SECONDS = 0.3
+# SUMMARY_WORKERS = 1, SUMMARY_STAGGER_SECONDS = 0.3
+# Map/reduce/final output caps: 1024 / 1536 / 4096; safety margin: 512.
 
 # ===========================================================================
 # Cấu hình OCR PDF Scan (rag.py)

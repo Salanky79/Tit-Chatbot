@@ -22,6 +22,8 @@ class MemoryStore:
         self.final_summary = None
 
     def get_results(self, stage):
+        if "@" not in stage:
+            stage = next((key for key in reversed(self.results) if key.startswith(stage + "@")), stage)
         return dict(self.results.get(stage, {}))
 
     def save_result(self, stage, index, content):
@@ -37,7 +39,8 @@ class MemoryStore:
 
 class SummaryPipelineTests(unittest.TestCase):
     def setUp(self):
-        self.settings = summary.SummarySettings(input_tokens=800, stagger_seconds=0)
+        self.settings = summary.SummarySettings(input_tokens=1100, stagger_seconds=0,
+            map_output_tokens=200, reduce_output_tokens=200, final_output_tokens=500, framing_tokens=32)
         self.documents = [Document(page_content="source " * 350, metadata={"source": "test.docx"})]
 
     def test_budget_keeps_every_character_and_counts_separators(self):
@@ -67,7 +70,7 @@ class SummaryPipelineTests(unittest.TestCase):
             second = summary._execute_map_reduce(self.documents, object(), self.settings, "English", store)
         self.assertEqual(second.status, "completed")
         self.assertEqual({number for stage, number in calls if stage == "map"},
-                         set(range(1, len(store.results["map"]) + 1)) - {i + 1 for i in completed})
+                         set(range(1, len(store.get_results("map")) + 1)) - {i + 1 for i in completed})
         self.assertTrue(any(stage == "final" for stage, _ in calls))
 
     def test_reduce_quota_keeps_completed_level_and_resumes(self):
@@ -81,7 +84,7 @@ class SummaryPipelineTests(unittest.TestCase):
         with patch.object(summary, "_invoke", side_effect=invoke):
             result = summary._execute_map_reduce(self.documents, object(), self.settings, "English", store)
         self.assertEqual(result.status, "partial")
-        for content in store.results["map"].values():
+        for content in store.get_results("map").values():
             self.assertIn(content, result.text)
         with patch.object(summary, "_invoke", return_value="final") as invoke:
             result = summary._execute_map_reduce(self.documents, object(), self.settings, "English", store)
@@ -89,8 +92,9 @@ class SummaryPipelineTests(unittest.TestCase):
         self.assertEqual(invoke.call_count, 1)
 
     def test_reduce_can_finish_multiple_levels(self):
-        settings = summary.SummarySettings(input_tokens=800, reduce_tokens=1350, stagger_seconds=0)
-        document = Document(page_content="x" * 30000, metadata={"source": "large.txt"})
+        settings = summary.SummarySettings(input_tokens=1100, reduce_tokens=1350, stagger_seconds=0,
+            map_output_tokens=200, reduce_output_tokens=200, final_output_tokens=500, framing_tokens=32)
+        document = Document(page_content="x" * 90000, metadata={"source": "large.txt"})
         with patch.object(summary, "_invoke", return_value="x" * 300) as invoke:
             result = summary._execute_map_reduce([document], object(), settings, "English", None)
         self.assertEqual(result.status, "completed")
@@ -152,14 +156,16 @@ class SummaryPipelineTests(unittest.TestCase):
             request.reset(token)
 
     def test_reduce_does_not_force_oversized_requests(self):
-        settings = summary.SummarySettings(input_tokens=800, reduce_tokens=256, stagger_seconds=0)
+        settings = summary.SummarySettings(input_tokens=1100, reduce_tokens=256, stagger_seconds=0,
+            map_output_tokens=200, reduce_output_tokens=200, final_output_tokens=500, framing_tokens=32)
         with patch.object(summary, "_invoke", return_value="x" * 640):
             with self.assertRaisesRegex(ValueError, "Reduce budget"):
                 summary._execute_map_reduce(self.documents, object(), settings, "auto", None)
 
     def test_interrupted_intermediate_reduce_resumes_only_missing_groups(self):
         store = MemoryStore()
-        settings = summary.SummarySettings(input_tokens=800, reduce_tokens=1350, workers=1, stagger_seconds=0)
+        settings = summary.SummarySettings(input_tokens=1100, reduce_tokens=1350, workers=1, stagger_seconds=0,
+            map_output_tokens=200, reduce_output_tokens=200, final_output_tokens=500, framing_tokens=32)
         docs = [Document(page_content="x" * 30000, metadata={"source": "large.txt"})]
         calls = []
         fail = True
@@ -172,7 +178,7 @@ class SummaryPipelineTests(unittest.TestCase):
 
         with patch.object(summary, "_invoke", side_effect=invoke):
             self.assertEqual(summary._execute_map_reduce(docs, object(), settings, "English", store).status, "partial")
-            self.assertEqual(set(store.results["reduce:1"]), {0})
+            self.assertEqual(set(store.get_results("reduce:1")), {0})
             fail = False
             calls.clear()
             self.assertEqual(summary._execute_map_reduce(docs, object(), settings, "English", store).status, "completed")
@@ -190,7 +196,8 @@ class SummaryPipelineTests(unittest.TestCase):
 
     def test_four_groups_resume_uses_only_missing_group_and_committed_content(self):
         store = MemoryStore()
-        store.results["map"] = {0: "first", 1: "second", 3: "fourth"}
+        cache_stage = self.settings.checkpoint_stage("map", ["a", "b", "c", "d"], "auto")
+        store.results[cache_stage] = {0: "first", 1: "second", 3: "fourth"}
         with patch.object(summary, "_invoke", return_value="third") as invoke:
             texts = summary._invoke_groups_parallel(["a", "b", "c", "d"], "map", object(), "auto",
                                                      settings=self.settings, job_store=store)

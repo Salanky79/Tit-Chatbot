@@ -6,8 +6,11 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
+from zipfile import ZipFile
+import xml.etree.ElementTree as ET
 
 import docx2txt
+from docx2txt.docx2txt import xml2text
 import numpy as np
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -133,9 +136,74 @@ def _read_pdf(file_path: str, filename: str, thread_id: str, user_id: str | None
     return docs
 
 
+_WORD_NS = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+
+
+def _docx_table_text(table: ET.Element, table_number: int) -> str:
+    """Keep each cell tied to its column's first-row label, including zero values."""
+    rows = []
+    for row in table.findall("./w:tr", _WORD_NS):
+        before = row.find("./w:trPr/w:gridBefore", _WORD_NS)
+        cells = [""] * (int(before.get(f"{{{_WORD_NS['w']}}}val", "0")) if before is not None else 0)
+        for cell in row.findall("./w:tc", _WORD_NS):
+            value = xml2text(ET.tostring(cell, encoding="unicode")).strip()
+            span = cell.find("./w:tcPr/w:gridSpan", _WORD_NS)
+            width = int(span.get(f"{{{_WORD_NS['w']}}}val", "1")) if span is not None else 1
+            cells.extend([value, *([""] * max(0, width - 1))])
+        rows.append(cells)
+    if not rows:
+        return ""
+    headers = rows[0]
+    lines = []
+    for row_number, cells in enumerate(rows, 1):
+        values = []
+        for column, value in enumerate(cells):
+            label = headers[column] if column < len(headers) else ""
+            if not label or headers.count(label) > 1:
+                label = f"{label or 'Column'} [{column + 1}]"
+            # Keep multi-paragraph cells on one logical line without losing their text.
+            value = " / ".join(part.strip() for part in value.splitlines() if part.strip())
+            label = " ".join(label.split())
+            values.append(f"{label} = {value}")
+        lines.append(f"[Table {table_number}, row {row_number}] " + " | ".join(values))
+    return "\n".join(lines)
+
+
+def _docx_text_with_tables(file_path: str) -> str:
+    """Preserve body order and header/footer text; render tables as labeled rows."""
+    with ZipFile(file_path) as archive:
+        root = ET.fromstring(archive.read("word/document.xml"))
+        if root.find(".//w:tbl", _WORD_NS) is None:
+            return docx2txt.process(file_path) or ""
+        parts = []
+        for name in archive.namelist():
+            if re.fullmatch(r"word/header\d*\.xml", name):
+                parts.append(xml2text(archive.read(name)).strip())
+        table_number = 0
+
+        def visit(node):
+            nonlocal table_number
+            for child in node:
+                if child.tag == f"{{{_WORD_NS['w']}}}tbl":
+                    table_number += 1
+                    parts.append(_docx_table_text(child, table_number))
+                elif child.tag == f"{{{_WORD_NS['w']}}}p":
+                    parts.append(xml2text(ET.tostring(child, encoding="unicode")).strip())
+                else:
+                    visit(child)
+
+        body = root.find("w:body", _WORD_NS)
+        if body is not None:
+            visit(body)
+        for name in archive.namelist():
+            if re.fullmatch(r"word/footer\d*\.xml", name):
+                parts.append(xml2text(archive.read(name)).strip())
+        return "\n\n".join(part for part in parts if part)
+
+
 def _read_docx(file_path: str, filename: str, thread_id: str, user_id: str | None = None) -> list[Document]:
-    """Đọc DOCX – docx2txt không có thông tin trang nên dùng page=1."""
-    text = docx2txt.process(file_path) or ""
+    """Read DOCX with labeled table rows; keep page=1 because Word pages are not parsed."""
+    text = _docx_text_with_tables(file_path)
     if not text.strip():
         return []
     return [Document(
