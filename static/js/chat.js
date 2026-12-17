@@ -837,7 +837,7 @@
             statusText.textContent = text;
         };
         render();
-        progress.timer = setInterval(() => {
+        progress.timer = setInterval(() => { // cập nhật định kỳ
             if (progress.finished || !isCurrent()) {
                 clearInterval(progress.timer);
                 progress.timer = null;
@@ -845,6 +845,7 @@
             }
             const elapsed = (performance.now() - started) / 1000;
             // Cùng đường cong ước lượng theo thời gian như tiến trình tạo ảnh.
+            // tính phần trăm
             progress.percent = start + (limit - start) * (1 - Math.exp(-elapsed / uploadProgressSettings.timeSeconds));
             render();
         }, uploadProgressSettings.intervalMs);

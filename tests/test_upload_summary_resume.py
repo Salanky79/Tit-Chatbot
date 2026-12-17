@@ -37,7 +37,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         settings = summarization.SummarySettings(input_tokens=1100, workers=1, stagger_seconds=0,
-            map_output_tokens=200, reduce_output_tokens=200, final_output_tokens=500, framing_tokens=32)
+            framing_tokens=32)
 
         def invoke(llm, prompt, stage, number, **kwargs):
             self.calls.append((stage, number))
@@ -136,20 +136,23 @@ class UploadSummaryResumeTests(unittest.TestCase):
             self.assertEqual(self.resume().status, "completed")
         self.assertEqual(self.calls, [("single", 1)])
 
-    def test_output_length_limit_keeps_upload_pending_instead_of_publishing_or_caching(self):
+    def test_upload_accepts_length_text_and_publishes_without_continuation(self):
         from types import SimpleNamespace
         from services.documents import summary_model
-        model = SimpleNamespace(invoke=lambda messages: SimpleNamespace(
-            content="unfinished result", response_metadata={"finish_reason": "length"}))
+        model = SimpleNamespace(invoke=Mock(return_value=SimpleNamespace(
+            content="unfinished result", response_metadata={"finish_reason": "length"})))
         with patch.object(summarization, "_invoke", wraps=summary_model._invoke), \
                 patch.object(summarization, "_build_groq_llm", return_value=model):
             _, result = self.upload("Short source.")
-        self.assertEqual(result["status"], "partial")
-        self.assertNotIn("percent", result)
-        self.assertIsNone(self.db.summary_jobs.find_one()["final_summary"])
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["percent"], 100)
+        self.assertEqual(self.db.summary_jobs.find_one()["final_summary"], "unfinished result")
         self.assertEqual(self.db.summary_job_checkpoints.count_documents({}), 0)
         self.assertEqual(len(list(Path(self.tmp.name).iterdir())), 1)
-        self.assertEqual(rag.search_rag("source", self.thread, self.an), ([], False))
+        model.invoke.assert_called_once()
+        stored = self.store._collection.get(where={"record_type": "summary"}, include=["documents", "metadatas"])
+        self.assertEqual(stored["documents"], ["unfinished result"])
+        self.assertTrue(stored["metadatas"][0]["ready"])
 
     def test_other_user_in_same_chat_cannot_resume_personal_upload(self):
         self.upload()

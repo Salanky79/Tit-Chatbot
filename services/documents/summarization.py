@@ -12,14 +12,11 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from langchain_core.documents import Document
-from langchain_groq import ChatGroq
 
 from prompts.summarization import FINAL_REDUCE_PROMPT, MAP_GROUP_PROMPT, REDUCE_PROMPT, SINGLE_SUMMARY_PROMPT
 from services.localization.language import normalize_summary_language
 from services.documents.summary_jobs import SummaryJobStore
-from services.documents.summary_model import (
-    FINAL_SUMMARY_OUTPUT_TOKENS, MAP_SUMMARY_OUTPUT_TOKENS, SummaryOutputLimitError, _build_groq_llm, _invoke,
-)
+from services.documents.summary_model import _build_groq_llm, _invoke
 from services.documents.summary_planning import (
     SummarySettings, groups_by_budget, language_phrase, page_texts, text_budget,
 )
@@ -71,34 +68,22 @@ def _invoke_groups_parallel(
                     errors.append(exc)
 
     for error in errors:
-        if not isinstance(error, SummaryOutputLimitError) and not is_daily_token_limit(error):
+        if not is_daily_token_limit(error):
             raise error
     if errors:
         completed = [(i + 1, results[i]) for i in sorted(results)]
-        output_limit = next((error for error in errors if isinstance(error, SummaryOutputLimitError)), None)
-        if output_limit:
-            output_limit.completed_groups = completed
-            output_limit.total_groups = len(prompts)
-            raise output_limit
         raise DailyTokenLimitInterrupted(completed, len(prompts), errors[0])
     return [results[i] for i in range(len(prompts))]
-
-
-def _model_with_limit(llm: Any, limit: int) -> Any:
-    if isinstance(llm, ChatGroq):
-        return _build_groq_llm(llm.model_name, max_tokens=limit)
-    return llm.bind(max_tokens=limit) if hasattr(llm, "bind") else llm
 
 
 def _execute_map_reduce(documents: Sequence[Document], llm: Any, settings: SummarySettings,
                         target_language: str, job_store: SummaryJobStore | None) -> SummaryResult:
     texts = page_texts(documents)
     language = language_phrase(target_language)
-    final_model = _model_with_limit(llm, settings.final_output_tokens)
 
     def finish(text, template, stage):
         prompt = template.format(language=language, documents=text)
-        return SummaryResult(_invoke(final_model, prompt, stage, 1, target_language=target_language))
+        return SummaryResult(_invoke(llm, prompt, stage, 1, target_language=target_language))
 
     def run_groups(groups, template, stage, model):
         prompts = [template.format(language=language, documents="\n\n".join(group)) for group in groups]
@@ -111,24 +96,22 @@ def _execute_map_reduce(documents: Sequence[Document], llm: Any, settings: Summa
     try:
         text = "\n\n".join(texts)
         single_budget = text_budget(settings.input_tokens, SINGLE_SUMMARY_PROMPT, target_language,
-                                    settings.final_output_tokens, settings.framing_tokens)
+                                    framing_tokens=settings.framing_tokens)
         if estimate_tokens(text) <= single_budget: # chạy single prompt nếu đủ budget, tránh mất thời gian map-reduce
             return finish(text, SINGLE_SUMMARY_PROMPT, stage)
 
         stage = "map"
-        map_model = _model_with_limit(llm, settings.map_output_tokens)
-        reduce_model = _model_with_limit(llm, settings.reduce_output_tokens)
         final_budget = text_budget(settings.reduce_tokens, FINAL_REDUCE_PROMPT, target_language,
-                                   settings.final_output_tokens, settings.framing_tokens)
+                                   framing_tokens=settings.framing_tokens)
         if final_budget < 1:
-            raise ValueError("Reduce budget cannot accommodate the prompt and reserved output.")
+            raise ValueError("Reduce input budget cannot accommodate the prompt and safety margin.")
         map_budget = text_budget(settings.input_tokens, MAP_GROUP_PROMPT, target_language,
-                                 settings.map_output_tokens, settings.framing_tokens)
+                                 framing_tokens=settings.framing_tokens)
         groups = groups_by_budget(texts, map_budget) #logic trong planning => chia văn bản thành từng nhóm
         map_count = len(groups)
-        summaries = run_groups(groups, MAP_GROUP_PROMPT, stage, map_model)
+        summaries = run_groups(groups, MAP_GROUP_PROMPT, stage, llm)
         reduce_budget = text_budget(settings.reduce_tokens, REDUCE_PROMPT, target_language,
-                                    settings.reduce_output_tokens, settings.framing_tokens)
+                                    framing_tokens=settings.framing_tokens)
         level = 1
         while True:
             text = "\n\n".join(summaries)
@@ -139,21 +122,20 @@ def _execute_map_reduce(documents: Sequence[Document], llm: Any, settings: Summa
             groups = groups_by_budget(summaries, reduce_budget)
             if len(groups) >= len(summaries):
                 raise ValueError("Reduce budget cannot combine summaries safely.")
-            summaries = run_groups(groups, REDUCE_PROMPT, stage, reduce_model)
+            summaries = run_groups(groups, REDUCE_PROMPT, stage, llm)
             level += 1
     except Exception as exc:
-        if not isinstance(exc, (DailyTokenLimitInterrupted, SummaryOutputLimitError)) and not is_daily_token_limit(exc):
+        if not isinstance(exc, DailyTokenLimitInterrupted) and not is_daily_token_limit(exc):
             raise
         if summaries:
             draft = list(enumerate(summaries, 1))
             total = len(summaries)
-        elif isinstance(exc, (DailyTokenLimitInterrupted, SummaryOutputLimitError)):
+        elif isinstance(exc, DailyTokenLimitInterrupted):
             draft, total = exc.completed_groups, exc.total_groups
         else:
             draft, total = [], 1
         text = assemble_partial_summary(draft, total, documents[0].metadata.get("source") or "document",
-                                        target_language, stage=stage, map_count=map_count,
-                                        reason="output_limit" if isinstance(exc, SummaryOutputLimitError) else "daily_quota")
+                                        target_language, stage=stage, map_count=map_count)
         return SummaryResult(text, status="partial")
 
 

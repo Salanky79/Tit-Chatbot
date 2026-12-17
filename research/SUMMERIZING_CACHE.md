@@ -326,7 +326,7 @@ if isinstance(llm, ChatGroq):
     fallback_names = [name.strip() for name in configured.split(",") if name.strip()]
     fallback_names = [name for name in dict.fromkeys(fallback_names) if name != primary_name]
     candidates.extend(
-        _build_groq_llm(name, max_tokens=getattr(llm, "max_tokens", MAP_SUMMARY_OUTPUT_TOKENS))
+        _build_groq_llm(name, max_tokens=getattr(llm, "max_tokens", None))
         for name in fallback_names
     )
 

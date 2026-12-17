@@ -154,7 +154,7 @@ def run_case(case: dict, *, live=False, model_name=cfg.CHAT_MODEL, scripted_atta
     try:
         if phase == "summary_worker":
             model = ChatGroq(model=model_name, streaming=False, temperature=0,
-                             max_tokens=cfg.MAP_SUMMARY_OUTPUT_TOKENS, callbacks=[counter]) if live else scripted
+                             callbacks=[counter]) if live else scripted
             prompt = SINGLE_SUMMARY_PROMPT.format(language=" in Vietnamese", documents=case["source"])
             answer = summary_model._invoke(model, prompt, "single", 1, max_retries=0, target_language="Vietnamese")
         else:

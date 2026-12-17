@@ -35,6 +35,7 @@
             percent: 0, stage: "preparing", finished: false};
     }
 
+    // tiến trình tạo ảnh
     function updateImageProgress(progress, event) {
         if (progress.finished) return;
         progress.stage = event.stage;

@@ -98,12 +98,11 @@ MIN_RETRY_WAIT_SECONDS = 0.25
 MAX_BACKOFF_EXPONENT = 20
 
 
-# Map–reduce. Ngân sách tính theo token, khoảng cách gửi tác vụ tính theo giây.
+# Map–reduce. Ngân sách đầu vào tính theo token, không đặt trần output tóm tắt.
+# Khoảng cách gửi tác vụ tính theo giây. RAG evidence giữ ngân sách riêng.
 DEFAULT_INPUT_TOKEN_BUDGET = 7500
 REDUCE_INPUT_TOKEN_BUDGET = 7500
-MAP_SUMMARY_OUTPUT_TOKENS = 1024
-REDUCE_SUMMARY_OUTPUT_TOKENS = 1536
-FINAL_SUMMARY_OUTPUT_TOKENS = 4096
+RAG_EVIDENCE_OUTPUT_TOKENS = 1024
 MIN_SUMMARY_BUDGET = 256
 SUMMARY_FRAMING_TOKENS = 512
 SUMMARY_REASONING_EFFORT = "low"

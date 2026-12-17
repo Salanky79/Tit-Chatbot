@@ -180,12 +180,13 @@ class RagPipelineTests(unittest.TestCase):
 
 
 class EmbeddingAndSummaryTests(unittest.TestCase):
-    def test_output_limit_metadata_is_not_accepted_as_a_completed_summary(self):
-        from services.documents.summary_model import SummaryOutputLimitError, _invoke
-        llm = SimpleNamespace(invoke=lambda messages: SimpleNamespace(
-            content="unfinished description", response_metadata={"finish_reason": "length"}))
-        with patch("services.documents.summary_model.log_token_usage"), self.assertRaises(SummaryOutputLimitError):
-            _invoke(llm, "source", "single", 1)
+    def test_finish_reason_does_not_reject_provider_text(self):
+        from services.documents.summary_model import _invoke
+        llm = SimpleNamespace(invoke=Mock(return_value=SimpleNamespace(
+            content="unfinished description", response_metadata={"finish_reason": "length"})))
+        with patch("services.documents.summary_model.log_token_usage"):
+            self.assertEqual(_invoke(llm, "source", "single", 1), "unfinished description")
+        llm.invoke.assert_called_once()
 
     def test_daily_limit_uses_existing_handler_and_model_fallback(self):
         from services.documents import summary_model

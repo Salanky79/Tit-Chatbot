@@ -426,7 +426,6 @@ def handle_partial_stream(
 def assemble_partial_summary(
     completed_groups: Sequence[tuple[int, str]], total_groups: int, filename: str = "",
     language: str | None = None, *, stage: str = "map", map_count: int = 0,
-    reason: str = "daily_quota",
 ) -> str:
     """Describe source coverage separately from the pending synthesis."""
     vi = language == "Vietnamese" or is_vietnamese(None if language == "auto" else language)
@@ -440,14 +439,8 @@ def assemble_partial_summary(
     parts = [f'{title} "{filename}" ({progress})']
     section = "Phần" if vi else "Section"
     parts.extend(f"### {section} {i}/{total_groups}\n{text}" for i, text in sorted(completed_groups))
-    if reason == "output_limit":
-        parts.append("Mô hình đã đạt giới hạn độ dài đầu ra. Chưa có bản tóm tắt hoàn chỉnh; "
-                     "các phần hợp lệ đã được giữ. Bạn có thể đổi model rồi yêu cầu tiếp tục."
-                     if vi else "The model reached its output length limit. The final summary is incomplete; "
-                     "valid sections have been retained. Switch models or request a continuation.")
-    else:
-        parts.append("Đã hết hạn mức token trong ngày. Bạn có thể đổi model rồi yêu cầu tiếp tục."
-                     if vi else "Daily token quota reached. Switch models or resume when quota is available.")
+    parts.append("Đã hết hạn mức token trong ngày. Bạn có thể đổi model rồi yêu cầu tiếp tục."
+                 if vi else "Daily token quota reached. Switch models or resume when quota is available.")
     return "\n\n".join(parts)
 
 

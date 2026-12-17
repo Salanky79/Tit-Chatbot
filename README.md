@@ -965,13 +965,15 @@ MAX_TOOL_RESULT_TOKENS=1000
 # ===========================================================================
 # Tóm tắt tài liệu Thích ứng & Đa luồng (summarization.py & agent.py)
 # ===========================================================================
-# Ngân sách token đầu vào an toàn cho 1 chunk tóm tắt (hiệu chuẩn theo 8.000 TPM limit)
+# Ngân sách đầu vào ước lượng mỗi lần gọi tóm tắt (không gồm output, không bảo đảm TPM)
 SUMMARIZATION_MAX_INPUT_TOKENS=7500
 SUMMARIZATION_REDUCE_INPUT_TOKENS=7500
 
 # Cấu hình trong config.py: SUMMARY_DIRECT_RETURN = True,
 # SUMMARY_WORKERS = 1, SUMMARY_STAGGER_SECONDS = 0.3
-# Map/reduce/final output caps: 1024 / 1536 / 4096; safety margin: 512.
+# Single/map/reduce/final: không gửi giới hạn output; safety margin đầu vào: 512.
+# Nhận text API trả về; không kiểm tra length, không tự viết tiếp theo finish_reason.
+# RAG_EVIDENCE_OUTPUT_TOKENS = 1024 chỉ dành cho trích bằng chứng hỏi đáp RAG.
 
 # ===========================================================================
 # Cấu hình OCR PDF Scan (rag.py)

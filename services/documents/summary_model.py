@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import config as cfg
-from config import MAP_SUMMARY_OUTPUT_TOKENS, FINAL_SUMMARY_OUTPUT_TOKENS
 
 import logging
 import os
@@ -21,14 +20,6 @@ from utils.usage_logging import log_token_usage
 from utils.token_utils import estimate_prompt_tokens, estimate_tokens
 
 logger = logging.getLogger(__name__)
-
-
-class SummaryOutputLimitError(RuntimeError):
-    """A response stopped at its output cap and must never become a checkpoint."""
-    def __init__(self, stage: str, finish_reason: str):
-        super().__init__(f"Summary output limit reached during {stage} ({finish_reason}).")
-        self.completed_groups: list[tuple[int, str]] = []
-        self.total_groups = 1
 
 
 # =============================================================================
@@ -71,7 +62,8 @@ def _invoke(
     """Invoke the summarization LLM for a prompt unit.
 
     Retry rate limit theo chính sách hiện có; nếu model lỗi hoặc hết quota ngày,
-    lần lượt thử các model dự phòng đã cấu hình.
+    lần lượt thử các model dự phòng đã cấu hình. Nhận text không rỗng từ API,
+    không phân loại hoặc sinh thêm theo finish_reason.
     """
     messages = [
         SystemMessage(content=summary_system_prompt(target_language)),
@@ -88,7 +80,7 @@ def _invoke(
         fallback_names = [name.strip() for name in configured.split(",") if name.strip()]
         fallback_names = [name for name in dict.fromkeys(fallback_names) if name != primary_name]
         candidates.extend(
-            _build_groq_llm(name, max_tokens=getattr(llm, "max_tokens", MAP_SUMMARY_OUTPUT_TOKENS))
+            _build_groq_llm(name, max_tokens=getattr(llm, "max_tokens", None))
             for name in fallback_names
         )
 
@@ -114,11 +106,9 @@ def _invoke(
 
         metadata = getattr(response, "response_metadata", {})
         metadata = metadata if isinstance(metadata, dict) else {}
-        finish_reason = str(metadata.get("finish_reason") or "unknown").lower()
         usage = log_token_usage(str(model_name), operation, response)
-        details = (getattr(response, "usage_metadata", None) or {})
+        details = getattr(response, "usage_metadata", None) or {}
         details = details.get("output_token_details", {}) if isinstance(details, dict) else {}
-        reasoning_tokens = details.get("reasoning") if isinstance(details, dict) else None
         output_cap = getattr(candidate, "max_tokens", None)
         logger.info(
             "[SummaryCompletion] model=%s stage=%s group=%d estimated_input=%d output_cap=%s "
@@ -126,10 +116,9 @@ def _invoke(
             model_name, stage, group_number,
             estimate_prompt_tokens(messages[0].content) + estimate_tokens(prompt),
             output_cap if isinstance(output_cap, int) else None,
-            usage["prompt_tokens"], usage["completion_tokens"], reasoning_tokens, finish_reason,
+            usage["prompt_tokens"], usage["completion_tokens"], details.get("reasoning"),
+            metadata.get("finish_reason") or "unknown",
         )
-        if finish_reason in {"length", "max_tokens", "max_output_tokens"}:
-            raise SummaryOutputLimitError(stage, finish_reason)
         result = _content_text(response)
         if result:
             return result
@@ -151,13 +140,15 @@ def _invoke(
 # 02. Khởi tạo model dùng cho map và reduce
 # =============================================================================
 
-def _build_groq_llm(model_name: str | None = None, max_tokens: int = FINAL_SUMMARY_OUTPUT_TOKENS) -> ChatGroq:
+def _build_groq_llm(model_name: str | None = None, max_tokens: int | None = None) -> ChatGroq:
+    """Leave summary output to the provider; RAG evidence may pass an explicit cap."""
     model = model_name or os.getenv("SUMMARIZATION_MODEL") or cfg.CHAT_MODEL
     kwargs = {"reasoning_effort": cfg.SUMMARY_REASONING_EFFORT} if model.startswith("openai/gpt-oss") else {}
+    if max_tokens is not None:
+        kwargs["max_tokens"] = max_tokens
     return ChatGroq(
         model=model,
         temperature=cfg.SUMMARY_TEMPERATURE,
-        max_tokens=max_tokens,
         **kwargs,
     )
 

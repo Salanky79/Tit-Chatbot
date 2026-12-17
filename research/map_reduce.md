@@ -139,10 +139,10 @@ Tool đã tra metadata Chroma để kiểm tra scope và chọn `document_id`. N
 ```python
 instruction = template.format(language=language_phrase(language), documents="")
 overhead = estimate_prompt_tokens(summary_system_prompt(language) + instruction)
-return limit - output_tokens - overhead - 32
+return limit - overhead - framing_tokens  # summary: framing_tokens mặc định 512
 ```
 
-`text_budget()` tính số token ước lượng còn dành cho dữ liệu sau khi dành chỗ cho hướng dẫn, ngôn ngữ, output và biên an toàn 512 token. Tổng ngân sách single/map và reduce/final mặc định đều là 7.500. Output map tối đa 1.024, reduce trung gian 1.536 và single/final 4.096 token. GPT-OSS summary dùng reasoning low, một worker. Output đạt cap bị từ chối trước lưu cache; checkpoint mới có stage kèm hash kế hoạch để không trộn nhóm khi đổi budget/prompt. Xem [ngân sách, cache, giới hạn và kiểm tra](summary-token-budget.md). Đây vẫn là ước lượng theo ký tự; usage provider có thể khác. [Lập kế hoạch](../services/documents/summary_planning.py) · [Giới hạn output và prompt hệ thống](../services/documents/summary_model.py)
+`text_budget()` tính phần nguồn sau khi trừ hướng dẫn, ngôn ngữ và biên an toàn 512 token. Ngân sách **đầu vào** single/map và reduce/final mặc định đều là 7.500. Tóm tắt không gửi `max_tokens`/`max_completion_tokens`, không ép số từ/bullet; model chính và dự phòng dùng mặc định output của API. GPT-OSS summary giữ reasoning low, một worker. Text không rỗng API trả được nhận và lưu, không kiểm tra length, không tự viết tiếp; metadata finish reason chỉ ghi log. Fallback vẫn dùng cho lỗi API/response rỗng. Hash checkpoint giữ `provider-default-v1`; không sửa schema hoặc cache cũ. Riêng trích bằng chứng hỏi đáp RAG giữ trần 1.024 và phép trừ output cũ. Xem [ngân sách, cache, giới hạn và kiểm tra](summary-token-budget.md). Đây vẫn là ước lượng theo ký tự; usage provider có thể khác. [Lập kế hoạch](../services/documents/summary_planning.py) · [Gọi model và prompt hệ thống](../services/documents/summary_model.py)
 
 ## 5. Lưu ngay khi một nhóm hoàn thành
 
@@ -158,7 +158,7 @@ text = future.result()
 results[group] = job_store.save_result(stage, group, text) if job_store else text
 ```
 
-Executor mặc định giữ tối đa hai tác vụ đang chạy. Khi một future trả kết quả, vòng điều phối ghi MongoDB rồi mới cấp tiếp việc trong chỗ trống. `copy_context()` mang ngữ cảnh request sang worker. Khi thấy một lỗi, vòng điều phối dừng cấp nhóm mới và thu nốt kết quả của tác vụ đã gửi. Cuối tầng, `[results[i] for i in range(len(prompts))]` khôi phục thứ tự tài liệu, kể cả khi nhóm sau hoàn thành sớm hơn. [Vòng thực thi nhóm](../services/documents/summarization.py)
+Executor mặc định giữ tối đa một tác vụ đang chạy. Khi một future trả kết quả, vòng điều phối ghi MongoDB rồi mới cấp tiếp việc trong chỗ trống. `copy_context()` mang ngữ cảnh request sang worker. Khi thấy một lỗi, vòng điều phối dừng cấp nhóm mới và thu nốt kết quả của tác vụ đã gửi. Cuối tầng, `[results[i] for i in range(len(prompts))]` khôi phục thứ tự tài liệu, kể cả khi nhóm sau hoàn thành sớm hơn. [Vòng thực thi nhóm](../services/documents/summarization.py)
 
 ```python
 key = {"job_id": self.job_id, "stage": stage, "group_index": index}

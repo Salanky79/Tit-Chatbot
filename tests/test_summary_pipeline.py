@@ -40,7 +40,7 @@ class MemoryStore:
 class SummaryPipelineTests(unittest.TestCase):
     def setUp(self):
         self.settings = summary.SummarySettings(input_tokens=1100, stagger_seconds=0,
-            map_output_tokens=200, reduce_output_tokens=200, final_output_tokens=500, framing_tokens=32)
+            framing_tokens=32)
         self.documents = [Document(page_content="source " * 350, metadata={"source": "test.docx"})]
 
     def test_budget_keeps_every_character_and_counts_separators(self):
@@ -93,8 +93,8 @@ class SummaryPipelineTests(unittest.TestCase):
 
     def test_reduce_can_finish_multiple_levels(self):
         settings = summary.SummarySettings(input_tokens=1100, reduce_tokens=1350, stagger_seconds=0,
-            map_output_tokens=200, reduce_output_tokens=200, final_output_tokens=500, framing_tokens=32)
-        document = Document(page_content="x" * 90000, metadata={"source": "large.txt"})
+            framing_tokens=32)
+        document = Document(page_content="x" * 300000, metadata={"source": "large.txt"})
         with patch.object(summary, "_invoke", return_value="x" * 300) as invoke:
             result = summary._execute_map_reduce([document], object(), settings, "English", None)
         self.assertEqual(result.status, "completed")
@@ -157,15 +157,15 @@ class SummaryPipelineTests(unittest.TestCase):
 
     def test_reduce_does_not_force_oversized_requests(self):
         settings = summary.SummarySettings(input_tokens=1100, reduce_tokens=256, stagger_seconds=0,
-            map_output_tokens=200, reduce_output_tokens=200, final_output_tokens=500, framing_tokens=32)
+            framing_tokens=32)
         with patch.object(summary, "_invoke", return_value="x" * 640):
-            with self.assertRaisesRegex(ValueError, "Reduce budget"):
+            with self.assertRaisesRegex(ValueError, "Reduce input budget"):
                 summary._execute_map_reduce(self.documents, object(), settings, "auto", None)
 
     def test_interrupted_intermediate_reduce_resumes_only_missing_groups(self):
         store = MemoryStore()
         settings = summary.SummarySettings(input_tokens=1100, reduce_tokens=1350, workers=1, stagger_seconds=0,
-            map_output_tokens=200, reduce_output_tokens=200, final_output_tokens=500, framing_tokens=32)
+            framing_tokens=32)
         docs = [Document(page_content="x" * 30000, metadata={"source": "large.txt"})]
         calls = []
         fail = True

@@ -348,10 +348,10 @@ def prepare_rag_context(query: str, documents: list[Document], model_name: str |
     escaped_query = query.replace("{", "{{").replace("}", "}}")
     template = EVIDENCE_PROMPT.replace("{question}", escaped_query)
     settings = SummarySettings.from_env()
-    budget = text_budget(settings.input_tokens, template, "auto", cfg.MAP_SUMMARY_OUTPUT_TOKENS)
+    budget = text_budget(settings.input_tokens, template, "auto", cfg.RAG_EVIDENCE_OUTPUT_TOKENS)
     if budget < 1 or cfg.TOOL_RESULT_TOKENS < cfg.MIN_SUMMARY_BUDGET:
         raise ValueError("The RAG evidence budget is too small.")
-    model = _build_groq_llm(model_name, max_tokens=cfg.MAP_SUMMARY_OUTPUT_TOKENS)
+    model = _build_groq_llm(model_name, max_tokens=cfg.RAG_EVIDENCE_OUTPUT_TOKENS)
     level = 1
     while True:
         groups = _group_evidence(pieces, budget)

@@ -92,9 +92,9 @@ class SummaryMongoTests(unittest.TestCase):
 
     def test_resume_four_groups_then_final_then_cached(self):
         settings = summary.SummarySettings(input_tokens=1100, workers=1, stagger_seconds=0,
-            map_output_tokens=200, reduce_output_tokens=200, final_output_tokens=500, framing_tokens=32)
+            framing_tokens=32)
         size = summary.text_budget(settings.input_tokens, summary.MAP_GROUP_PROMPT, "English",
-                                   settings.map_output_tokens, settings.framing_tokens)
+                                   framing_tokens=settings.framing_tokens)
         docs = [Document(page_content="a" * int(size * CHARS_PER_TOKEN) * 4, metadata={"source": "report.txt"})]
         calls = []
         failure = ("map", 4)
