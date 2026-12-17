@@ -32,11 +32,7 @@ class GrantExpired(PluginError):
 # =============================================================================
 
 def configuration():
-    """Đọc và kiểm tra NOTION_MCP_REDIRECT_URI cùng khóa mã hóa PLUGIN_ENCRYPTION_KEY (Fernet).
-
-    Trả về: (redirect_uri, fernet_key)
-    Được gọi ở: _seal(), _open(), begin() trong file này và api/plugins.py:catalog().
-    """
+    # Đọc và kiểm tra NOTION_MCP_REDIRECT_URI cùng khóa mã hóa PLUGIN_ENCRYPTION_KEY (Fernet).
     redirect = os.getenv("NOTION_MCP_REDIRECT_URI", "")
     parts = urlsplit(redirect)
 
