@@ -1,0 +1,18 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/projects/:project_id/files/:document_id/download"
+  method: GET
+  headers:
+    Accept: application/json
+  pathVariables:
+    project_id: string
+    document_id: string
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: ""
+order: 1000

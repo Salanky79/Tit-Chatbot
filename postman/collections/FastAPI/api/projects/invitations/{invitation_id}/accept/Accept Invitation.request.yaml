@@ -1,0 +1,11 @@
+$kind: http-request
+description: Chấp nhận lời mời tham gia Project.
+url: "{{baseUrl}}/api/projects/invitations/:invitation_id/accept"
+method: POST
+headers:
+  Accept: application/json
+pathVariables:
+  invitation_id: string
+settings: {}
+examples: ./.resources/Accept Invitation.resources/examples
+order: 1000

@@ -1,0 +1,14 @@
+$kind: http-request
+description: Serve an image only after checking its owning chat and the current user.
+url: "{{baseUrl}}/api/threads/:thread_id/images/:document_id?download=false"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  download: "false"
+pathVariables:
+  thread_id: string
+  document_id: string
+settings: {}
+examples: ./.resources/Get Image File.resources/examples
+order: 1000

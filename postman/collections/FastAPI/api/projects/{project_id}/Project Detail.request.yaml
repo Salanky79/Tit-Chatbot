@@ -1,0 +1,11 @@
+$kind: http-request
+description: Trả thông tin Project cùng vai trò của user hiện tại.
+url: "{{baseUrl}}/api/projects/:project_id"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  project_id: string
+settings: {}
+examples: ./.resources/Project Detail.resources/examples
+order: 4000

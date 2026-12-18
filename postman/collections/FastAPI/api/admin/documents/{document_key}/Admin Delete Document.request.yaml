@@ -1,0 +1,11 @@
+$kind: http-request
+description: Xóa tài liệu khỏi Chroma và file upload nếu hệ thống có đường dẫn an toàn.
+url: "{{baseUrl}}/api/admin/documents/:document_key"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  document_key: string
+settings: {}
+examples: ./.resources/Admin Delete Document.resources/examples
+order: 1000

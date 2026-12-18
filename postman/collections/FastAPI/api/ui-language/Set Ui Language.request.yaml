@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/api/ui-language"
+method: POST
+headers:
+  Content-Type: application/x-www-form-urlencoded
+  Accept: application/json
+body:
+  type: urlencoded
+  content:
+    locale: string
+settings: {}
+examples: ./.resources/Set Ui Language.resources/examples
+order: 1000

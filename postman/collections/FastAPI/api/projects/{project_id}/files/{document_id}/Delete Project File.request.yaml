@@ -1,0 +1,12 @@
+$kind: http-request
+description: Xóa file Project và vector chunks tương ứng.
+url: "{{baseUrl}}/api/projects/:project_id/files/:document_id"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  project_id: string
+  document_id: string
+settings: {}
+examples: ./.resources/Delete Project File.resources/examples
+order: 2000

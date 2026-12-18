@@ -1,0 +1,9 @@
+$kind: http-request
+description: Xóa mềm toàn bộ bộ nhớ cá nhân của người dùng hiện tại.
+url: "{{baseUrl}}/api/personalization/memories"
+method: DELETE
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Clear Personal Memories.resources/examples
+order: 2000

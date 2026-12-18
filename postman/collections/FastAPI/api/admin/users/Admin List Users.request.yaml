@@ -1,0 +1,13 @@
+$kind: http-request
+description: Trả danh sách user đã lọc/phân trang cho bảng quản trị.
+url: "{{baseUrl}}/api/admin/users?search=&page=1&page_size=25"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  search: ""
+  page: "1"
+  page_size: "25"
+settings: {}
+examples: ./.resources/Admin List Users.resources/examples
+order: 2000

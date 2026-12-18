@@ -1,0 +1,11 @@
+$kind: http-request
+description: Trả danh sách chat thuộc Project cho thành viên.
+url: "{{baseUrl}}/api/projects/:project_id/conversations"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  project_id: string
+settings: {}
+examples: ./.resources/Project Conversations.resources/examples
+order: 1000

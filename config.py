@@ -98,7 +98,7 @@ MIN_RETRY_WAIT_SECONDS = 0.25
 MAX_BACKOFF_EXPONENT = 20
 
 
-# Map–reduce. Ngân sách đầu vào tính theo token, không đặt trần output tóm tắt.
+# Map–reduce. Ngân sách đầu vào riêng; output dùng mức tối đa provider công bố cho model.
 # Khoảng cách gửi tác vụ tính theo giây. RAG evidence giữ ngân sách riêng.
 DEFAULT_INPUT_TOKEN_BUDGET = 7500
 REDUCE_INPUT_TOKEN_BUDGET = 7500
@@ -106,6 +106,12 @@ RAG_EVIDENCE_OUTPUT_TOKENS = 1024
 MIN_SUMMARY_BUDGET = 256
 SUMMARY_FRAMING_TOKENS = 512
 SUMMARY_REASONING_EFFORT = "low"
+# Groq model limits, verified 18/12/2026; no separate output budget by stage.
+SUMMARY_MODEL_MAX_COMPLETION_TOKENS = {
+    "openai/gpt-oss-20b": 65_536,
+    "openai/gpt-oss-120b": 65_536,
+    "qwen/qwen3.8-27b": 16_384,
+}
 SUMMARY_WORKERS = 1
 SUMMARY_STAGGER_SECONDS = 0.3
 SUMMARY_TEMPERATURE = 0.1

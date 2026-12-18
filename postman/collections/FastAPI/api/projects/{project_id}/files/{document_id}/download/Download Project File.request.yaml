@@ -1,0 +1,12 @@
+$kind: http-request
+description: Cho thành viên Project tải file đã đăng ký.
+url: "{{baseUrl}}/api/projects/:project_id/files/:document_id/download"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  project_id: string
+  document_id: string
+settings: {}
+examples: ./.resources/Download Project File.resources/examples
+order: 1000

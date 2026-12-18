@@ -1,0 +1,9 @@
+$kind: http-request
+description: Nhận lệnh tự nhiên để LLM thêm/sửa/xóa long_term_memory cá nhân và trả về tóm tắt mới.
+url: "{{baseUrl}}/api/personalization/memory-ai-update"
+method: POST
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Ai Update Memory.resources/examples
+order: 1000

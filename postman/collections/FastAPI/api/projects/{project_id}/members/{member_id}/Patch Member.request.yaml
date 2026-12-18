@@ -1,0 +1,12 @@
+$kind: http-request
+description: Đổi vai trò thành viên theo yêu cầu của Project owner.
+url: "{{baseUrl}}/api/projects/:project_id/members/:member_id"
+method: PATCH
+headers:
+  Accept: application/json
+pathVariables:
+  project_id: string
+  member_id: string
+settings: {}
+examples: ./.resources/Patch Member.resources/examples
+order: 1000

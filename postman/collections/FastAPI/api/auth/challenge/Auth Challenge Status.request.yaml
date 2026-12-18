@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/challenge"
+method: GET
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Auth Challenge Status.resources/examples
+order: 1000

@@ -1,0 +1,9 @@
+$kind: http-request
+description: Xác thực scope Project, lưu user turn và bắt đầu stream chat.
+url: "{{baseUrl}}/api/chat/stream"
+method: POST
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Chat Stream.resources/examples
+order: 1000

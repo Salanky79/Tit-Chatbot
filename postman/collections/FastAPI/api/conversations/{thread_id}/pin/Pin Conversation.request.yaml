@@ -1,0 +1,11 @@
+$kind: http-request
+description: Bật/tắt trạng thái ghim (pin/unpin) của một cuộc trò chuyện.
+url: "{{baseUrl}}/api/conversations/:thread_id/pin"
+method: POST
+headers:
+  Accept: application/json
+pathVariables:
+  thread_id: string
+settings: {}
+examples: ./.resources/Pin Conversation.resources/examples
+order: 1000

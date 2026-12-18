@@ -1,0 +1,9 @@
+$kind: http-request
+description: Cập nhật thông tin cá nhân (họ tên, email, mật khẩu).
+url: "{{baseUrl}}/api/auth/profile"
+method: POST
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Auth Update Profile.resources/examples
+order: 1000

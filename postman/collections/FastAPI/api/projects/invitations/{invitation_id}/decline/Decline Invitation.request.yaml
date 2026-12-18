@@ -1,0 +1,11 @@
+$kind: http-request
+description: Từ chối lời mời tham gia Project.
+url: "{{baseUrl}}/api/projects/invitations/:invitation_id/decline"
+method: POST
+headers:
+  Accept: application/json
+pathVariables:
+  invitation_id: string
+settings: {}
+examples: ./.resources/Decline Invitation.resources/examples
+order: 1000

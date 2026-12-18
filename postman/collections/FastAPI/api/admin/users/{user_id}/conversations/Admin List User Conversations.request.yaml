@@ -1,0 +1,15 @@
+$kind: http-request
+description: List only the selected user's conversations for the admin viewer.
+url: "{{baseUrl}}/api/admin/users/:user_id/conversations?search=&page=1&page_size=20"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  search: ""
+  page: "1"
+  page_size: "20"
+pathVariables:
+  user_id: string
+settings: {}
+examples: ./.resources/Admin List User Conversations.resources/examples
+order: 2000

@@ -1,0 +1,16 @@
+$kind: http-request
+description: Upload và cập nhật ảnh đại diện người dùng.
+url: "{{baseUrl}}/api/auth/avatar"
+method: POST
+headers:
+  Content-Type: multipart/form-data
+  Accept: application/json
+body:
+  type: formdata
+  content:
+    - type: text
+      key: file
+      value: string
+settings: {}
+examples: ./.resources/Auth Avatar.resources/examples
+order: 1000

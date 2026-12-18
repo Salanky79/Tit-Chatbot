@@ -1,0 +1,12 @@
+$kind: http-request
+description: Tìm kiếm các cuộc trò chuyện cá nhân & Project theo tiêu đề và nội dung tin nhắn.
+url: "{{baseUrl}}/api/conversations/search?q=&limit=25"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  q: ""
+  limit: "25"
+settings: {}
+examples: ./.resources/Search Conversations.resources/examples
+order: 1000

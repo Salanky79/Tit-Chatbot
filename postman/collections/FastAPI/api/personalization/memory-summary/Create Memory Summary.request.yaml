@@ -1,0 +1,9 @@
+$kind: http-request
+description: Gọi LLM tóm tắt toàn bộ long_term_memory cá nhân lọc theo user_id.
+url: "{{baseUrl}}/api/personalization/memory-summary"
+method: POST
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Create Memory Summary.resources/examples
+order: 1000

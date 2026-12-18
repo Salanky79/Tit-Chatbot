@@ -9,10 +9,14 @@ import math
 import os
 import hashlib
 import json
+import re
+import unicodedata
+from bisect import bisect_right
 from dataclasses import dataclass
 from typing import Sequence
 
 from langchain_core.documents import Document
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from services.documents.summary_model import summary_system_prompt
 from utils.token_utils import CHARS_PER_TOKEN, estimate_prompt_tokens, estimate_tokens
@@ -40,7 +44,8 @@ class SummarySettings:
     def checkpoint_stage(self, stage: str, prompts: list[str], language: str) -> str:
         """Namespace the existing stage field by the exact work being cached."""
         signature = {
-            "output_policy": "provider-default-v1",
+            "output_policy": "model-maximum-v1",
+            "model_output_tokens": cfg.SUMMARY_MODEL_MAX_COMPLETION_TOKENS,
             "stage": stage,
             "prompts": prompts, "system": summary_system_prompt(language),
             "input_tokens": self.input_tokens, "reduce_tokens": self.reduce_tokens,
@@ -134,3 +139,59 @@ def groups_by_budget(items: Sequence[str], budget: int) -> list[list[str]]:
     if current:
         groups.append(current)
     return groups
+
+
+def _is_source_heading(line: str) -> bool:
+    """Match structure without changing OCR text or treating legal clauses as headings."""
+    normalized = "".join(char for char in unicodedata.normalize("NFD", line.casefold())
+                         if not unicodedata.combining(char)).replace("đ", "d")
+    return bool(re.match(
+        r"^(?:(?:dieu|article)\s*\d+(?=\s|[.:)]|$)|"
+        r"(?:chuong|muc|phan|chapter|section|part)\s*(?:\d+|[ivxlcdm]+)(?=\s|[.:)_]|$)|"
+        r"#{1,6}\s+\S)", normalized.strip(),
+    ))
+
+
+def source_groups_by_budget(items: Sequence[str], budget: int) -> list[list[str]]:
+    """Keep headed source units together, with traceable context on oversized parts.
+
+    Documents without recognizable headings retain the existing packing behavior.
+    Labels are added source metadata; all original characters remain in order.
+    """
+    text = "\n\n".join(items)
+    pages = list(re.finditer(r"(?m)^\[Page (\d+)\]", text))
+    page_starts = [match.start() for match in pages]
+    headings = []
+    for line in re.finditer(r"(?m)^.+$", text):
+        if not _is_source_heading(line.group()):
+            continue
+        start = line.start()
+        page_index = bisect_right(page_starts, start) - 1
+        # A page marker immediately before a heading belongs to the new unit.
+        if page_index >= 0 and not text[pages[page_index].end():start].strip():
+            start = pages[page_index].start()
+        headings.append((start, line.group().strip()))
+    if not headings:
+        return groups_by_budget(items, budget)
+    if headings[0][0] > 0:
+        headings.insert(0, (0, "Document opening"))
+
+    parts = []
+    for index, (start, heading) in enumerate(headings):
+        end = headings[index + 1][0] if index + 1 < len(headings) else len(text)
+        first_page = bisect_right(page_starts, start) - 1
+        last_page = bisect_right(page_starts, end - 1) - 1
+        location = "page unavailable"
+        if first_page >= 0:
+            first, last = pages[first_page][1], pages[last_page][1]
+            location = f"pages {first}" if first == last else f"pages {first}-{last}"
+        label = f"[Source unit {index + 1}; {location}; {heading[:100]}]\n"
+        size = int(budget * CHARS_PER_TOKEN) - len(label)
+        if size < 1:
+            raise ValueError("Map input budget cannot accommodate source context.")
+        splitter = RecursiveCharacterTextSplitter(
+            chunk_size=size, chunk_overlap=0, keep_separator=True, strip_whitespace=False,
+            separators=["\n\n", "\n", "; ", ". ", " ", ""],
+        )
+        parts.extend(label + part for part in splitter.split_text(text[start:end]))
+    return groups_by_budget(parts, budget)

@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/projects/invitations/preview"
+method: POST
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Preview Invitation.resources/examples
+order: 1000

@@ -1,0 +1,11 @@
+$kind: http-request
+description: Mời tài khoản đã đăng ký vào Project với một vai trò.
+url: "{{baseUrl}}/api/projects/:project_id/members"
+method: POST
+headers:
+  Accept: application/json
+pathVariables:
+  project_id: string
+settings: {}
+examples: ./.resources/Invite Member.resources/examples
+order: 3000

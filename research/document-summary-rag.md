@@ -73,18 +73,20 @@ Reader PDF vẫn OCR khi cần; text giữ reader hiện có. DOCX có bảng d�
 |---|---:|
 | Đầu vào map/single | 7.500 token ước lượng, trừ prompt và margin 512 để lấy phần nguồn |
 | Đầu vào reduce/final | 7.500 token ước lượng, trừ prompt và margin 512 để lấy phần nguồn |
-| Output single/map/reduce/final | Không gửi `max_tokens`/`max_completion_tokens`; API áp dụng mặc định và trần riêng |
+| Output single/map/reduce/final | Gửi `max_completion_tokens` theo tối đa model: GPT-OSS 20B/120B 65.536; Qwen 3.8 27B 16.384; không chia budget output theo stage |
 | Số từ/bullet tóm tắt | Không có mốc cố định; giữ yêu cầu đủ ý, ngắn gọn, kết thúc đầy đủ |
 | Trích bằng chứng hỏi đáp RAG | Giữ trần riêng `RAG_EVIDENCE_OUTPUT_TOKENS=1024`, không phải tóm tắt toàn file |
 
 File vừa ngân sách dùng single; file dài dùng map/reduce/final. Giữ cách ước lượng token theo ký tự; prompt ưu tiên luận điểm, bằng chứng, điều kiện và hạn chế thay vì cố tái tạo mọi bảng. Giới hạn embedding được kiểm tra riêng bằng tokenizer BGE-M3. Chi tiết tại [ngân sách token summary](summary-token-budget.md).
+
+Map ưu tiên đơn vị theo heading/điều khoản qua nhiều trang, chia nhỏ đơn vị quá dài với nhãn trang/heading lặp lại và không bỏ ký tự nguồn. Nguồn không có heading nhận diện được giữ cách chia nhóm cũ. Map/reduce giữ ghi chú gắn vị trí nguồn, điều kiện, số liệu và ngày; final tổng hợp theo chủ đề. Chỉ prompt và kế hoạch map thay đổi, không đổi chunk 900/150, model, OCR hoặc phạm vi truy cập. [Cách chia và giới hạn](map_reduce.md#4-chia-nhóm-như-thế-nào) · [Kiểm thử](../tests/test_summary_planning.py)
 
 ### Xử lý token và checkpoint dùng nguyên logic hiện có
 
 - [_invoke()](../services/documents/summary_model.py) gọi `invoke_with_rate_limit_retry()` của [token_limit_handler.py](../services/llm/token_limit_handler.py). Giới hạn theo phút/lượt được chờ và retry theo header/backoff; `max_retries=None` giữ quy tắc retry không giới hạn số lần hiện có.
 - Hết quota ngày: handler fail-fast cho model đó, `_invoke()` thử model dự phòng đã cấu hình. Nếu không thể hoàn tất, engine trả `SummaryResult(status="partial")`, ghép phần đã xong bằng `assemble_partial_summary()`.
 - Text không rỗng do API trả được nhận và lưu bất kể `finish_reason`, kể cả length. Không còn kiểm tra output limit, tự viết tiếp hoặc trả partial theo metadata đầu ra. `completed` và 100% thể hiện pipeline đã xử lý kết quả nhận được, không chứng nhận model đã viết hết; API vẫn có thể cắt text.
-- [SummaryJobStore](../services/documents/summary_jobs.py) lưu từng nhóm thành công, đọc các nhóm đã có trong cùng namespace và chỉ gọi LLM cho phần thiếu. Stage vật lý có hash của prompt/budget và chính sách `provider-default-v1` để không đọc nhầm nhóm từ kế hoạch có cap cũ; checkpoint cũ giữ đến khi dọn job/TTL. Upload và tool dùng **chung job và chung `final_summary`**. Không thay schema/index/migration; final cache cũ tiếp tục được dùng, chỉ tái tạo có chủ đích khi đã xác định lỗi.
+- [SummaryJobStore](../services/documents/summary_jobs.py) lưu từng nhóm thành công, đọc các nhóm đã có trong cùng namespace và chỉ gọi LLM cho phần thiếu. Stage vật lý có hash của prompt/budget, chính sách `model-maximum-v1` và mapping output theo model để không đọc nhầm nhóm từ chính sách mặc định/cap cũ; checkpoint cũ giữ đến khi dọn job/TTL. Upload và tool dùng **chung job và chung `final_summary`**. Không thay schema/index/migration; final cache cũ tiếp tục được dùng, chỉ tái tạo có chủ đích khi đã xác định lỗi.
 
 `job_context` dùng `document_id`, `target_language` và scope của **file nguồn**: `user_id`, `thread_id`, `project_id` lấy từ metadata chunk. Nhờ vậy resume từ chat khác của chính user hoặc bởi thành viên có quyền đọc file project vẫn dùng job đã tạo lúc upload. Model đang chọn không nằm trong khóa job theo thiết kế cũ, nên có thể đổi model rồi tiếp tục. Yêu cầu một ngôn ngữ khác vẫn tạo job theo ngôn ngữ đó như trước.
 

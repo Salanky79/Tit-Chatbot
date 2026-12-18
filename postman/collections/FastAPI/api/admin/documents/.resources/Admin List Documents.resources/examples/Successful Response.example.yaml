@@ -1,0 +1,21 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/admin/documents?search=&user_id=&file_type=&page=1&page_size=25"
+  method: GET
+  headers:
+    Accept: application/json
+  queryParams:
+    search: ""
+    user_id: ""
+    file_type: ""
+    page: "1"
+    page_size: "25"
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: ""
+order: 1000

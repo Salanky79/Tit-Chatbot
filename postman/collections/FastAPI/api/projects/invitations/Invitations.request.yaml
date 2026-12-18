@@ -1,0 +1,9 @@
+$kind: http-request
+description: Trả các lời mời Project đang chờ của user.
+url: "{{baseUrl}}/api/projects/invitations"
+method: GET
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Invitations.resources/examples
+order: 4000

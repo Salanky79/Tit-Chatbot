@@ -1,0 +1,22 @@
+$kind: http-request
+description: |-
+  Sinh câu hỏi gợi ý tiếp theo (Follow-up Suggestions).
+
+  - Gọi service Native Async để chờ API LLM mà không chiếm worker thread.
+  - Không chặn luồng trả lời chính (/chat/stream), giúp giảm thời gian chờ của người dùng về 0ms.
+url: "{{baseUrl}}/api/chat/followups"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+      "user_message": "",
+      "assistant_answer": "",
+      "model": "openai/gpt-oss-20b"
+    }
+settings: {}
+examples: ./.resources/Chat Followups.resources/examples
+order: 1000

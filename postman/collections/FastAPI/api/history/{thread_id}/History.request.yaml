@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/api/history/:thread_id"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  thread_id: string
+settings: {}
+examples: ./.resources/History.resources/examples
+order: 1000

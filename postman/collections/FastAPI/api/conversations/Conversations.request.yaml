@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/conversations"
+method: GET
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Conversations.resources/examples
+order: 3000

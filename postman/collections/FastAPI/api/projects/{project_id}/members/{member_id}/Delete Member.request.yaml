@@ -1,0 +1,12 @@
+$kind: http-request
+description: Thu hồi membership của user khỏi Project.
+url: "{{baseUrl}}/api/projects/:project_id/members/:member_id"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  project_id: string
+  member_id: string
+settings: {}
+examples: ./.resources/Delete Member.resources/examples
+order: 2000

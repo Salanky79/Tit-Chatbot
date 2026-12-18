@@ -1,0 +1,9 @@
+$kind: http-request
+description: Trả về cài đặt Personalization hiện tại và danh sách bộ nhớ cá nhân đang lưu.
+url: "{{baseUrl}}/api/personalization"
+method: GET
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Get Personalization.resources/examples
+order: 4000

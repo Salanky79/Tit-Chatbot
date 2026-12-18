@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/signout"
+method: POST
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Auth Signout.resources/examples
+order: 1000

@@ -1,0 +1,9 @@
+$kind: http-request
+description: Tạo Project mới cho user hiện tại.
+url: "{{baseUrl}}/api/projects"
+method: POST
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Create Project Route.resources/examples
+order: 4000

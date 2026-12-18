@@ -1,0 +1,11 @@
+$kind: http-request
+description: Cập nhật tiêu đề cuộc trò chuyện (Rename).
+url: "{{baseUrl}}/api/conversations/:thread_id/title"
+method: PATCH
+headers:
+  Accept: application/json
+pathVariables:
+  thread_id: string
+settings: {}
+examples: ./.resources/Rename Conversation.resources/examples
+order: 1000

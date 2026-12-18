@@ -1,0 +1,25 @@
+$kind: http-request
+description: Validate access, then stream upload stages and one terminal result.
+url: "{{baseUrl}}/api/upload"
+method: POST
+headers:
+  Content-Type: multipart/form-data
+  Accept: application/json
+body:
+  type: formdata
+  content:
+    - type: text
+      key: file
+      value: string
+    - type: text
+      key: thread_id
+      value: string
+    - type: text
+      key: is_temporary
+      value: "false"
+    - type: text
+      key: project_id
+      value: ""
+settings: {}
+examples: ./.resources/Upload Document.resources/examples
+order: 1000

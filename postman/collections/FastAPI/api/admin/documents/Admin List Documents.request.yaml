@@ -1,0 +1,15 @@
+$kind: http-request
+description: Lọc danh sách tài liệu Chroma và chỉ trả metadata cần hiển thị.
+url: "{{baseUrl}}/api/admin/documents?search=&user_id=&file_type=&page=1&page_size=25"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  search: ""
+  user_id: ""
+  file_type: ""
+  page: "1"
+  page_size: "25"
+settings: {}
+examples: ./.resources/Admin List Documents.resources/examples
+order: 2000

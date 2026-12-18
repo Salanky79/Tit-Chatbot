@@ -1,0 +1,11 @@
+$kind: http-request
+description: Xóa mềm một bản ghi bộ nhớ cá nhân theo ID.
+url: "{{baseUrl}}/api/personalization/memories/:memory_id"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  memory_id: string
+settings: {}
+examples: ./.resources/Remove Personal Memory.resources/examples
+order: 1000

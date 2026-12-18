@@ -110,6 +110,10 @@ def _invoke(
         details = getattr(response, "usage_metadata", None) or {}
         details = details.get("output_token_details", {}) if isinstance(details, dict) else {}
         output_cap = getattr(candidate, "max_tokens", None)
+        if output_cap is None:
+            model_kwargs = getattr(candidate, "model_kwargs", {})
+            if isinstance(model_kwargs, dict):
+                output_cap = model_kwargs.get("max_completion_tokens")
         logger.info(
             "[SummaryCompletion] model=%s stage=%s group=%d estimated_input=%d output_cap=%s "
             "prompt_tokens=%d completion_tokens=%d reasoning_tokens=%s finish_reason=%s",
@@ -141,11 +145,13 @@ def _invoke(
 # =============================================================================
 
 def _build_groq_llm(model_name: str | None = None, max_tokens: int | None = None) -> ChatGroq:
-    """Leave summary output to the provider; RAG evidence may pass an explicit cap."""
+    """Request the model's published output maximum; preserve explicit RAG caps."""
     model = model_name or os.getenv("SUMMARIZATION_MODEL") or cfg.CHAT_MODEL
     kwargs = {"reasoning_effort": cfg.SUMMARY_REASONING_EFFORT} if model.startswith("openai/gpt-oss") else {}
     if max_tokens is not None:
         kwargs["max_tokens"] = max_tokens
+    elif capacity := cfg.SUMMARY_MODEL_MAX_COMPLETION_TOKENS.get(model):
+        kwargs["model_kwargs"] = {"max_completion_tokens": capacity}
     return ChatGroq(
         model=model,
         temperature=cfg.SUMMARY_TEMPERATURE,

@@ -1,0 +1,11 @@
+$kind: http-request
+description: Đưa một cuộc trò chuyện cá nhân vào Project (chỉ dành cho owner hoặc editor).
+url: "{{baseUrl}}/api/conversations/:thread_id/project"
+method: POST
+headers:
+  Accept: application/json
+pathVariables:
+  thread_id: string
+settings: {}
+examples: ./.resources/Add Conversation To Project.resources/examples
+order: 1000

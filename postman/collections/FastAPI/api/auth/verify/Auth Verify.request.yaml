@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/verify"
+method: POST
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Auth Verify.resources/examples
+order: 1000

@@ -1,0 +1,11 @@
+$kind: http-request
+description: Cập nhật cài đặt Project nếu user là owner hoặc editor.
+url: "{{baseUrl}}/api/projects/:project_id"
+method: PATCH
+headers:
+  Accept: application/json
+pathVariables:
+  project_id: string
+settings: {}
+examples: ./.resources/Patch Project.resources/examples
+order: 5000

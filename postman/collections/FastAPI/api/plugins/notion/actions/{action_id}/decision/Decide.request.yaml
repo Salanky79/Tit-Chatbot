@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/plugins/notion/actions/:action_id/decision"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+pathVariables:
+  action_id: string
+body:
+  type: json
+  content: |-
+    {
+      "approve": true
+    }
+settings: {}
+examples: ./.resources/Decide.resources/examples
+order: 1000

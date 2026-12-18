@@ -18,7 +18,7 @@ from services.localization.language import normalize_summary_language
 from services.documents.summary_jobs import SummaryJobStore
 from services.documents.summary_model import _build_groq_llm, _invoke
 from services.documents.summary_planning import (
-    SummarySettings, groups_by_budget, language_phrase, page_texts, text_budget,
+    SummarySettings, groups_by_budget, language_phrase, page_texts, source_groups_by_budget, text_budget,
 )
 from services.llm.token_limit_handler import DailyTokenLimitInterrupted, assemble_partial_summary, is_daily_token_limit
 from utils.token_utils import estimate_tokens
@@ -107,7 +107,7 @@ def _execute_map_reduce(documents: Sequence[Document], llm: Any, settings: Summa
             raise ValueError("Reduce input budget cannot accommodate the prompt and safety margin.")
         map_budget = text_budget(settings.input_tokens, MAP_GROUP_PROMPT, target_language,
                                  framing_tokens=settings.framing_tokens)
-        groups = groups_by_budget(texts, map_budget) #logic trong planning => chia văn bản thành từng nhóm
+        groups = source_groups_by_budget(texts, map_budget)
         map_count = len(groups)
         summaries = run_groups(groups, MAP_GROUP_PROMPT, stage, llm)
         reduce_budget = text_budget(settings.reduce_tokens, REDUCE_PROMPT, target_language,

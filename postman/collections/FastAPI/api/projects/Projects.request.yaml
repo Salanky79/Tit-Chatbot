@@ -1,0 +1,9 @@
+$kind: http-request
+description: Trả danh sách Project của user hiện tại.
+url: "{{baseUrl}}/api/projects"
+method: GET
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Projects.resources/examples
+order: 3000

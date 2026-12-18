@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/api/plugins/notion/chats/:thread_id"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  thread_id: string
+settings: {}
+examples: ./.resources/Chat Settings.resources/examples
+order: 1000

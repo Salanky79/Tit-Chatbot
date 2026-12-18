@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/plugins"
+method: GET
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Catalog.resources/examples
+order: 2000

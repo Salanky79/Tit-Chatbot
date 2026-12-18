@@ -1,0 +1,11 @@
+$kind: http-request
+description: Trả danh sách thành viên Project cho user có quyền truy cập.
+url: "{{baseUrl}}/api/projects/:project_id/members"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  project_id: string
+settings: {}
+examples: ./.resources/Project Members.resources/examples
+order: 2000

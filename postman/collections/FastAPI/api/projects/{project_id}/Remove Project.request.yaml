@@ -1,0 +1,11 @@
+$kind: http-request
+description: Xóa Project và dữ liệu liên quan theo yêu cầu của owner.
+url: "{{baseUrl}}/api/projects/:project_id"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  project_id: string
+settings: {}
+examples: ./.resources/Remove Project.resources/examples
+order: 6000

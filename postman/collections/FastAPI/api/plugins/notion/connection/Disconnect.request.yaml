@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/plugins/notion/connection"
+method: DELETE
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Disconnect.resources/examples
+order: 1000

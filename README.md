@@ -672,6 +672,8 @@ Hệ thống đã được tái cấu trúc theo mô hình **Lazy Singleton (PEP
 
 Pipeline đọc các chunk đã được kiểm tra quyền. File vừa một lần gọi dùng `single`. File dài chạy map với số worker giới hạn, ghi MongoDB sau từng nhóm và reduce theo thứ tự. Nếu hết quota, lượt tiếp tục dùng lại các checkpoint của job. [Sơ đồ xử lý, schema MongoDB và ví dụ code](research/map_reduce.md)
 
+Map ưu tiên ranh giới điều khoản/heading, giữ điều kiện cùng nội dung và nhãn nguồn. Output gửi mức tối đa theo model trong `config.py`, không chia budget output theo stage; vẫn nhận nguyên text, không kiểm tra `length` hay tự viết tiếp. [Ngân sách và kiểm chứng](research/summary-token-budget.md)
+
 ### 6.7. Thị giác máy tính (`image_analysis.py`)
 - Giới hạn kích thước ảnh: $\le 14\text{ MB}$.
 - Hỗ trợ các định dạng: `.jpg`, `.jpeg`, `.png`, `.webp`.
@@ -971,7 +973,8 @@ SUMMARIZATION_REDUCE_INPUT_TOKENS=7500
 
 # Cấu hình trong config.py: SUMMARY_DIRECT_RETURN = True,
 # SUMMARY_WORKERS = 1, SUMMARY_STAGGER_SECONDS = 0.3
-# Single/map/reduce/final: không gửi giới hạn output; safety margin đầu vào: 512.
+# Single/map/reduce/final: max_completion_tokens theo SUMMARY_MODEL_MAX_COMPLETION_TOKENS.
+# GPT-OSS 20B/120B: 65536; Qwen 3.8 27B: 16384. Safety margin đầu vào: 512.
 # Nhận text API trả về; không kiểm tra length, không tự viết tiếp theo finish_reason.
 # RAG_EVIDENCE_OUTPUT_TOKENS = 1024 chỉ dành cho trích bằng chứng hỏi đáp RAG.
 

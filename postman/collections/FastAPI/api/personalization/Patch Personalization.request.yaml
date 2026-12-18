@@ -1,0 +1,9 @@
+$kind: http-request
+description: Lưu cài đặt Base style & tone và Custom Instructions cá nhân của user.
+url: "{{baseUrl}}/api/personalization"
+method: PATCH
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Patch Personalization.resources/examples
+order: 5000

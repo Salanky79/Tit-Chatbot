@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/cancel-challenge"
+method: POST
+headers:
+  Accept: application/json
+settings: {}
+examples: ./.resources/Auth Cancel Challenge.resources/examples
+order: 1000

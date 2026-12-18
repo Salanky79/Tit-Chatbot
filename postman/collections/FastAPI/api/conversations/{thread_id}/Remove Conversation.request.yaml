@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/api/conversations/:thread_id"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  thread_id: string
+settings: {}
+examples: ./.resources/Remove Conversation.resources/examples
+order: 4000

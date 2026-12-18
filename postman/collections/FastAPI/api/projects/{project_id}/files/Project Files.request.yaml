@@ -1,0 +1,11 @@
+$kind: http-request
+description: Liệt kê tên và metadata công khai của file Project.
+url: "{{baseUrl}}/api/projects/:project_id/files"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  project_id: string
+settings: {}
+examples: ./.resources/Project Files.resources/examples
+order: 2000

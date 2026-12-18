@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/api/plugins/notion/callback?state=string&code=&iss="
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  state: string
+  code: ""
+  iss: ""
+settings: {}
+examples: ./.resources/Callback.resources/examples
+order: 1000

@@ -1,0 +1,11 @@
+$kind: http-request
+description: Disable and permanently remove a user and their associated data.
+url: "{{baseUrl}}/api/admin/users/:user_id"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  user_id: string
+settings: {}
+examples: ./.resources/Admin Delete User.resources/examples
+order: 3000
