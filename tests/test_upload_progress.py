@@ -20,11 +20,12 @@ from starlette.datastructures import UploadFile
 from api import documents as api
 from services.documents import rag
 from services.documents.summarization import SummaryResult
-from tests.rag_support import MemoryRagStore, collect_upload
+from tests.rag_support import MemoryRagStore, collect_upload, mock_upload_jobs
 
 
 class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
+        self.db = mock_upload_jobs(self)
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.store = MemoryRagStore()
@@ -76,7 +77,7 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rag.search_rag("facts", "thread", "an"), ([], False))
         self.assertTrue(rag.get_document_chunks(result["source"], "thread", "an"))
 
-    async def test_failure_ends_with_error_and_rolls_back(self):
+    async def test_failure_ends_with_error_and_keeps_resumable_file(self):
         with patch.object(api, "publish_document", side_effect=RuntimeError("publish failed")):
             response, result, events = await collect_upload(self.upload())
         self.assertEqual(response.status_code, 200)  # Headers were already streamed.
@@ -84,8 +85,9 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "error")
         self.assertNotIn("percent", result)
         self.assertEqual(events[-1], {"result": result})
-        self.assertEqual(self.store._collection.count(), 0)
-        self.assertEqual(list(Path(self.directory.name).iterdir()), [])
+        self.assertGreater(self.store._collection.count(), 0)
+        self.assertEqual(len(list(Path(self.directory.name).iterdir())), 1)
+        self.assertEqual(rag.search_rag("facts", "thread", "an"), ([], False))
 
     async def test_stage_and_heartbeat_arrive_while_summary_is_still_running(self):
         release = threading.Event()
@@ -136,7 +138,7 @@ class UploadProgressTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(api._upload_tasks)
 
     async def test_two_uploads_have_separate_event_queues(self):
-        def process(*, file_id, on_stage):
+        def process(*, file_id, on_stage, upload_job=None):
             on_stage("saving" if file_id == "an-upload" else "indexing")
             return {"success": True, "status": "completed", "document_id": file_id}
 

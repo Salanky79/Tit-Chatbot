@@ -3,10 +3,25 @@
 import math
 import json
 from uuid import uuid4
+from unittest.mock import patch
 
 from chromadb import EphemeralClient
 from langchain_chroma import Chroma
 from langchain_core.embeddings import Embeddings
+
+
+def mock_upload_jobs(testcase, db=None):
+    """Keep upload identity/lease tests away from the application MongoDB."""
+    import mongomock
+    from services.documents import upload_jobs
+    if db is None:
+        client = mongomock.MongoClient()
+        testcase.addCleanup(client.close)
+        db = client.upload_tests
+    testcase.enterContext(patch.object(upload_jobs, "get_collection", side_effect=db.get_collection))
+    upload_jobs.ensure_upload_indexes.cache_clear()
+    testcase.addCleanup(upload_jobs.ensure_upload_indexes.cache_clear)
+    return db
 
 
 async def collect_upload(request):

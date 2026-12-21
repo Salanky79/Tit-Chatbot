@@ -21,6 +21,7 @@ from bson import ObjectId
 
 from services.documents.summary_jobs import delete_summary_jobs
 from services.documents.summarization import summarize_documents, _invoke_groups_parallel
+from services.documents import upload_jobs
 from services.llm.rag_embeddings import get_embeddings
 from services.documents.rag_helpers import (
     _base_metadata, _content_record_count, _file_type, _group_evidence,
@@ -105,6 +106,7 @@ def add_document_to_rag(
     publish: bool = True,
     job_context: dict[str, str] | None = None,
     on_stage: Callable[[str], None] | None = None,
+    upload_job: dict | None = None,
 ) -> dict:
     """Auto-call the existing summarizer; retain quota-interrupted uploads."""
     document_id = document_id or str(uuid4())
@@ -140,6 +142,8 @@ def add_document_to_rag(
             write_progress("publishing")
             publish_document(document_id)
     except Exception as exc:
+        if upload_job is not None:
+            raise
         try:
             if store is not None:
                 discard_document_records(document_id)
@@ -310,11 +314,13 @@ def complete_document_summary(document_id: str, text: str, thread_id: str,
         raise ValueError("The uploaded document is no longer available in this scope.")
     row = rows[0]
     if row["metadatas"].get("ready") and not replace_ready:
+        upload_jobs.mark_ready(document_id)
         return
     store = get_vectorstore()
     store._collection.update(ids=[row["id"]], documents=[text],
                              embeddings=store.embeddings.embed_documents([text]))
     publish_document(document_id)
+    upload_jobs.mark_ready(document_id)
 
 
 def list_text_uploads(
@@ -460,10 +466,13 @@ def delete_user_documents(user_id: str) -> dict[str, int]:
         raise ValueError("ID người dùng không hợp lệ.")
 
     user_filter = {"user_id": str(ObjectId(user_id))}
+    pending_paths = upload_jobs.delete_upload_jobs({**user_filter, "project_id": ""})
+    # Shared project files survive account deletion; the deleted user's operation records do not.
+    upload_jobs.delete_upload_jobs(user_filter)
     collection = get_vectorstore()._collection
     result = collection.get(where=user_filter, include=["metadatas"])
     metadatas = result.get("metadatas") or []
-    file_paths = set()
+    file_paths = set(pending_paths)
     personal_ids = []
     ids = result.get("ids") or []
     for index, metadata in enumerate(metadatas):
@@ -485,6 +494,7 @@ def delete_user_documents(user_id: str) -> dict[str, int]:
     chunk_count = _content_record_count(meta for meta in metadatas if meta and not meta.get("project_id"))
     if personal_ids:
         collection.delete(ids=personal_ids)
+    delete_summary_jobs({"context.user_id": user_filter["user_id"], "context.project_id": None})
     return {"chunks_deleted": chunk_count, "files_deleted": deleted_files}
 
 
@@ -494,10 +504,12 @@ def delete_thread_documents(thread_id: str) -> dict[str, int]:
         return {"chunks_deleted": 0, "files_deleted": 0}
 
     thread_filter = {"thread_id": str(thread_id)}
+    pending_paths = upload_jobs.delete_upload_jobs(thread_filter)
+    delete_summary_jobs({"context.thread_id": str(thread_id)})
     collection = get_vectorstore()._collection
     result = collection.get(where=thread_filter, include=["metadatas"])
     metadatas = result.get("metadatas") or []
-    file_paths = set()
+    file_paths = set(pending_paths)
     for metadata in metadatas:
         metadata = metadata or {}
         file_path = metadata.get("file_path")
@@ -520,6 +532,7 @@ def delete_project_document(project_id: str, document_id: str) -> dict[str, int]
     if not project_id or not document_id:
         return {"chunks_deleted": 0, "files_deleted": 0}
     where_filter = {"$and": [{"project_id": str(project_id)}, {"document_id": str(document_id)}]}
+    pending_paths = upload_jobs.delete_upload_jobs({"project_id": str(project_id), "document_id": str(document_id)})
     collection = get_vectorstore()._collection
     result = collection.get(where=where_filter, include=["metadatas"])
     metadatas = result.get("metadatas") or []
@@ -527,6 +540,7 @@ def delete_project_document(project_id: str, document_id: str) -> dict[str, int]
         str(metadata["file_path"])
         for metadata in metadatas if metadata and metadata.get("file_path")
     }
+    paths.update(pending_paths)
     deleted_files, failed_paths = _unlink_upload_paths(paths)
     if failed_paths:
         raise RuntimeError("Could not delete project file from disk; Chroma chunks were kept.")
@@ -542,6 +556,7 @@ def delete_project_documents(project_id: str) -> dict[str, int]:
     if not project_id:
         return {"chunks_deleted": 0, "files_deleted": 0}
     where_filter = {"project_id": str(project_id)}
+    pending_paths = upload_jobs.delete_upload_jobs(where_filter)
     collection = get_vectorstore()._collection
     result = collection.get(where=where_filter, include=["metadatas"])
     metadatas = result.get("metadatas") or []
@@ -549,6 +564,7 @@ def delete_project_documents(project_id: str) -> dict[str, int]:
         str(metadata["file_path"])
         for metadata in metadatas if metadata and metadata.get("file_path")
     }
+    paths.update(pending_paths)
     deleted_files, _ = _unlink_upload_paths(paths)
     chunk_count = _content_record_count(metadatas)
     delete_summary_jobs({"context.project_id": str(project_id)})
@@ -586,6 +602,12 @@ def delete_admin_document(document_key: str) -> bool:
         include=["metadatas"],
     )
     if not result.get("ids"):
+        pending = upload_jobs.get_upload(document_key)
+        if pending:
+            paths = upload_jobs.delete_upload_jobs({"document_id": document_key})
+            delete_summary_jobs({"document_id": document_key})
+            _unlink_upload_paths(paths)
+            return True
         return False
 
     metadata_list = result.get("metadatas") or []
@@ -615,6 +637,7 @@ def delete_admin_document(document_key: str) -> bool:
                     )
 
     # Xóa tất cả chunks theo metadata ngay trong Chroma, không tải danh sách IDs về app.
+    upload_jobs.delete_upload_jobs({"document_id": document_key})
     delete_summary_jobs({"document_id": document_key})
     collection.delete(where=where_filter)
     # Đồng bộ xóa metadata trong project_files nếu tài liệu này thuộc một Project.
@@ -640,11 +663,18 @@ def migrate_thread_documents_to_project(
     if not thread_id or not project_id:
         return []
 
+    jobs = upload_jobs.get_collection(upload_jobs.COLLECTION)
+    jobs.update_many({"thread_id": str(thread_id), "status": "running"}, {
+        "$set": {"status": "interrupted", "project_id": str(project_id)},
+        "$unset": {"worker_token": "", "lease_until": ""},
+    })
+    jobs.update_many({"thread_id": str(thread_id)}, {"$set": {"project_id": str(project_id)}})
     collection = get_vectorstore()._collection
     result = collection.get(where={"thread_id": str(thread_id)}, include=["metadatas"])
     ids = result.get("ids") or []
     metadatas = result.get("metadatas") or []
     if not ids:
+        delete_summary_jobs({"context.thread_id": str(thread_id), "context.project_id": None})
         return []
 
     updated_ids: list[str] = []

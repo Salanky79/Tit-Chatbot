@@ -96,7 +96,7 @@ Các caller nội bộ như evaluation không truyền `job_context` thì không
 
 Code: [_base_metadata()](../services/documents/rag_helpers.py), [add_document_to_rag(), add_image_to_rag()](../services/documents/rag.py).
 
-Mỗi lần upload có một `document_id` dạng chuỗi UUID. Mỗi bản ghi Chroma cũng có ID riêng. ID bản ghi không mang ý nghĩa nghiệp vụ; quan hệ giữa các bản ghi nằm ở `document_id`.
+Mỗi tài liệu upload có một `document_id` dạng chuỗi UUID. [Upload idempotency](upload-idempotency.md) giữ cùng ID khi cùng user chọn lại cùng tên/nội dung file trong cùng chat/project. ID từng bản ghi Chroma vẫn do luồng ghi cũ cấp; không có phần đặt ID ổn định hoặc dọn obsolete. Retry sau lỗi ghi RAG có thể thêm bản ghi trùng như giới hạn nêu trong tài liệu upload.
 
 Mỗi bản ghi Chroma có nội dung `documents`, vector `embeddings` và `metadatas`. Nội dung tóm tắt nằm trong `documents` của bản ghi `summary`; không sao chép bản tóm tắt vào metadata của từng chunk.
 
@@ -144,7 +144,7 @@ Khi chưa upload tài liệu mới, collection có thể rỗng và chưa cố �
 Code: [upload_document()](../api/documents.py), [add_document_to_rag(), complete_document_summary(), publish_document()](../services/documents/rag.py), [_summarize_upload()](../agent_tools/documents.py), [sendMessage()](../static/js/chat.js).
 
 1. Kiểm tra định dạng và quyền, lưu file, tạo/cập nhật conversation theo logic hiện có.
-2. Gọi `add_document_to_rag(..., publish=False, job_context=...)` qua threadpool. Service gọi đúng `summarize_documents()`; các nhóm xong được checkpoint theo pipeline cũ.
+2. Gọi `add_document_to_rag(..., publish=False, job_context=..., upload_job=...)` qua threadpool. `upload_job` giúp giữ checkpoint khi lỗi; RAG không kiểm tra khóa từng batch. `job_context` vẫn dùng mở summary job hiện có. Service gọi đúng `summarize_documents()`; các nhóm xong được checkpoint theo pipeline cũ.
 3. Lưu các chunk và **một** bản ghi summary với `ready=False`. Nếu hết quota, nội dung summary trong Chroma để rỗng; tiến độ thực nằm ở checkpoint MongoDB và draft của handler được trả cho client. Không đưa draft dài hoặc thông báo quota vào embedding, vì draft của nhiều nhóm có thể vượt giới hạn tokenizer. Bản ghi chờ chưa được xét trong semantic search.
 4. Đăng ký `project_files` nếu là file project. Nếu summary hoàn tất, gọi `publish_document()` rồi gửi sự kiện SSE cuối `{"result": {"success": true, "status": "completed", ...}}`.
 5. Nếu kết quả là `partial`, sự kiện cuối chứa `success=True`, `status="partial"`, `source`, `document_id`, `message`. File, các chunk và checkpoint được giữ. Frontend hiện thông báo và giữ câu hỏi đang nhập; không tự gửi tiếp câu hỏi đính kèm để agent lại đụng quota ngay. Sau khi mở stream, HTTP luôn là 200; không dùng HTTP 202 để biểu diễn partial nữa.
@@ -237,7 +237,7 @@ Các hàm `delete_user_documents()`, `delete_thread_documents()`, `delete_projec
 
 Chroma cố định số chiều sau khi nhận vector đầu tiên. Collection của model khác phải được làm mới trước khi ghi BGE-M3 1.024 chiều. Quyết định mới nhất của người dùng là tự reset cả ChromaDB và MongoDB, bao gồm memory. Thay đổi code không tự xóa dữ liệu, không có script migration/backfill hoặc cơ chế tự reset khi khởi động. Không coi việc người dùng dự định reset là xác nhận database đã được xóa.
 
-MongoDB vẫn dùng `project_files` cho file project, `summary_jobs` và `summary_job_checkpoints` cho chức năng tóm tắt người dùng, cùng các collection hội thoại/memory hiện có. Không đổi cột, index, khóa hay kiểu dữ liệu MongoDB trong tính năng này.
+MongoDB dùng `project_files`, `summary_jobs`, `summary_job_checkpoints` và các collection hội thoại/memory hiện có. [Cơ chế upload idempotent](upload-idempotency.md) bổ sung `upload_jobs` cùng unique index và TTL để nhận diện file gửi lại và chặn xử lý đồng thời; không thay schema của summary jobs/checkpoints.
 
 Ngưỡng 0,45/0,50 xuất phát từ phép đo sơ bộ trên 5 tài liệu mẫu, 20 câu khảo sát và 8 câu xác nhận mới. Ở bộ xác nhận, tìm được bằng chứng cho 6/6 câu có đáp án, thêm 1 chunk ngoài nhãn bằng chứng; 2 câu không có đáp án không lấy được chunk. Bộ khảo sát vẫn có một câu không có đáp án nhưng lấy được đoạn cùng chủ đề. Đây không phải đánh giá production hoặc cam kết câu trả lời đúng.
 

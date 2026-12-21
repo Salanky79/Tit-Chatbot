@@ -20,7 +20,7 @@ from api import documents as api
 from services.documents import rag, summarization, summary_jobs
 from services.documents.summarization import SummaryResult
 from storage import conversations
-from tests.rag_support import MemoryRagStore, collect_upload
+from tests.rag_support import MemoryRagStore, collect_upload, mock_upload_jobs
 
 
 class UploadSummaryResumeTests(unittest.TestCase):
@@ -28,6 +28,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
         client = mongomock.MongoClient()
         self.addCleanup(client.close)
         self.db = client.upload_resume
+        mock_upload_jobs(self, self.db)
         self.store = MemoryRagStore()
         self.an, self.binh, self.project = [str(ObjectId()) for _ in range(3)]
         self.thread = "upload-chat"
@@ -103,9 +104,13 @@ class UploadSummaryResumeTests(unittest.TestCase):
         self.assertEqual(self.db.summary_jobs.count_documents({}), 1)
         self.assertEqual(self.store._collection.count(), record_count)
         self.assertTrue(rag.search_rag("physics", self.thread, self.an)[0])
+        self.assertEqual(self.db.upload_jobs.find_one()["status"], "completed")
 
         self.calls.clear()
         self.assertEqual(self.resume().status, "completed")
+        self.assertEqual(self.calls, [])
+        _, cached = self.upload()
+        self.assertEqual(cached["document_id"], upload["document_id"])
         self.assertEqual(self.calls, [])
 
     def test_successful_upload_is_already_cached_for_the_existing_tool(self):

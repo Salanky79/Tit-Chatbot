@@ -991,13 +991,15 @@ PDF_OCR_TRIGGER_CHARS=40
 
 ## 12. Automated tests
 
+Upload tài liệu dùng [chống trùng theo tên/nội dung file](research/upload-idempotency.md) để dùng lại ID và summary job khi người dùng gửi lại file.
+
 Run the focused regression suite with:
 
 ```bash
 python -B -m unittest discover -s tests -v
 ```
 
-The suite contains 12 tests covering context pruning and turn selection, LangGraph summary routing, SSE streaming payloads, uploaded file and image name resolution, conversation ownership, public user data, and token limit classification.
+The suite covers context pruning, LangGraph summary routing, SSE, upload idempotency, file/image resolution, conversation ownership, projects, localization and token limits.
 
 ## 13. Từ điển thuật ngữ
 

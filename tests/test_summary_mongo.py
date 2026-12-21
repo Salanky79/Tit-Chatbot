@@ -22,6 +22,7 @@ from pymongo import MongoClient
 
 from services.documents import summarization as summary
 from services.documents import summary_jobs as repository
+from services.documents import upload_jobs
 from utils.token_utils import CHARS_PER_TOKEN
 
 
@@ -53,6 +54,11 @@ class SummaryMongoTests(unittest.TestCase):
         patcher = patch.object(repository, "get_collection", side_effect=self.db.get_collection)
         patcher.start()
         self.addCleanup(patcher.stop)
+        patcher = patch.object(upload_jobs, "get_collection", side_effect=self.db.get_collection)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        upload_jobs.ensure_upload_indexes.cache_clear()
+        self.addCleanup(upload_jobs.ensure_upload_indexes.cache_clear)
         repository.ensure_summary_indexes.cache_clear()
         self.addCleanup(repository.ensure_summary_indexes.cache_clear)
         self.expiry = datetime.now(timezone.utc) + timedelta(days=1)
@@ -89,6 +95,27 @@ class SummaryMongoTests(unittest.TestCase):
         with self.assertRaises(LookupError):
             old_worker.complete("late")
         self.assertEqual(self.db.summary_job_checkpoints.count_documents({}), 0)
+
+    def test_concurrent_upload_identity_and_single_owner(self):
+        barrier = Barrier(2)
+        def start(_):
+            barrier.wait()
+            job = upload_jobs.open_upload(self.context, "report.txt", "same-bytes")
+            return job["document_id"], upload_jobs.claim_upload(job["document_id"])
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first, second = pool.map(start, range(2))
+        self.assertEqual(first[0], second[0])
+        self.assertEqual(sum(row is not None for _, row in (first, second)), 1)
+        self.assertEqual(self.db.upload_jobs.count_documents({}), 1)
+
+    def test_expired_upload_lease_rejects_old_worker_commit(self):
+        job = upload_jobs.open_upload(self.context, "report.txt", "same-bytes")
+        old = upload_jobs.claim_upload(job["document_id"])
+        self.db.upload_jobs.update_one({"_id": job["_id"]}, {"$set": {
+            "lease_until": upload_jobs.now() - timedelta(seconds=1)}})
+        new = upload_jobs.claim_upload(job["document_id"])
+        upload_jobs.finish_upload(old, {"status": "completed", "success": True})
+        self.assertEqual(upload_jobs.get_upload(job["document_id"])["worker_token"], new["worker_token"])
 
     def test_resume_four_groups_then_final_then_cached(self):
         settings = summary.SummarySettings(input_tokens=1100, workers=1, stagger_seconds=0,

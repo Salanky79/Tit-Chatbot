@@ -161,9 +161,11 @@ def ensure_indexes() -> None:
         msgs.create_index([("project_id", ASCENDING), ("created_at", ASCENDING)], background=True)
 
         from services.documents.summary_jobs import ensure_summary_indexes
+        from services.documents.upload_jobs import ensure_upload_indexes
         from storage.plugins import ensure_indexes as ensure_plugin_indexes
         ensure_plugin_indexes()
         ensure_summary_indexes()
+        ensure_upload_indexes()
 
         # long_term_memory indexes both personal and project-scoped memory records.
         mem = get_collection("long_term_memory")

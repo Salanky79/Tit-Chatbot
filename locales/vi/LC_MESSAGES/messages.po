@@ -2811,3 +2811,7 @@ msgstr "Không có lời mời đang chờ."
 #: api/chat.py
 msgid "An attachment is unavailable or not ready in this conversation."
 msgstr "Một tệp đính kèm không còn khả dụng hoặc chưa sẵn sàng trong cuộc trò chuyện này."
+
+#: api/documents.py
+msgid "This file is already being processed. Please wait before uploading it again."
+msgstr "Tệp này đang được xử lý. Hãy đợi trước khi tải lại."

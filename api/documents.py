@@ -6,6 +6,7 @@ import config as cfg
 import asyncio
 import json
 import logging
+import os
 import uuid
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
@@ -29,6 +30,7 @@ from api.dependencies import (
 from services.images.image_analysis import detect_image_format, read_image_file
 from services.documents.rag import RagCleanupError, discard_document_records, publish_document, get_image_record
 from services.documents.summary_jobs import delete_summary_jobs
+from services.documents import upload_jobs
 from storage.projects import (
     can_edit_project, delete_project_file_record, get_membership, get_project, register_project_file,
 )
@@ -153,6 +155,35 @@ async def upload_document(
         if not is_temp_bool and conv and conv.get("is_temporary"):
             is_temp_bool = True
 
+        if suffix in cfg.DOCUMENT_EXTENSIONS:
+            await run_in_threadpool(
+                create_or_update_conversation, thread_id, "Uploaded document", user_id=user_id,
+                is_temporary=is_temp_bool, project_id=project_id or None,
+            )
+            conv = await run_in_threadpool(get_conversation, thread_id)
+            context = {"user_id": user_id, "thread_id": thread_id, "project_id": project_id,
+                       "is_temporary": is_temp_bool}
+            if isinstance(conv, dict) and conv.get("expires_at"):
+                context["expires_at"] = conv["expires_at"]
+            digest = await run_in_threadpool(upload_jobs.content_digest, contents)
+            job = await run_in_threadpool(upload_jobs.open_upload, context, filename, digest)
+            if job["status"] == "completed":
+                stream = rag_generator(cached_result=job["result"])
+            else:
+                owned = await run_in_threadpool(upload_jobs.claim_upload, job["document_id"], retry=True)
+                if owned is None:
+                    return JSONResponse({"success": False, "message": gettext(
+                        "This file is already being processed. Please wait before uploading it again.")}, status_code=409)
+                stream = rag_generator(
+                    file_path=job["file_path"], contents=contents, filename=filename,
+                    suffix=suffix, file_id=job["document_id"], thread_id=thread_id,
+                    user_id=user_id, is_temporary=is_temp_bool, project_id=project_id, job=owned,
+                )
+            return StreamingResponse(
+                stream, media_type="text/event-stream",
+                headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+            )
+
         return StreamingResponse(
             rag_generator(
                 file_path=file_path, contents=contents, filename=filename,
@@ -168,6 +199,11 @@ async def upload_document(
 
 async def rag_generator(**upload: Any) -> AsyncIterator[str]: # hàm sẽ phát ra các chuỗi bằng yield
     """Bridge the existing blocking pipeline to this request's SSE connection."""
+    cached = upload.pop("cached_result", None)
+    if cached is not None:
+        yield f"data: {json.dumps({'result': cached}, ensure_ascii=False)}\n\n"
+        return
+    job = upload.pop("job", None)
     events: asyncio.Queue[dict] = asyncio.Queue()
     loop = asyncio.get_running_loop() # lấy event loop đang phục vụ request này
     connected = True # Cho phép/ngừng thêm event khi generator còn hoạt động hoặc đã đóng
@@ -177,6 +213,8 @@ async def rag_generator(**upload: Any) -> AsyncIterator[str]: # hàm sẽ phát 
             events.put_nowait(event) # thêm sự kiện vào queue mà ko cần await
 
     def write_progress(stage: str) -> None: # đưa tên stage thành event tiến trình
+        if job:
+            upload_jobs.assert_owner(job)
         try:
             # công việc RAG chạy trong worker thread, còn asyncio.Queue được sử dụng trong event loop.
             # => chuyển báo cáo stage từ worker thread sang event loop bằng call_soon_threadsafe để tránh lỗi.
@@ -188,14 +226,30 @@ async def rag_generator(**upload: Any) -> AsyncIterator[str]: # hàm sẽ phát 
             pass  # The server loop may already be closed during shutdown.
 
     async def process() -> None:
+        async def renew_lease() -> None:
+            while True:
+                await asyncio.sleep(_UPLOAD_HEARTBEAT_SECONDS)
+                await run_in_threadpool(upload_jobs.renew_upload, job)
+
+        pulse = asyncio.create_task(renew_lease()) if job else None
         try: # chạy _run_rag_upload trong thread pool để tránh blocking event loop chính
              # khi cần báo bước đang chạy => gọi write_progress để gửi sự kiện về cho client
-            result = await run_in_threadpool(_run_rag_upload, **upload, on_stage=write_progress)
+            result = await run_in_threadpool(
+                _run_rag_upload, **upload, on_stage=write_progress, upload_job=job,
+            )
+            if result.get("status") == "completed":
+                result["percent"] = 100
+            if job:
+                await run_in_threadpool(upload_jobs.finish_upload, job, result)
+        except upload_jobs.UploadOwnershipLost:
+            result = {"success": False, "status": "error", "message": gettext("Upload failed.")}
         except Exception:
             logger.exception("Could not run upload %s", upload["file_id"])
             result = {"success": False, "status": "error", "message": gettext("Upload failed.")}
-        if result.get("status") == "completed":
-            result["percent"] = 100
+        finally:
+            if pulse:
+                pulse.cancel()
+                await asyncio.gather(pulse, return_exceptions=True)
         enqueue({"result": result})
 
     task = asyncio.create_task(process()) # bắt đầu công việc upload - task
@@ -221,6 +275,7 @@ def _run_rag_upload(
     *, file_path: str, contents: bytes, filename: str, suffix: str, file_id: str,
     thread_id: str, user_id: str | None, is_temporary: bool, project_id: str,
     on_stage: Callable[[str], None],
+    upload_job: dict | None = None,
 ) -> dict:
     """Save, index and publish one upload, preserving partial results and rollback."""
     written_to_disk = False
@@ -228,9 +283,22 @@ def _run_rag_upload(
     registered = False
     try:
         on_stage("saving")
-        with open(file_path, "wb") as f:
-            written_to_disk = True
-            f.write(contents)
+        if upload_job is not None:
+            temporary_path = Path(f"{file_path}.{uuid.uuid4().hex}.tmp")
+            try:
+                with temporary_path.open("wb") as f:
+                    f.write(contents)
+                    f.flush()
+                    os.fsync(f.fileno())
+                upload_jobs.assert_owner(upload_job)
+                temporary_path.replace(file_path)
+                written_to_disk = True
+            finally:
+                temporary_path.unlink(missing_ok=True)
+        else:
+            with open(file_path, "wb") as f:
+                written_to_disk = True
+                f.write(contents)
 
         if suffix in SUPPORTED_IMAGE_TYPES:
             # Dùng chung UUID của file lưu trên disk để liên kết metadata Chroma với file gốc.
@@ -258,12 +326,13 @@ def _run_rag_upload(
                 "message": gettext("Uploaded image %(filename)s. You can now ask questions about it.") % {"filename": result["filename"]},
             }
 
-        # ID riêng cho lần upload giúp Admin xóa đúng chunks khi các file trùng tên.
+        # An upload job reuses its ID; distinct uploads still have independent chunks.
         # The existing summary job needs the conversation's scope and TTL first.
-        create_or_update_conversation(
-            thread_id, "Uploaded document", user_id=user_id,
-            is_temporary=is_temporary, project_id=project_id or None,
-        )
+        if upload_job is None:
+            create_or_update_conversation(
+                thread_id, "Uploaded document", user_id=user_id,
+                is_temporary=is_temporary, project_id=project_id or None,
+            )
         result = add_document_to_rag(
             file_path=file_path,
             thread_id=thread_id,
@@ -276,9 +345,12 @@ def _run_rag_upload(
                 "user_id": str(user_id or ""), "thread_id": thread_id,
                 "project_id": project_id, "document_id": file_id,
             },
+            upload_job=upload_job,
         )
         indexed = True
         if project_id:
+            if upload_job is not None:
+                upload_jobs.assert_owner(upload_job)
             on_stage("registering")
             register_project_file(project_id, file_id, thread_id, filename, file_path, suffix.lstrip("."), user_id)
             registered = True
@@ -291,6 +363,8 @@ def _run_rag_upload(
             }
 
         on_stage("publishing")
+        if upload_job is not None:
+            upload_jobs.assert_owner(upload_job)
         publish_document(file_id)
 
         return {
@@ -301,6 +375,10 @@ def _run_rag_upload(
         }
 
     except Exception as e:
+        if upload_job is not None:
+            if isinstance(e, upload_jobs.UploadOwnershipLost):
+                raise
+            return {"success": False, "status": "error", "document_id": file_id, "message": str(e)}
         retain_file = isinstance(e, RagCleanupError)
         if indexed:
             try:

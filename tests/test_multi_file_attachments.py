@@ -19,11 +19,12 @@ from agent_tools import context, documents, images
 from api import chat
 from evaluation.prompt_injection.harness import ScriptedModel
 from services.documents import rag
-from tests.rag_support import MemoryRagStore
+from tests.rag_support import MemoryRagStore, mock_upload_jobs
 
 
 class MultiFileAttachmentTests(unittest.TestCase):
     def setUp(self):
+        mock_upload_jobs(self)
         self.store = MemoryRagStore()
         patcher = patch.object(rag, "get_vectorstore", return_value=self.store)
         patcher.start()

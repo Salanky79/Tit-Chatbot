@@ -18,11 +18,12 @@ from starlette.datastructures import UploadFile
 from services.documents import rag, summarization
 from services.llm.rag_embeddings import CheckedEmbeddings
 from services.documents.summarization import SummaryResult
-from tests.rag_support import MemoryRagStore, collect_upload
+from tests.rag_support import MemoryRagStore, collect_upload, mock_upload_jobs
 
 
 class RagPipelineTests(unittest.TestCase):
     def setUp(self):
+        mock_upload_jobs(self)
         self.store = MemoryRagStore()
         getter = patch.object(rag, "get_vectorstore", return_value=self.store)
         getter.start()
@@ -243,6 +244,7 @@ class EmbeddingAndSummaryTests(unittest.TestCase):
 
 class UploadPublicationTests(unittest.TestCase):
     def setUp(self):
+        mock_upload_jobs(self)
         from api import documents as api
         for patcher in (patch.object(rag, "delete_summary_jobs"), patch.object(api, "delete_summary_jobs")):
             patcher.start()
@@ -272,7 +274,7 @@ class UploadPublicationTests(unittest.TestCase):
             self.assertEqual(len(rag.list_text_uploads("thread", "viewer", project_id="p")), 1)
             register.assert_called_once()
 
-    def test_publication_failure_rolls_back_vectors_and_file(self):
+    def test_publication_failure_keeps_pending_vectors_and_file_for_retry(self):
         from api import documents as api
         store = MemoryRagStore()
         with tempfile.TemporaryDirectory() as tmp, \
@@ -287,10 +289,10 @@ class UploadPublicationTests(unittest.TestCase):
                 Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")), "thread", "false", "")))
             self.assertEqual(response.status_code, 200)
             self.assertEqual(result["status"], "error")
-            self.assertEqual(store._collection.count(), 0)
-            self.assertEqual(list(Path(tmp).iterdir()), [])
+            self.assertGreater(store._collection.count(), 0)
+            self.assertEqual(len(list(Path(tmp).iterdir())), 1)
 
-    def test_rollback_failure_retains_file_and_hides_pending_document(self):
+    def test_interrupted_indexing_retains_file_and_hides_pending_document(self):
         from api import documents as api
         store = MemoryRagStore()
         original = store.add_documents
@@ -305,8 +307,7 @@ class UploadPublicationTests(unittest.TestCase):
                 patch.object(rag, "get_vectorstore", return_value=store), \
                 patch.object(store, "add_documents", side_effect=fail_after_write), \
                 patch.object(rag, "discard_document_records", side_effect=RuntimeError("cleanup failed")), \
-                patch.object(rag, "summarize_documents", return_value=SummaryResult("summary")), \
-                self.assertLogs(rag.logger, level="ERROR"):
+                patch.object(rag, "summarize_documents", return_value=SummaryResult("summary")):
             response, result, _ = asyncio.run(collect_upload(api.upload_document(
                 Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")), "thread", "false", "")))
             self.assertEqual(response.status_code, 200)
@@ -314,7 +315,7 @@ class UploadPublicationTests(unittest.TestCase):
             self.assertEqual(len(list(Path(tmp).iterdir())), 1)
             self.assertEqual(rag.search_rag("q", "thread", "user"), ([], False))
 
-    def test_summary_failure_removes_upload_and_returns_failure(self):
+    def test_summary_failure_retains_upload_and_returns_failure(self):
         from api import documents as api
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(api.cfg, "UPLOAD_DIR", tmp), \
@@ -326,7 +327,7 @@ class UploadPublicationTests(unittest.TestCase):
                 Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")), "thread", "false", "")))
             self.assertEqual(response.status_code, 200)
             self.assertEqual(result["status"], "error")
-            self.assertEqual(list(Path(tmp).iterdir()), [])
+            self.assertEqual(len(list(Path(tmp).iterdir())), 1)
 
     def test_viewer_is_rejected_before_summary_or_disk_write(self):
         from api import documents as api
