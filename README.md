@@ -651,7 +651,7 @@ Hệ thống đã được tái cấu trúc theo mô hình **Lazy Singleton (PEP
   12. `search_project_facts`: Truy xuất fact của project.
   13. `update_project_fact`: Cập nhật fact của project.
   14. `web_search`: Tìm kiếm web thời gian thực qua Tavily Search API.
-- Notion bổ sung tool chuẩn bị bản nháp theo kết nối của người gửi. Chi tiết đăng ký, phân quyền và kiểm tra: [Công cụ Agent](research/agent-tools.md).
+- Notion bổ sung tool tìm/đọc trang và chuẩn bị bản nháp ghi theo kết nối của người gửi. Có thể tìm rồi đọc để tóm tắt trong một lượt; nội dung bị cắt sẽ được báo rõ. Thao tác ghi vẫn cần duyệt bản nháp. Chi tiết đăng ký, phân quyền và kiểm tra: [Công cụ Agent](research/agent-tools.md), [Notion MCP](research/mcp_notion.md).
 
 ### 6.5. Xử lý Tài liệu, OCR & Vector Store (`rag.py`)
 - Khởi tạo BGE-M3 chạy trên CPU theo cơ chế lazy singleton, ưu tiên cache local; mỗi vector có 1.024 chiều và đầu vào được kiểm tra bằng tokenizer thật.

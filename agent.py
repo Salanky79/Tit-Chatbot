@@ -27,6 +27,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from langgraph.checkpoint.mongodb import MongoDBSaver
 from storage.mongo_client import get_client
 from prompts.agent import SYSTEM_PROMPT
+from prompts.notion import NOTION_PROMPT
 from prompts.personalization import BASE_STYLE_PROMPTS, build_personalization_prompt_suffix
 from tools import tools, SUMMARY_RESULT_PREFIX, SUMMARY_RESULT_PREFIX_VI
 from agent_tools.context import (
@@ -263,10 +264,7 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
         if attachments:
             references.append(("current_attachments", attachments))
         if plugin_names:
-            dynamic_system_prompt += (
-                "\nNotion tools prepare a draft for this user. Ask for the destination page link "
-                "if it is missing. Report the draft as awaiting confirmation in Plugins."
-            )
+            dynamic_system_prompt += NOTION_PROMPT
         if is_project_chat():
             # Trong Project: chỉ áp dụng Project Instructions & Context, cách ly hoàn toàn với Personalization cá nhân.
             instructions = get_current_project_instructions().strip()

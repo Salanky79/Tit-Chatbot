@@ -16,7 +16,13 @@ ORIGIN = "https://mcp.notion.com"
 SERVER = ORIGIN + "/mcp"
 CREATE = "notion-create-pages"
 APPEND = "notion-update-page"
-SUPPORTED = {CREATE, APPEND}
+SEARCH = "notion-search"
+FETCH = "notion-fetch"
+WRITE_TOOLS = {CREATE, APPEND}
+READ_TOOLS = {SEARCH, FETCH}
+SUPPORTED = WRITE_TOOLS | READ_TOOLS
+SEARCH_PAGE_SIZE = 10
+READ_CONTENT_LIMIT = 12000
 
 
 class PluginError(Exception):
@@ -70,6 +76,26 @@ def write_arguments(name, schema, target, content, title=""):
         if validator.is_valid(candidate):
             return candidate
     raise PluginError(N_("Notion changed the tool format. This action is currently unavailable."))
+
+# đọc cấu hình tool Notion từ MCP
+def read_arguments(name, schema, value):
+    """Build only a keyword search or a page fetch using the discovered schema."""
+    wrapped = "data" in schema.get("properties", {})
+    payload_schema = schema["properties"]["data"] if wrapped else schema
+    if name == SEARCH:
+        if not value.strip():
+            raise PluginError(N_("Enter keywords to search Notion."))
+        args = {"query": value.strip()}
+        if "page_size" in payload_schema.get("properties", {}):
+            args["page_size"] = SEARCH_PAGE_SIZE
+    elif name == FETCH:
+        args = {"id": page_id(value)}
+    else:
+        raise PluginError(N_("Unsupported Notion read tool."))
+    candidate = {"data": args} if wrapped else args
+    if not Draft202012Validator(schema).is_valid(candidate):
+        raise PluginError(N_("Notion changed the tool format. This action is currently unavailable."))
+    return candidate
 
 
 @asynccontextmanager 

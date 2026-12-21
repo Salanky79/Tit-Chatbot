@@ -1,4 +1,4 @@
-"""Notion draft preparation and explicit, account-bound execution."""
+"""Account-bound Notion reads and explicitly approved writes."""
 import json
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -12,6 +12,7 @@ from plugins import notion
 from services.integrations import mcp_auth
 from storage import plugins as store
 from config import N_
+from services.localization.i18n import gettext
 from storage.conversations import get_conversation
 from storage.mongo_client import get_collection
 from storage.projects import get_membership
@@ -66,13 +67,50 @@ async def load_runtime(user_id, thread_id, project_id, version):
         schemas = await notion.schemas(active)
         # → Hỏi danh sách tool và lấy cấu trúc đầu vào của những tool Tit hỗ trợ.
     if not schemas:
-        raise notion.PluginError(N_("Your Notion connection offers no supported write tools."))
+        raise notion.PluginError(N_("Your Notion connection offers no supported tools."))
     return Runtime(user_id, thread_id, project_id, version, schemas)
+
+
+async def read(name, value):
+    """Read with the sender's current connection; never create an approval draft."""
+    if name not in notion.READ_TOOLS:
+        raise notion.PluginError(N_("Unsupported Notion read tool."))
+    ctx = current_runtime.get()
+    if not ctx or name not in ctx.schemas:
+        raise notion.PluginError(N_("Enable your current Notion connection in this chat."))
+    conn = checked_connection(ctx.user_id, ctx.thread_id, ctx.project_id, ctx.connection_version)
+    args = notion.read_arguments(name, ctx.schemas[name], value)
+    token = await run_in_threadpool(mcp_auth.access_token, conn)
+    async with notion.session(token) as active:
+        checked_connection(ctx.user_id, ctx.thread_id, ctx.project_id, ctx.connection_version)
+        result = await active.call_tool(name, args)
+    checked_connection(ctx.user_id, ctx.thread_id, ctx.project_id, ctx.connection_version)
+    if result.isError:
+        raise notion.PluginError(N_("Notion could not read the requested content. Check your access and try again."))
+    texts = [block.text for block in result.content if block.type == "text"]
+    if result.structuredContent is not None:
+        try:
+            duplicate = json.loads("\n".join(texts)) == result.structuredContent
+        except ValueError:
+            duplicate = False
+        if not duplicate:
+            texts.insert(0, json.dumps(result.structuredContent, ensure_ascii=False))
+    content = "\n".join(texts).strip()
+    source = ("https://www.notion.so/" + notion.page_id(value).replace("-", "")) if name == notion.FETCH else value.strip()
+    if not content:
+        content = gettext("Notion returned no content or matching pages.")
+    notice = ""
+    if len(content) > notion.READ_CONTENT_LIMIT:
+        content = content[:notion.READ_CONTENT_LIMIT]
+        notice = gettext("Notion content was cut at 12000 characters. This is a partial read; do not claim to have read or summarized the whole page.")
+    return json.dumps({"source": source, "notice": notice, "content": content}, ensure_ascii=False)
 
 
 def draft(name, page, content, title=""):
     """Validate trang đích + tham số tool, băm schema_hash/arguments_hash và lưu draft pending (hạn 24h) vào DB.
     Được gọi ở: agent_tools/notion.py:_prepare() (qua prepare_notion_page và prepare_notion_append)."""
+    if name not in notion.WRITE_TOOLS:
+        raise notion.PluginError(N_("Unsupported Notion write tool."))
     ctx = current_runtime.get()  # hàm lấy runtime từ ContextVar để xác nhận user/chat/project/connection_version và schemas hợp lệ, nếu không có thì ném lỗi.
     if not ctx or name not in ctx.schemas:
         raise notion.PluginError(N_("Enable your current Notion connection in this chat."))
@@ -153,6 +191,8 @@ async def decide(user_id, action_id, approve):
     row = coll.find_one({**key, "expires_at": {"$gt": store.now()}}) #gt lấy các draft chưa hết hạn, nếu hết hạn thì không cho duyệt nữa
     if row is None:
         raise notion.PluginError(N_("Unknown or expired Notion draft."))
+    if row["tool_name"] not in notion.WRITE_TOOLS:
+        raise notion.PluginError(N_("Unsupported Notion write tool."))
     project_id = str(row["project_id"] or "")
     check_chat(user_id, row["thread_id"], project_id)
     if row["status"] != "pending":

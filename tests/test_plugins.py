@@ -2,6 +2,7 @@
 import asyncio
 import base64
 import hashlib
+import json
 import os
 import unittest
 from contextlib import asynccontextmanager
@@ -19,6 +20,7 @@ from fastapi.testclient import TestClient
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.shared.memory import create_connected_server_and_client_session
+from mcp.types import CallToolResult, TextContent
 
 from api import plugins as api
 from app import app
@@ -62,11 +64,11 @@ class NotionTests(unittest.IsolatedAsyncioTestCase):
             mcp_auth.finish(self.alice, params["state"][0], "code", notion.ORIGIN)
         return store.connection(self.alice)
 
-    def runtime(self):
+    def runtime(self, schemas=None):
         conn = self.connect()
         store.set_enabled(self.alice, self.conv, conn, True)
         return actions.Runtime(self.alice, "shared", self.project, conn["connection_version"],
-                               {notion.APPEND: {"type": "object"}})
+                               {notion.APPEND: {"type": "object"}} if schemas is None else schemas)
 
     def preview(self, runtime):
         token = actions.current_runtime.set(runtime)
@@ -240,7 +242,7 @@ class NotionTests(unittest.IsolatedAsyncioTestCase):
 
         with patch.object(notion, "session", session):
             active = await actions.load_runtime(ctx.user_id, ctx.thread_id, ctx.project_id, ctx.connection_version)
-            self.assertEqual(set(active.schemas), {notion.APPEND})
+            self.assertEqual(set(active.schemas), {notion.APPEND, notion.SEARCH})
             draft_id = self.preview(active)
             self.assertEqual(writes, [])
             await asyncio.gather(actions.decide(self.alice, draft_id, True), actions.decide(self.alice, draft_id, True),
@@ -305,3 +307,227 @@ class NotionTests(unittest.IsolatedAsyncioTestCase):
             notion.page_id("https://notion.so.example.com/" + target)
         with self.assertRaises(notion.PluginError):
             notion.write_arguments(notion.APPEND, {"required": ["arbitrary_update"]}, target, "Body")
+
+    def test_read_arguments_validate_search_page_and_discovered_schema(self):
+        search = {"type": "object", "properties": {"query": {"type": "string"},
+                  "page_size": {"type": "integer"}}, "required": ["query"], "additionalProperties": False}
+        self.assertEqual(notion.read_arguments(notion.SEARCH, search, "  chatbot  "),
+                         {"query": "chatbot", "page_size": 10})
+        fetch = {"type": "object", "properties": {"id": {"type": "string"}},
+                 "required": ["id"], "additionalProperties": False}
+        wrapped = {"type": "object", "properties": {"data": fetch}, "required": ["data"]}
+        self.assertEqual(notion.read_arguments(notion.FETCH, wrapped, "https://www.notion.so/Plan-" + self.page.replace("-", "")),
+                         {"data": {"id": self.page}})
+        for name, schema, value in ((notion.SEARCH, search, " "),
+                                    (notion.FETCH, fetch, "https://example.com/" + self.page),
+                                    (notion.SEARCH, {"required": ["new_field"]}, "chatbot"),
+                                    (notion.APPEND, {}, "text")):
+            with self.subTest(name=name, value=value), self.assertRaises(notion.PluginError):
+                notion.read_arguments(name, schema, value)
+
+    async def test_discovery_allows_read_only_connections_and_filters_other_tools(self):
+        ctx = self.runtime()
+        server = FastMCP("Notion reads")
+
+        @server.tool(name=notion.SEARCH)
+        def search(query: str, page_size: int = 10):
+            return {"results": []}
+
+        @server.tool(name=notion.FETCH)
+        def fetch(id: str):
+            return "Page content"
+
+        @server.tool(name="notion-delete-pages")
+        def delete_pages():
+            self.fail("Unapproved tool was called")
+
+        with patch.object(notion, "session", side_effect=lambda _: create_connected_server_and_client_session(server)):
+            active = await actions.load_runtime(ctx.user_id, ctx.thread_id, ctx.project_id, ctx.connection_version)
+        self.assertEqual(set(active.schemas), notion.READ_TOOLS)
+
+    def test_stream_searches_then_reads_one_page_and_returns_summary(self):
+        from api import chat
+        from agent_tools.notion import read_notion_page, search_notion
+        from langchain_core.messages import AIMessage
+        from langgraph.graph import END, START, MessagesState, StateGraph
+        from langgraph.prebuilt import ToolNode, tools_condition
+
+        ctx = self.runtime({notion.SEARCH: {}, notion.FETCH: {}})
+        calls = []
+        server = FastMCP("Notion search and read")
+
+        @server.tool(name=notion.SEARCH)
+        def search(query: str):
+            calls.append(("search", query))
+            return {"results": [{"title": "Chatbot plan", "url": "https://www.notion.so/" + self.page},
+                                {"title": "Other notes", "url": "https://www.notion.so/" + uuid4().hex}]}
+
+        @server.tool(name=notion.FETCH)
+        def fetch(id: str):
+            calls.append(("fetch", id))
+            return {"content": "Ship search, then page reading.", "truncated": False}
+
+        def model(state):
+            last = state["messages"][-1]
+            if last.type == "human":
+                call = {"name": "search_notion", "args": {"query": "Chatbot plan"}, "id": "search-1"}
+            elif last.name == "search_notion":
+                result = json.loads(json.loads(last.content)["content"])
+                self.assertEqual(len(result["results"]), 2)
+                call = {"name": "read_notion_page", "args": {"page": result["results"][0]["url"]}, "id": "read-1"}
+            else:
+                self.assertIn("Ship search, then page reading.", last.content)
+                return {"messages": [AIMessage(content="Summary: ship search, then page reading.")]}
+            return {"messages": [AIMessage(content="", tool_calls=[call])]}
+
+        graph = StateGraph(MessagesState)
+        graph.add_node("chatbot", model)
+        graph.add_node("tools", ToolNode([search_notion, read_notion_page]))
+        graph.add_edge(START, "chatbot")
+        graph.add_conditional_edges("chatbot", tools_condition, {"tools": "tools", END: END})
+        graph.add_edge("tools", "chatbot")
+        self.enterContext(patch.object(chat, "get_current_user", return_value={"id": self.alice}))
+        for name, value in (("get_conversation", self.conv), ("_can_access_conversation", True),
+                            ("get_project", {"instructions": ""}), ("get_membership", {"role": "editor"}),
+                            ("build_project_context", ""), ("create_or_update_conversation", None),
+                            ("save_chat_message", None)):
+            self.enterContext(patch.object(chat, name, return_value=value))
+        self.enterContext(patch.object(chat, "get_agent", return_value=graph.compile()))
+        self.enterContext(patch.object(actions, "load_runtime", new_callable=AsyncMock, return_value=ctx))
+        with patch.object(notion, "session", side_effect=lambda _: create_connected_server_and_client_session(server)):
+            response = self.client.post("/api/chat/stream", json={"thread_id": "shared", "project_id": self.project,
+                                        "message": "Find and summarize Chatbot plan", "notion_version": ctx.connection_version})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Summary: ship search, then page reading.", response.text)
+        self.assertNotIn('"plugin_event"', response.text)
+        self.assertEqual(calls, [("search", "Chatbot plan"), ("fetch", self.page)])
+        self.assertEqual(self.db.plugin_actions.count_documents({}), 0)
+
+    async def test_reads_use_each_members_connection_in_same_chat(self):
+        alice = self.runtime({notion.FETCH: {}})
+        bob = actions.Runtime(self.bob, "shared", self.project, alice.connection_version, alice.schemas)
+        result = CallToolResult(content=[TextContent(type="text", text="private content")])
+        remote = SimpleNamespace(call_tool=AsyncMock(return_value=result))
+        tokens = []
+
+        @asynccontextmanager
+        async def session(token):
+            tokens.append(token)
+            yield remote
+
+        reset = actions.current_runtime.set(bob)
+        with patch.object(notion, "session", session):
+            try:
+                with self.assertRaises(notion.PluginError):
+                    await actions.read(notion.FETCH, self.page)
+                self.assertEqual(tokens, [])
+                self.tokens["access_token"] = "access-B"
+                self.tokens["refresh_token"] = "refresh-B"
+                params = parse_qs(urlsplit(mcp_auth.begin(self.bob)).query)
+                with patch.object(mcp_auth, "_request", return_value=self.tokens):
+                    mcp_auth.finish(self.bob, params["state"][0], "code", notion.ORIGIN)
+                conn = store.connection(self.bob)
+                store.set_enabled(self.bob, self.conv, conn, True)
+                bob = actions.Runtime(self.bob, "shared", self.project, conn["connection_version"], alice.schemas)
+                for ctx in (alice, bob):
+                    actions.current_runtime.set(ctx)
+                    self.assertIn("private content", await actions.read(notion.FETCH, self.page))
+            finally:
+                actions.current_runtime.reset(reset)
+        self.assertEqual(tokens, ["access-A", "access-B"])
+
+    async def test_reads_recheck_permissions_after_remote_call(self):
+        ctx = self.runtime({notion.FETCH: {}})
+
+        @asynccontextmanager
+        async def session(_token):
+            yield remote
+
+        for change in (lambda: self.members.discard(self.alice),
+                       lambda: self.db.plugin_connections.update_one(store.user_key(self.alice), {"$set": {"connection_version": "changed"}}),
+                       lambda: store.set_enabled(self.alice, self.conv, store.connection(self.alice), False)):
+            with self.subTest(change=change):
+                self.members.add(self.alice)
+                self.db.plugin_connections.update_one(store.user_key(self.alice), {"$set": {"connection_version": ctx.connection_version}})
+                store.set_enabled(self.alice, self.conv, store.connection(self.alice), True)
+
+                async def fetch(*_):
+                    change()
+                    return CallToolResult(content=[TextContent(type="text", text="must not be returned")])
+
+                remote = SimpleNamespace(call_tool=AsyncMock(side_effect=fetch))
+                reset = actions.current_runtime.set(ctx)
+                try:
+                    with patch.object(notion, "session", session), self.assertRaises(notion.PluginError):
+                        await actions.read(notion.FETCH, self.page)
+                finally:
+                    actions.current_runtime.reset(reset)
+
+    async def test_read_results_preserve_metadata_and_report_partial_or_empty_content(self):
+        ctx = self.runtime({notion.FETCH: {}})
+        remote = SimpleNamespace(call_tool=AsyncMock())
+
+        @asynccontextmanager
+        async def session(_token):
+            yield remote
+
+        reset = actions.current_runtime.set(ctx)
+        try:
+            with patch.object(notion, "session", session):
+                payload = {"content": "x" * 7000, "truncated": True, "unknown_block_count": 2}
+                remote.call_tool.return_value = CallToolResult(content=[TextContent(type="text", text=json.dumps(payload, indent=2))],
+                                                               structuredContent=payload)
+                result = json.loads(await actions.read(notion.FETCH, self.page))
+                self.assertEqual(result["notice"], "")
+                self.assertEqual(json.loads(result["content"]), payload)
+                self.assertEqual(result["source"], "https://www.notion.so/" + self.page.replace("-", ""))
+                remote.call_tool.return_value = CallToolResult(content=[], structuredContent={"content": "x" * 15000})
+                result = json.loads(await actions.read(notion.FETCH, self.page))
+                self.assertEqual(len(result["content"]), 12000)
+                self.assertTrue(result["notice"])
+                remote.call_tool.return_value = CallToolResult(content=[])
+                self.assertEqual(json.loads(await actions.read(notion.FETCH, self.page))["content"],
+                                 actions.gettext("Notion returned no content or matching pages."))
+        finally:
+            actions.current_runtime.reset(reset)
+
+    async def test_read_errors_hide_remote_details_and_do_not_retry(self):
+        from agent_tools.notion import read_notion_page
+        ctx = self.runtime({notion.FETCH: {}})
+        server = FastMCP("Notion read failures")
+        calls = []
+
+        @server.tool(name=notion.FETCH)
+        def fetch(id: str):
+            calls.append(id)
+            raise ValueError("provider-only-secret")
+
+        reset = actions.current_runtime.set(ctx)
+        try:
+            with patch.object(notion, "session", side_effect=lambda _: create_connected_server_and_client_session(server)):
+                message = await asyncio.to_thread(read_notion_page.invoke, {"page": self.page})
+            self.assertEqual(message, actions.gettext("Notion could not read the requested content. Check your access and try again."))
+            self.assertNotIn("provider-only-secret", message)
+            self.assertEqual(calls, [self.page])
+            with patch.object(notion.httpx, "AsyncClient", side_effect=TimeoutError("access-A")):
+                message = await asyncio.to_thread(read_notion_page.invoke, {"page": self.page})
+            self.assertEqual(message, actions.gettext("Notion could not confirm the request. Check your connection and destination page."))
+            self.assertNotIn("access-A", message)
+        finally:
+            actions.current_runtime.reset(reset)
+
+    async def test_read_tools_cannot_execute_writes_or_enter_approval_flow(self):
+        ctx = self.runtime({notion.FETCH: {}, notion.APPEND: {}})
+        reset = actions.current_runtime.set(ctx)
+        try:
+            with self.assertRaisesRegex(notion.PluginError, "read tool"):
+                await actions.read(notion.APPEND, self.page)
+            with self.assertRaisesRegex(notion.PluginError, "write tool"):
+                actions.draft(notion.FETCH, self.page, "body")
+        finally:
+            actions.current_runtime.reset(reset)
+        draft_id = self.preview(ctx)
+        self.db.plugin_actions.update_one({"_id": ObjectId(draft_id)}, {"$set": {"tool_name": notion.FETCH}})
+        with patch.object(notion, "session") as session, self.assertRaisesRegex(notion.PluginError, "write tool"):
+            await actions.decide(self.alice, draft_id, True)
+        session.assert_not_called()

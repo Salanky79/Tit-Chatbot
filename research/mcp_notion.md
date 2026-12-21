@@ -1,8 +1,10 @@
 # Notion MCP — Hướng dẫn pipeline từ API đến backend
 
-Cập nhật theo code trong repo ngày **2026-12-10**. Tài liệu tổng hợp các câu hỏi đã thảo luận, giải thích theo thứ tự chạy thay vì chép lại hội thoại. Các đoạn code rút gọn giữ nguyên ý nghĩa của luồng thực tế.
+Cập nhật theo code trong repo ngày **2026-12-21**, bổ sung tìm và đọc trang. Tài liệu tổng hợp các câu hỏi đã thảo luận, giải thích theo thứ tự chạy thay vì chép lại hội thoại. Các đoạn code rút gọn giữ nguyên ý nghĩa của luồng thực tế.
 
 **Luồng chính: kết nối tài khoản → bật trong chat → nạp công cụ MCP → agent tạo draft → người dùng duyệt → backend ghi sang Notion.**
+
+**Luồng đọc: kết nối tài khoản → bật trong chat → tìm trang → đọc trang đã chọn → agent trả lời/tóm tắt.** Tìm và đọc không tạo draft, không cần bước duyệt ghi. Với yêu cầu tóm tắt một trang, các kết quả tìm kiếm là ứng viên; agent đọc trang phù hợp, hỏi lại khi chưa rõ trang nào, không tự đọc mọi kết quả. Nếu nội dung đọc bị cắt, câu trả lời phải nêu rõ chỉ dựa trên phần đã đọc.
 
 Các ký hiệu `S`, `V`, `K`, `AT1`, `RT1`, `APP1`, `CONN_AN`, `V1` là dữ liệu minh họa, không phải thông tin bí mật thực tế. `APP1` và `CONN_AN` đại diện cho ObjectId; `V1` đại diện cho chuỗi UUID version.
 
@@ -73,10 +75,10 @@ Phân biệt ba loại “session”:
 | [services/integrations/mcp_auth.py](../services/integrations/mcp_auth.py) | `configuration()`, `_client()`, `begin()`, `finish()`, `_credentials()`, `access_token()`, `disconnect()`; OAuth và token. |
 | [storage/plugins.py](../storage/plugins.py) | `user_key()`, `connection()`, `setting()`, `is_enabled()`, `set_enabled()`, `clear_thread()`, `ensure_indexes()`. |
 | [api/chat.py](../api/chat.py) | `chat_stream()`, `_chat_event_generator()`; nhận tin nhắn, nạp runtime, chạy agent và phát SSE. |
-| [services/integrations/plugin_actions.py](../services/integrations/plugin_actions.py) | `Runtime`, `check_chat()`, `checked_connection()`, `load_runtime()`, `draft()`, service `decide()`, `recent()`, `public_action()`, `result_url()`. |
-| [plugins/notion.py](../plugins/notion.py) | `session()`, `schemas()`, `page_id()`, `write_arguments()`, `fingerprint()`, `PluginError`, `AccessDenied`. |
+| [services/integrations/plugin_actions.py](../services/integrations/plugin_actions.py) | `Runtime`, `check_chat()`, `checked_connection()`, `load_runtime()`, `read()`, `draft()`, service `decide()`, `recent()`, `public_action()`, `result_url()`. |
+| [plugins/notion.py](../plugins/notion.py) | `session()`, `schemas()`, `page_id()`, `read_arguments()`, `write_arguments()`, `fingerprint()`, `PluginError`, `AccessDenied`. |
 | [agent.py](../agent.py) | `get_agent()`, `build_agent()`; chọn/cache graph và gắn local tool cho LLM. |
-| [agent_tools/notion.py](../agent_tools/notion.py) | `prepare_notion_page()`, `prepare_notion_append()`, `_prepare()`; chỉ tạo draft. |
+| [agent_tools/notion.py](../agent_tools/notion.py) | `search_notion()`, `read_notion_page()`, `_read()` để tìm/đọc; `prepare_notion_page()`, `prepare_notion_append()`, `_prepare()` để tạo draft. |
 | [static/js/plugins.js](../static/js/plugins.js), [static/js/chat.js](../static/js/chat.js) | Chỉ cần đọc điểm nối FE: gửi API Connect/chọn plugin/duyệt, `location.assign()` và `notion_version`. |
 | [tests/test_plugins.py](../tests/test_plugins.py) | `NotionTests` kiểm tra OAuth, phân quyền, draft, MCP và xử lý đồng thời bằng môi trường giả lập. |
 
@@ -770,15 +772,15 @@ for tool in page.tools:
         result[tool.name] = tool.inputSchema
 ```
 
-`SUPPORTED` hiện chỉ có `notion-create-pages` và `notion-update-page`. Notion có thể trả thêm tool khác; code bỏ qua.
+`WRITE_TOOLS` gồm `notion-create-pages`, `notion-update-page`; `READ_TOOLS` gồm `notion-search`, `notion-fetch`. `SUPPORTED` là hợp của hai nhóm. Notion có thể trả thêm tool khác; code bỏ qua. Kết nối chỉ cung cấp tool đọc vẫn dùng được.
 
-**Mỗi trang có bao nhiêu tool?** Repo không truyền page size, nên không cố định con số đó; số thực tế là `len(page.tools)`. `20` là số trang tối đa. Dict kết quả có tối đa hai tên tool theo allowlist hiện tại. `recent()` lấy tối đa 20 action là giới hạn khác, không liên quan phân trang catalog.
+**Mỗi trang có bao nhiêu tool?** Repo không truyền page size khi lấy catalog, nên không cố định con số đó; số thực tế là `len(page.tools)`. `20` là số trang catalog tối đa. Dict kết quả có tối đa bốn tên tool theo allowlist hiện tại. `recent()` lấy tối đa 20 action là giới hạn khác, không liên quan phân trang catalog hoặc số kết quả tìm trang.
 
 Ví dụ:
 
 ```text
 Trang 1: create-pages, search; nextCursor=C2
-    → giữ schema create-pages
+    → giữ schema create-pages và search
 Trang 2: update-page; nextCursor=None
     → giữ thêm schema update-page, trả dict
 ```
@@ -820,8 +822,12 @@ llm_with_tools = llm.bind_tools(active_tools)
 |---|---|
 | `notion-create-pages` | `prepare_notion_page(parent_page, title, content)` |
 | `notion-update-page` | `prepare_notion_append(page, content)` |
+| `notion-search` | `search_notion(query)` |
+| `notion-fetch` | `read_notion_page(page)` |
 
-LLM thấy mô tả/signature của **local tools**. Remote schema được backend giữ để dựng/validate payload; code không trực tiếp bind nguyên bộ tool từ server cho LLM. Prompt bổ sung yêu cầu hỏi link trang đích nếu thiếu và báo draft đang chờ duyệt.
+LLM thấy mô tả/signature của **local tools**. Remote schema được backend giữ để dựng/validate payload; code không trực tiếp bind nguyên bộ tool từ server cho LLM. Prompt hướng dẫn tìm và đọc trang trước khi tóm tắt; hỏi lại nếu trang đích chưa rõ. Các thao tác ghi vẫn báo draft đang chờ duyệt.
+
+Nội dung hướng dẫn Notion nằm trong `NOTION_PROMPT` tại [prompts/notion.py](../prompts/notion.py). [agent.py](../agent.py) import hằng số này và nối vào `dynamic_system_prompt` khi `plugin_names` có tool. Việc tách file giữ nguyên nội dung prompt và điều kiện áp dụng; không đổi DB hoặc cần migration.
 
 ### 9.2. Runtime đến local tool bằng ContextVar
 
@@ -834,7 +840,7 @@ stream_ctx.run(plugin_actions.current_runtime.set, plugin_runtime)
 
 Sau đó khởi tạo và duyệt `agent.stream(...)` trong chính context đó bằng `stream_ctx.run(...)`. Việc copy/run giữ ngữ cảnh xuyên các lần generator yield qua thread pool của response.
 
-Local tool không nhận user_id/connection_version từ LLM. `draft()` đọc:
+Local tool không nhận user_id/connection_version từ LLM. `read()` và `draft()` đọc:
 
 ```python
 ctx = current_runtime.get()
@@ -848,7 +854,7 @@ Luồng graph khi gọi tool Notion:
 HumanMessage
     → chatbot node gọi LLM
     → LLM trả yêu cầu gọi local tool
-    → ToolNode chạy prepare_notion_page hoặc prepare_notion_append
+    → ToolNode chạy tool tìm/đọc hoặc tool chuẩn bị draft
     → ToolMessage trả về graph
     → chatbot có thể đọc kết quả và trả lời
 ```
@@ -859,7 +865,7 @@ HumanMessage
 
 `draft()` thực hiện:
 
-1. Có runtime và tên remote tool phải nằm trong schemas.
+1. Tên tool phải thuộc `WRITE_TOOLS`, có runtime và tên remote tool phải nằm trong schemas.
 2. Kiểm tra lại quyền chat, setting, connection/version bằng `checked_connection()`.
 3. `page_id()` chuẩn hóa URL hoặc UUID trang đích.
 4. `write_arguments()` dựng payload giới hạn theo nghiệp vụ và validate bằng `Draft202012Validator`.
@@ -928,6 +934,32 @@ Raw ToolMessage không được stream như câu trả lời thông thường v�
 
 Đến đây mới lưu draft trong MongoDB của Tit; chưa có `call_tool()` ghi nội dung Notion.
 
+### 9.5. Tìm trang, đọc và tóm tắt trong cùng một lượt
+
+Ví dụ người dùng gửi: “Tìm trang Kế hoạch chatbot rồi tóm tắt cho tôi”.
+
+```text
+search_notion("Kế hoạch chatbot")
+    → danh sách trang phù hợp (tên/link/thông tin tìm kiếm)
+read_notion_page(link trang được xác định phù hợp)
+    → nội dung trang
+model → bản tóm tắt kèm link nguồn
+```
+
+Nhiều kết quả tìm kiếm không đồng nghĩa đọc nhiều trang. Nếu có nhiều ứng viên không phân biệt được theo yêu cầu, model được hướng dẫn hỏi người dùng chọn. Việc chọn tool/trang và viết tóm tắt do model thực hiện; backend không có bộ xếp hạng hoặc bộ tóm tắt Notion riêng.
+
+`search_notion()` và `read_notion_page()` gọi `_read()` đồng bộ; `_read()` dùng `asyncio.run(read(...))` trong worker đang chạy tool của `agent.stream()`. Mỗi lần gọi mở/đóng phiên MCP bằng token hiện tại của người gửi. Không lưu token vào graph cache.
+
+`read()` kiểm tra tool thuộc `READ_TOOLS` và có schema trong runtime; dùng lại `checked_connection()` và `access_token()`. `read_arguments()` dựng `{query, page_size: 10}` cho search nếu schema có trường `page_size`, hoặc `{id: UUID}` cho fetch. Khi schema yêu cầu `data`, payload được bọc tương ứng. Từ khóa rỗng, URL ngoài Notion, tool không hỗ trợ hoặc payload không hợp schema bị chặn trước remote call. Nếu schema không có `page_size`, dùng số kết quả mặc định của server. Không tự phân trang kết quả tìm kiếm.
+
+Quyền chat/setting/version được kiểm tra lại trước remote call và trước khi trả nội dung. Không tạo `plugin_actions` cho đọc. `draft()` và `decide()` chỉ nhận `WRITE_TOOLS`; không thể chuyển tool đọc thành draft để chạy qua đường duyệt ghi.
+
+Kết quả đọc là JSON văn bản gồm `source`, `notice`, `content`. Nội dung text và metadata có cấu trúc của MCP được giữ, không lặp lại hai bản nếu chúng biểu diễn cùng một JSON. Link nguồn của fetch được chuẩn hóa từ ID trang; search giữ thông tin nguồn trong kết quả MCP. Kết quả trống có thông báo riêng. Remote tool error không được đưa nguyên thông tin lỗi của provider cho model; timeout dùng xử lý transport hiện có và không tự retry.
+
+Giới hạn lớp đọc là **12.000 ký tự nội dung mỗi lần gọi**, chưa kể thông tin nguồn/thông báo. Vượt mức thì cắt phần sau và đặt `notice` báo chỉ đọc một phần; không được khẳng định đã tóm tắt toàn bộ trang. Dấu hiệu server trả thiếu nội dung (`truncated`, `unknown_block_count`...) được giữ trong kết quả nếu có. Không tự đọc thêm trang/phần bị thiếu, không chạy OCR, embedding hoặc pipeline RAG cho Notion. Một trang dài vì vậy có thể chỉ nhận được tóm tắt phần đã đọc.
+
+An và Bình cùng chat project: An tìm/đọc bằng kết nối An; Bình dùng kết nối Bình. Bình chưa bật/kết nối Notion thì bị chặn, không dùng token của An. Nội dung đã đưa vào câu trả lời/checkpoint của chat vẫn thuộc cơ chế chia sẻ chat hiện có; Bình có thể thấy phần nội dung trang riêng mà An đã đưa vào chat chung. Thông báo chia sẻ trong hộp plugin vẫn áp dụng. Không thêm cache nội dung Notion giữa các tài khoản.
+
 ## 10. Duyệt draft và ghi thật sang Notion
 
 ### 10.1. decide được gọi từ đâu?
@@ -961,6 +993,7 @@ An tạo draft trong chat project chung: Bình không duyệt được bằng c�
 | Lần mở | Thời điểm | Mục đích |
 |---|---|---|
 | Trong `load_runtime()` | Đầu lượt chat | Lấy schema để chuẩn bị local tools và payload draft, rồi đóng. |
+| Trong `read()` | Mỗi lần tìm/đọc | Gọi đúng một tool đọc bằng token người gửi, rồi đóng. |
 | Trong `decide()` | Sau khi user duyệt | Lấy lại schema để đối chiếu và thực thi ghi, rồi đóng. |
 
 Hai lần có thể cách nhau vài phút hoặc lâu hơn; không giữ phiên đầu mở để chờ người dùng. Lần duyệt lấy lại token vì token cũng có thể đã hết hạn. Không cần làm lại OAuth nếu token/refresh vẫn hợp lệ. Nhánh hủy trả trước khi mở phiên.
@@ -1198,7 +1231,7 @@ Index phục vụ tra cứu `(user_id, thread_id, created_at giảm dần)`, cù
 
 Các field `client` và `connection_id` là tham chiếu do code kiểm tra; MongoDB không tự áp ràng buộc khóa ngoại như SQL. Sơ đồ cuối tài liệu dùng FK để chỉ quan hệ logic.
 
-Bản cập nhật này chỉ thay tài liệu: không đổi collection, field, kiểu dữ liệu, index hay tạo migration; không sửa dữ liệu cũ. Repo hiện tạo index bằng helper nêu trên. Dữ liệu setting/action cũ được kiểm tra connection/version/hạn trước khi dùng, không tự nâng version theo lần reconnect.
+Bổ sung tìm/đọc không đổi collection, field, kiểu dữ liệu, index hay tạo migration; không sửa dữ liệu cũ. Kết quả tool và câu trả lời đi qua checkpoint/lịch sử chat hiện có. Repo hiện tạo index bằng helper nêu trên. Dữ liệu setting/action cũ được kiểm tra connection/version/hạn trước khi dùng, không tự nâng version theo lần reconnect.
 
 ## 12. Phân quyền, vòng đời và giới hạn
 
@@ -1308,6 +1341,14 @@ Tất cả test dưới đây ở [tests/test_plugins.py](../tests/test_plugins.
 | `test_child_page_over_streamable_http` | HTTP transport giả lập, Bearer token, tạo trang và URL kết quả. |
 | `test_new_chat_disablement_and_indexes` | Chat mới chưa lưu setting, tắt hủy draft, TTL/index và clear_thread. |
 | `test_child_page_and_destination_validation` | Chuẩn hóa trang đích, data wrapper, từ chối host/payload không phù hợp. |
+| `test_read_arguments_validate_search_page_and_discovered_schema` | Từ khóa, số kết quả, URL/ID, data wrapper và schema không tương thích. |
+| `test_discovery_allows_read_only_connections_and_filters_other_tools` | Chỉ nạp hai tool đọc khi server chỉ cung cấp chúng; bỏ qua tool ngoài phạm vi. |
+| `test_stream_searches_then_reads_one_page_and_returns_summary` | MCP và ToolNode thật trong fixture: tìm hai ứng viên, đọc một trang, trả bản tóm tắt qua SSE, không tạo draft. Model lập kế hoạch được giả lập. |
+| `test_reads_use_each_members_connection_in_same_chat` | Hai tài khoản, hai token và chặn người chưa kết nối trong cùng chat. |
+| `test_reads_recheck_permissions_after_remote_call` | Không trả nội dung khi mất membership, đổi version hoặc tắt plugin trong lúc đọc. |
+| `test_read_results_preserve_metadata_and_report_partial_or_empty_content` | Giữ metadata, không lặp JSON, báo cắt nội dung và kết quả trống. |
+| `test_read_errors_hide_remote_details_and_do_not_retry` | Lỗi tool/timeout không lộ chi tiết kết nối và không tự retry. |
+| `test_read_tools_cannot_execute_writes_or_enter_approval_flow` | Chặn tool ghi trên nhánh đọc và tool đọc trên nhánh draft/approval. |
 
 Các test dùng mongomock, mocks và MCP/HTTP server fixture, không cần credentials Notion thật. Phụ thuộc test bổ sung có trong [tests/requirements.txt](../tests/requirements.txt); thư viện backend nằm ở [requirements.txt](../requirements.txt).
 
@@ -1324,7 +1365,7 @@ Lệnh trong tài liệu là hướng dẫn chạy; việc liệt kê test khôn
 1. Dùng môi trường thử nghiệm, đăng nhập Tit, bấm Connect. API trả JSON URL rồi trình duyệt mở Notion; callback chưa chạy khi còn ở màn hình cấp quyền.
 2. Hoàn tất cấp quyền. Callback nhận state/code/iss, backend đổi token và redirect về Tit. Kiểm tra kết nối có credentials mã hóa; không xuất token thật.
 3. Bật Notion trong chat cũ và chat mới. Chat cũ lưu setting ngay; chat mới chỉ lưu sau khi được tạo qua lượt gửi đầu.
-4. Gửi message có version hợp lệ: backend lấy schema, agent có local tool; yêu cầu thiếu trang đích thì agent được hướng dẫn hỏi thêm.
+4. Gửi message có version hợp lệ: backend lấy schema, agent có local tool. Yêu cầu tìm rồi tóm tắt một trang; kiểm tra chỉ đọc trang phù hợp, hỏi chọn khi chưa rõ, dẫn link nguồn và báo thiếu nội dung nếu bị cắt.
 5. Tạo draft: xuất hiện pending/action_id; xác nhận chưa ghi nội dung Notion ở bước preview.
 6. Duyệt hoặc hủy. Duyệt gọi remote tool; hủy không mở session thực thi. Không retry mù action needs_review.
 7. Dùng An và Bình cùng project/thread: mỗi người có setting/token/action riêng; kiểm tra sai user, mất membership, reconnect và hết hạn bị chặn.
@@ -1337,7 +1378,14 @@ Lệnh trong tài liệu là hướng dẫn chạy; việc liệt kê test khôn
 - [RFC 9207 — Issuer identification](https://www.rfc-editor.org/rfc/rfc9207.html): ý nghĩa tham số iss.
 - [HTTPX](https://www.python-httpx.org/): thư viện HTTP Python.
 - [MDN — HTTPS](https://developer.mozilla.org/en-US/docs/Glossary/HTTPS): khái niệm HTTPS/TLS.
-- Bản cập nhật chỉ tài liệu, không đổi code/schema/index/migration/dữ liệu cũ. Không xác nhận đã OAuth hoặc ghi dữ liệu với Notion thật.
+- Bổ sung hai tool tìm/đọc; không đổi schema/index/migration/dữ liệu cũ. Các kiểm tra tự động dùng server/model giả lập, không xác nhận đã OAuth, tìm/đọc/ghi bằng tài khoản Tit trên Notion thật hoặc chất lượng chọn trang/tóm tắt của LLM thật.
+
+### 14.4. Kết quả xác minh bổ sung tìm/đọc ngày 2026-12-21
+
+- Python 3.14.7, MCP SDK 1.30.0: **25 test Notion/giao diện đạt**. Luồng SSE dùng MCP fixture và ToolNode thật, model lập kế hoạch giả lập: tìm hai ứng viên, chỉ fetch một trang, trả bản tóm tắt trong cùng lượt và không tạo draft.
+- Bộ test Python toàn repo: **266 test, 260 đạt, 6 skip** vì chưa cấu hình MongoDB thật; không có failure/error. Dùng môi trường test, MongoDB/model giả lập và Chroma trong bộ test hiện có.
+- Compile năm file Python thay đổi thành công; catalog tiếng Việt biên dịch được, bản dịch và browser messages hợp lệ; các link tương đối trong README và hai tài liệu Notion/agent tools trỏ tới file tồn tại; `git diff --check` hợp lệ.
+- Chưa xác minh OAuth/read với tài khoản Notion kết nối trong Tit, trình duyệt thật hoặc LLM thật tự chọn trang và tóm tắt. Cần nạp lại process ứng dụng đang chạy để dùng code/prompt mới.
 
 ## 15. Sơ đồ quan hệ collection
 
