@@ -5,7 +5,7 @@
 Chuyển 23 module nằm ngang trong `services/` vào tám package để tìm code theo chức năng.
 Giữ tên file, hàm/class, chữ ký và logic hiện có; cập nhật import, điểm patch trong test,
 đường dẫn đọc source của evaluation và tài liệu. Đợt này chưa tách nhỏ `rag.py`,
-`mcp_auth.py` hoặc `token_limit_handler.py`.
+`notion_auth.py` hoặc `token_limit_handler.py`.
 
 ## Bản đồ module
 
@@ -17,7 +17,7 @@ Mỗi file dưới đây trước đây nằm trực tiếp trong `services/`, n
 | `chat` | [context_manager.py](../services/chat/context_manager.py): `prepare_context_for_llm()`; [followups.py](../services/chat/followups.py): `generate_followup_questions()`; [project_context.py](../services/chat/project_context.py): `build_project_context()` |
 | `documents` | [rag.py](../services/documents/rag.py): `add_document_to_rag()`, `search_rag()`, `prepare_rag_context()`; [rag_helpers.py](../services/documents/rag_helpers.py): `_load_documents()`, `_split_documents()`, `iter_records()`; [summarization.py](../services/documents/summarization.py): `SummaryResult`, `summarize_documents()`; [summary_jobs.py](../services/documents/summary_jobs.py): `SummaryJobStore`; [summary_model.py](../services/documents/summary_model.py): `_invoke()`; [summary_planning.py](../services/documents/summary_planning.py): `SummarySettings`, `groups_by_budget()` |
 | `images` | [image_analysis.py](../services/images/image_analysis.py): `read_image_file()`, `analyze_image()`; [image_generation.py](../services/images/image_generation.py): `check_image_permissions()`, `generate_or_edit_image()`, `save_generated_image()` |
-| `integrations` | [mcp_auth.py](../services/integrations/mcp_auth.py): `begin()`, `finish()`, `access_token()`; [plugin_actions.py](../services/integrations/plugin_actions.py): `Runtime`, `load_runtime()`, `draft()`, `decide()` |
+| `integrations` | [plugin_auth.py](../services/integrations/plugin_auth.py): `configuration()`, `begin()`, `finish()`, `access_token()`, `disconnect()`; [notion_auth.py](../services/integrations/notion_auth.py) và [gg_calendar_auth.py](../services/integrations/gg_calendar_auth.py): metadata/client/account/revoke; [plugin_actions.py](../services/integrations/plugin_actions.py): `Runtime`, `load_runtimes()`, `draft()`, `decide()` |
 | `notifications` | [email_service.py](../services/notifications/email_service.py): `send_verification_code()`, `send_project_invitation()`; [project_events.py](../services/notifications/project_events.py): `publish_project_change()`; [realtime.py](../services/notifications/realtime.py): `RealtimeHub`, `hub` |
 | `llm` | [rag_embeddings.py](../services/llm/rag_embeddings.py): `get_embeddings()`, `CheckedEmbeddings`; [token_limit_handler.py](../services/llm/token_limit_handler.py): `invoke_with_rate_limit_retry()`, `ainvoke_with_rate_limit_retry()`, `DailyTokenLimitInterrupted`; [prompt_context.py](../services/llm/prompt_context.py): `reference_messages()`, `present_tool_results()` |
 | `localization` | [i18n.py](../services/localization/i18n.py): `LocaleMiddleware`, `gettext()`, `ngettext()`; [language.py](../services/localization/language.py): `resolve_request_language()`, `normalize_summary_language()` |
@@ -26,6 +26,17 @@ Mỗi file dưới đây trước đây nằm trực tiếp trong `services/`, n
 `project_context.py` thuộc chat vì ghép ngữ cảnh giữa các cuộc chat của Project.
 Encoder trong `rag_embeddings.py` thuộc `llm` vì cả RAG và memory dùng chung model.
 `project_events.py` thuộc notifications vì phát thông báo sau khi thao tác Project thành công.
+
+Từ 22/12/2026, phần tích hợp MCP dùng [plugins/mcp_client.py](../plugins/mcp_client.py)
+để mở kết nối, lấy schema và gọi tool qua `mcp==2.4.0`. [Notion](../plugins/notion.py)
+và [Calendar](../plugins/google_calendar.py) giữ endpoint, tool names và nghiệp vụ riêng.
+[providers.py](../services/integrations/providers.py) đăng ký auth/adapter/deadline;
+[plugin_actions.py](../services/integrations/plugin_actions.py) giữ runtime, quyền và vòng đời
+đọc/draft/approval. Từ 23/12/2026, [plugin_auth.py](../services/integrations/plugin_auth.py)
+gom configuration, HTTP và vòng đời OAuth; `notion_auth.py`/`gg_calendar_auth.py` giữ
+metadata, client, account và revoke riêng. Mã hóa token, schema DB và callback URL không đổi.
+Disconnect hủy cả hai trạng thái chờ theo đúng user/plugin/connection ID vừa ngắt.
+Xem [Google Calendar MCP](google-calendar-mcp.md) để biết giao thức, timeout và luồng xác nhận.
 
 ## Luồng xử lý và logic nghiệp vụ
 
@@ -66,6 +77,16 @@ Encoder trong `rag_embeddings.py` thuộc `llm` vì cả RAG và memory dùng ch
   Các điểm patch qua `app` và `tools` tiếp tục dùng cơ chế hiện có.
 - Khi patch test, trỏ tới nơi code đang tra dependency, ví dụ
   `services.documents.summary_model.log_token_usage`.
+- Với provider MCP HTTP hỗ trợ giao thức `2026-07-28`, tái sử dụng
+  `plugins.mcp_client`; đăng ký auth/adapter trong `providers.py` và local tools
+  trong `agent_tools/registry.py`. Adapter khai báo endpoint, `SUPPORTED`, dựng
+  tham số và trình bày kết quả; không viết lại `session()`, `schemas()` hoặc `call_tool()`.
+- OAuth dùng chung qua `plugin_auth`. Adapter auth khai báo `ENV`, `ISSUERS`,
+  `AUTHORIZE_PARAMS`, `TOKEN_PARAMS`, thông báo lỗi và bốn hàm `trusted()`,
+  `client()`, `account_fields()`, `revoke()`. `account_fields()` trả metadata
+  tài khoản cùng refresh token cũ được phép giữ; hàm `finish()` chung mã hóa và lưu.
+  Client DCR được tham chiếu bằng field `client` sẵn có trong state/connection.
+  Adapter không viết lại configuration/begin/finish/access_token/disconnect.
 - Bộ [RAG tradeoff: fingerprint()](../evaluation/rag_tradeoff/runner.py) và
   [prompt injection: main()](../evaluation/prompt_injection/runner.py) đọc source
   ở đường dẫn mới. Báo cáo evaluation cũ giữ nguyên fingerprint lịch sử.
@@ -79,8 +100,9 @@ Ví dụ An là editor và Bình là viewer của cùng Project, cùng mở mộ
 - An được tạo/chỉnh sửa ảnh; Bình bị `check_image_permissions()` từ chối vì không
   có quyền editor/owner. Upload cũng giữ kiểm tra `can_edit_project()` tại API.
 - Notion của An và Bình vẫn dùng connection riêng theo `user_id`.
-  `checked_connection()` kiểm tra quyền chat, connection version và trạng thái bật
-  của người gửi; `decide()` chỉ xử lý draft thuộc tài khoản đang duyệt.
+  `checked_connection()` kiểm tra quyền chat, connection version và trạng thái kết nối
+  của người gửi; `decide()` chỉ xử lý draft thuộc tài khoản đang duyệt. Cơ chế hiện tại
+  đã bỏ enable theo chat và thêm Calendar: xem [Google Calendar MCP](google-calendar-mcp.md).
 - Bộ nhớ cá nhân vẫn lọc theo user: An và Bình dùng chung thread không làm bộ nhớ
   riêng của người này xuất hiện trong kết quả của người kia. Project memory vẫn
   được truy xuất theo scope Project hiện có.

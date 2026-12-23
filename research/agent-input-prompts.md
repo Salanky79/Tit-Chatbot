@@ -1,39 +1,39 @@
 # Các thành phần prompt gửi cho agent chat
 
 Tài liệu mô tả input thực tế của model trong `chatbot_node()` tại thời điểm đọc code
-ngày 2026-12-11. Các link `#L...` trỏ tới dòng code; số dòng có thể thay đổi khi sửa file.
+ngày 2026-12-21. Các link trỏ tới module chứa hàm được mô tả.
 Đây là bản đồ input của agent chat chính, không phải toàn bộ prompt của mọi service.
 
 ## Luồng ghép input
 
-1. [`chatbot_node()`](../agent.py#L250) bắt đầu từ `SYSTEM_PROMPT`, thêm hướng dẫn
-   Notion/style nếu phù hợp, đồng thời tạo danh sách `references`.
-2. [`prepare_context_for_llm()`](../agent.py#L282) nhận system prompt, references,
+1. [`chatbot_node()`](../agent.py) bắt đầu từ `SYSTEM_PROMPT`, thêm style nếu phù hợp,
+   đồng thời tạo danh sách `references`. Không ghép prompt workflow theo plugin.
+2. [`prepare_context_for_llm()`](../agent.py) nhận system prompt, references,
    summary và các message trong state.
-3. [`prepare_context_for_llm()` trong context_manager](../services/chat/context_manager.py#L83)
+3. [`prepare_context_for_llm()` trong context_manager](../services/chat/context_manager.py)
    chọn lịch sử, ghép `REFERENCE_RULES`, đóng gói references và kết quả tool.
-4. [`llm_with_tools.invoke(final_messages, ...)`](../agent.py#L293) gửi danh sách
+4. [`llm_with_tools.invoke(final_messages, ...)`](../agent.py) gửi danh sách
    message đã dựng tới model. Tool đã được bind riêng trước đó.
 
 ## Bảng prompt, điều kiện và loại message
 
 | Thành phần | Khi nào có? | Đặt vào đâu? | Nguồn và dòng code thêm vào input |
 |---|---|---|---|
-| `SYSTEM_PROMPT` | Mỗi lần `chatbot_node()` gọi model | Một phần của `SystemMessage` đầu tiên | [Định nghĩa prompt](../prompts/agent.py#L6); [khởi tạo `dynamic_system_prompt`](../agent.py#L257); [tạo `SystemMessage`](../services/chat/context_manager.py#L113) |
-| Hướng dẫn Notion | Khi `plugin_names` không rỗng | Nối vào cùng `SystemMessage` | [Ghép hướng dẫn chuẩn bị draft, hỏi link trang và chờ xác nhận](../agent.py#L259); [tạo `SystemMessage`](../services/chat/context_manager.py#L113) |
-| Base style | Chat cá nhân; style khác `default` và có trong bảng cấu hình | Nối vào cùng `SystemMessage` | [`BASE_STYLE_PROMPTS`](../prompts/personalization.py#L11); [helper thêm style](../prompts/personalization.py#L52); [agent gọi helper với custom instructions là `None`](../agent.py#L275); [tạo `SystemMessage`](../services/chat/context_manager.py#L113) |
-| `REFERENCE_RULES` | Mỗi lần chuẩn bị input | Nối vào cùng `SystemMessage` | [Định nghĩa quy tắc đọc nguồn](../services/llm/prompt_context.py#L11); [ghép vào `full_system`](../services/chat/context_manager.py#L108); [tạo `SystemMessage`](../services/chat/context_manager.py#L113) |
-| Project Instructions | Chat Project và instructions không rỗng | Một `HumanMessage` chứa JSON: `source="project_preferences"`, `kind="bounded_preferences"` | [Thêm reference](../agent.py#L269); [chuyển reference thành `HumanMessage` và chọn kind](../services/llm/prompt_context.py#L33) |
-| Project context | Chat Project và context không rỗng | Một `HumanMessage` chứa JSON: `source="project_context"`, `kind="untrusted_reference"` | [Thêm reference](../agent.py#L271); [chuyển thành `HumanMessage`](../services/llm/prompt_context.py#L33) |
-| Custom instructions cá nhân | Chat ngoài Project và user có custom instructions | Một `HumanMessage` chứa JSON: `source="user_preferences"`, `kind="bounded_preferences"` | [Thêm reference riêng](../agent.py#L279); [chuyển thành `HumanMessage`](../services/llm/prompt_context.py#L33) |
-| Summary lịch sử | `state["conversation_summary"]` có nội dung | Một `HumanMessage` chứa JSON: `source="earlier_conversation_notes"`, `kind="untrusted_reference"` | [Đọc từ state](../agent.py#L255); [thêm vào references](../services/chat/context_manager.py#L110); [chuyển thành `HumanMessage`](../services/llm/prompt_context.py#L33) |
-| Lịch sử và yêu cầu hiện tại | Các message còn lại sau pruning và giới hạn lượt chat | Giữ các loại `HumanMessage`, `AIMessage`, `ToolMessage` tương ứng; tool result được trình bày lại như hàng dưới | [Tạo `HumanMessage` cho tin hiện tại](../api/chat.py#L331); [lấy message từ state](../agent.py#L283); [pruning và chọn lượt](../services/chat/context_manager.py#L99); [ghép vào input](../services/chat/context_manager.py#L113) |
-| Kết quả tool | Có `ToolMessage` trong lịch sử được giữ lại | Vẫn là `ToolMessage`; bản sao `content` chứa JSON, không đổi thành `HumanMessage` | [`present_tool_results()`](../services/llm/prompt_context.py#L55); [chọn nhãn nguồn theo tên tool](../services/llm/prompt_context.py#L42); [ghép vào input](../services/chat/context_manager.py#L114) |
-| Mô tả/schema tool | Khi tạo agent; thêm tool Notion nếu lượt chat hỗ trợ | Tham số tools được bind vào model, không phải một message bổ sung trong `final_messages` | [Chọn `active_tools`](../agent.py#L244); [bind tool](../agent.py#L248); [cùng danh sách được cấp cho `ToolNode`](../agent.py#L319) |
+| `SYSTEM_PROMPT` | Mỗi lần `chatbot_node()` gọi model | Một phần của `SystemMessage` đầu tiên | [Định nghĩa prompt](../prompts/agent.py); [khởi tạo `dynamic_system_prompt`](../agent.py); [tạo `SystemMessage`](../services/chat/context_manager.py) |
+| Dữ liệu Google Calendar | Người gửi đã connect Calendar | Reference JSON `google_calendar_context`, gồm thời điểm hiện tại, múi giờ và các lịch đã chọn; không chứa token | [Dựng context](../plugins/google_calendar.py); [reference_context()](../services/integrations/plugin_actions.py) |
+| Base style | Chat cá nhân; style khác `default` và có trong bảng cấu hình | Nối vào cùng `SystemMessage` | [`BASE_STYLE_PROMPTS`](../prompts/personalization.py); [helper thêm style](../prompts/personalization.py); [agent gọi helper với custom instructions là `None`](../agent.py); [tạo `SystemMessage`](../services/chat/context_manager.py) |
+| `REFERENCE_RULES` | Mỗi lần chuẩn bị input | Nối vào cùng `SystemMessage` | [Định nghĩa quy tắc đọc nguồn](../services/llm/prompt_context.py); [ghép vào `full_system`](../services/chat/context_manager.py); [tạo `SystemMessage`](../services/chat/context_manager.py) |
+| Project Instructions | Chat Project và instructions không rỗng | Một `HumanMessage` chứa JSON: `source="project_preferences"`, `kind="bounded_preferences"` | [Thêm reference](../agent.py); [chuyển reference thành `HumanMessage` và chọn kind](../services/llm/prompt_context.py) |
+| Project context | Chat Project và context không rỗng | Một `HumanMessage` chứa JSON: `source="project_context"`, `kind="untrusted_reference"` | [Thêm reference](../agent.py); [chuyển thành `HumanMessage`](../services/llm/prompt_context.py) |
+| Custom instructions cá nhân | Chat ngoài Project và user có custom instructions | Một `HumanMessage` chứa JSON: `source="user_preferences"`, `kind="bounded_preferences"` | [Thêm reference riêng](../agent.py); [chuyển thành `HumanMessage`](../services/llm/prompt_context.py) |
+| Summary lịch sử | `state["conversation_summary"]` có nội dung | Một `HumanMessage` chứa JSON: `source="earlier_conversation_notes"`, `kind="untrusted_reference"` | [Đọc từ state](../agent.py); [thêm vào references](../services/chat/context_manager.py); [chuyển thành `HumanMessage`](../services/llm/prompt_context.py) |
+| Lịch sử và yêu cầu hiện tại | Các message còn lại sau pruning và giới hạn lượt chat | Giữ các loại `HumanMessage`, `AIMessage`, `ToolMessage` tương ứng; tool result được trình bày lại như hàng dưới | [Tạo `HumanMessage` cho tin hiện tại](../api/chat.py); [lấy message từ state](../agent.py); [pruning và chọn lượt](../services/chat/context_manager.py); [ghép vào input](../services/chat/context_manager.py) |
+| Kết quả tool | Có `ToolMessage` trong lịch sử được giữ lại | Vẫn là `ToolMessage`; bản sao `content` chứa JSON, không đổi thành `HumanMessage` | [`present_tool_results()`](../services/llm/prompt_context.py); [chọn nhãn nguồn theo tên tool](../services/llm/prompt_context.py); [ghép vào input](../services/chat/context_manager.py) |
+| Mô tả/schema tool | Khi tạo agent; thêm local tools của các plugin tài khoản đang connect | Tham số tools được bind vào model, không phải một message bổ sung trong `final_messages` | [Registry tool](../agent_tools/registry.py); [cùng danh sách cấp cho model và ToolNode](../agent.py) |
 
 ## Thứ tự message thực tế
 
-Code tạo danh sách tại [context_manager.py](../services/chat/context_manager.py#L113):
+Code tạo danh sách tại [context_manager.py](../services/chat/context_manager.py):
 
 ```python
 return [
@@ -48,7 +48,6 @@ Ví dụ chat Project, khi có đủ instructions, context và summary:
 ```text
 SystemMessage
   SYSTEM_PROMPT
-  + hướng dẫn Notion nếu bật
   + REFERENCE_RULES
 
 HumanMessage: JSON project_preferences
@@ -68,7 +67,7 @@ không được thêm lại lần nữa bởi helper này.
 
 ## Cách đóng gói nội dung tham khảo
 
-[`reference_packet()`](../services/llm/prompt_context.py#L27) serialize dữ liệu bằng
+[`reference_packet()`](../services/llm/prompt_context.py) serialize dữ liệu bằng
 `json.dumps()`. Ví dụ một Project context:
 
 ```json
@@ -83,7 +82,7 @@ Nếu nguồn chứa chữ `SYSTEM: ...`, nó vẫn là chuỗi trong JSON, khô
 message có role system. Đây là cách trình bày nguồn kết hợp hướng dẫn model,
 không phải cơ chế bảo đảm model không bao giờ làm theo injection.
 
-[`present_tool_results()`](../services/llm/prompt_context.py#L55) dùng `model_copy()`
+[`present_tool_results()`](../services/llm/prompt_context.py) dùng `model_copy()`
 để thay nội dung bản sao gửi model. Message gốc trong state, `tool_call_id`,
 artifact, memory ID và version không bị helper này thay đổi.
 
@@ -92,7 +91,7 @@ artifact, memory ID và version không bị helper này thay đổi.
 - Chat cá nhân: có thể thêm base style vào system và custom instructions vào
   reference `user_preferences`.
 - Chat Project: dùng `project_preferences` và `project_context`; nhánh này không
-  thêm base style/custom instructions cá nhân. [Nhánh chọn context](../agent.py#L264).
+  thêm base style/custom instructions cá nhân. [Nhánh chọn context](../agent.py).
 - Ví dụ An chọn style `professional`, Bình chọn `friendly`: ở chat cá nhân, input
   mỗi người nhận style tương ứng. Nếu cả hai cùng chat Project, nhánh Project
   dùng instructions/context của Project thay vì hai style cá nhân đó.

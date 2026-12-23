@@ -651,7 +651,9 @@ Hệ thống đã được tái cấu trúc theo mô hình **Lazy Singleton (PEP
   12. `search_project_facts`: Truy xuất fact của project.
   13. `update_project_fact`: Cập nhật fact của project.
   14. `web_search`: Tìm kiếm web thời gian thực qua Tavily Search API.
-- Notion bổ sung tool tìm/đọc trang và chuẩn bị bản nháp ghi theo kết nối của người gửi. Có thể tìm rồi đọc để tóm tắt trong một lượt; nội dung bị cắt sẽ được báo rõ. Thao tác ghi vẫn cần duyệt bản nháp. Chi tiết đăng ký, phân quyền và kiểm tra: [Công cụ Agent](research/agent-tools.md), [Notion MCP](research/mcp_notion.md).
+- Plugins dùng connect/disconnect theo tài khoản trên mọi chat; có thể nối đồng thời Notion và Google Calendar. Notion hỗ trợ tìm/đọc và chuẩn bị ghi trang. Calendar hỗ trợ xem lịch trong khoảng ngày và chuẩn bị một sự kiện có nhắc lịch; ghi cần duyệt trong Plugins. Chi tiết code, OAuth, biến môi trường và kiểm tra: [Công cụ Agent](research/agent-tools.md), [Notion MCP](research/mcp_notion.md), [Google Calendar MCP](research/google-calendar-mcp.md).
+
+Notion và Calendar dùng chung [MCP client](plugins/mcp_client.py) qua `mcp==2.4.0` và giao thức `2026-07-28`; SDK xử lý request và phản hồi JSON/SSE. [OAuth chung](services/integrations/plugin_auth.py) quản lý cấu hình, state/PKCE, begin/finish, token và disconnect; adapter giữ discovery/DCR của Notion hoặc tài khoản/scopes của Google. Disconnect hủy các yêu cầu đang chờ thuộc đúng kết nối vừa ngắt. Khi nâng cấp, chạy `python -m pip install -r requirements.txt` trong môi trường Tit trước khi khởi động lại ứng dụng. Token, dữ liệu và callback URL hiện có tiếp tục dùng được, không cần migration DB hoặc kết nối lại chỉ vì refactor.
 
 ### 6.5. Xử lý Tài liệu, OCR & Vector Store (`rag.py`)
 - Khởi tạo BGE-M3 chạy trên CPU theo cơ chế lazy singleton, ưu tiên cache local; mỗi vector có 1.024 chiều và đầu vào được kiểm tra bằng tokenizer thật.
@@ -783,7 +785,8 @@ Tit-Chatbot/
 │   │   ├── image_analysis.py
 │   │   └── image_generation.py
 │   ├── integrations/
-│   │   ├── mcp_auth.py
+│   │   ├── gg_calendar_auth.py
+│   │   ├── notion_auth.py
 │   │   └── plugin_actions.py
 │   ├── notifications/
 │   │   ├── email_service.py

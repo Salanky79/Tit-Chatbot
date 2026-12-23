@@ -1,20 +1,16 @@
-/* Account + thread scope is captured before every async UI operation. */
-const notionPanel = (() => {
+/* Account connections are global; approval cards remain scoped to their sender/chat. */
+const pluginsPanel = (() => {
     const dialog = document.getElementById("pluginsDialog");
-    const status = document.getElementById("notionStatus");
-    const toggle = document.getElementById("useNotion");
-    const connect = document.getElementById("connectNotion");
-    const disconnect = document.getElementById("disconnectNotion");
-    const drafts = document.getElementById("notionDrafts");
-    const chip = document.getElementById("notionChip");
+    const connections = document.getElementById("pluginConnections");
+    const drafts = document.getElementById("pluginDrafts");
     let generation = 0;
-    let selection = null;
-    let workspaceVersion = null;
-    let provisional = false;
-
-    function scope() {
-        return JSON.stringify([currentUser?.id, activeProjectId, threadId]);
-    }
+    const scope = () => JSON.stringify([currentUser?.id, activeProjectId, threadId]);
+    const element = (tag, text, className = "") => {
+        const node = document.createElement(tag);
+        if (text !== undefined) node.textContent = text;
+        node.className = className;
+        return node;
+    };
     async function api(path, method = "GET", body) {
         const options = {method, cache: "no-store"};
         if (body !== undefined) {
@@ -26,180 +22,198 @@ const notionPanel = (() => {
         if (!response.ok) throw new Error(data.error || data.detail || gettext("Request failed."));
         return data;
     }
-    function select(version, isNew = false) {
-        selection = version ? {scope: scope(), version} : null;
-        provisional = Boolean(version && isNew);
-        toggle.checked = Boolean(version);
-        chip.hidden = !version;
+    function button(label, callback, primary = false) {
+        const node = element("button", label, "plugin-button " + (primary ? "plugin-button-primary" : "plugin-button-secondary"));
+        node.type = "button";
+        node.onclick = callback;
+        return node;
+    }
+    function error(message) {
+        document.getElementById("pluginStatus").textContent = message;
+    }
+    function statusLabel(status) {
+        const labels = {
+            pending: gettext("Awaiting approval"), awaiting_google: gettext("Google approval required"),
+            running: gettext("Processing"), completed: gettext("Completed"), cancelled: gettext("Cancelled"),
+            error: gettext("Failed"), needs_review: gettext("Check the result"),
+            connected: gettext("Connected"), disconnected: gettext("Disconnected"), reconnect: gettext("Reconnect required"),
+        };
+        return labels[status] || status;
     }
     function reset() {
         generation++;
-        select(null);
-        workspaceVersion = null;
+        connections.replaceChildren();
         drafts.replaceChildren();
         if (dialog.open) dialog.close();
     }
-    function chatPath() {
-        return "/notion/chats/" + encodeURIComponent(threadId);
+    function continueChat(action) {
+        if (dialog.open) dialog.close();
+        window.dispatchEvent(new CustomEvent("plugin-resume", {detail: {
+            actionId: action.id, threadId, projectId: activeProjectId, userId: currentUser?.id,
+        }}));
     }
-    async function restore() {
-        reset();
-        if (!currentUser || !threadId) return;
-        const context = scope(), ticket = generation;
-        try {
-            const data = await api(chatPath());
-            if (context === scope() && ticket === generation) select(data.enabled ? data.version : null);
-        } catch { /* Chat remains available if the plugin is offline. */ }
-    }
-    function element(tag, text) {
-        const node = document.createElement(tag);
-        node.textContent = text;
-        return node;
-    }
-    function setStatus(message, tone = "default") {
-        status.textContent = message;
-        status.dataset.tone = tone;
-    }
-    const states = {
-        pending: gettext("Awaiting approval"),
-        running: gettext("Submitted; check Notion before retrying"),
-        completed: gettext("Saved"),
-        cancelled: gettext("Cancelled"),
-        needs_review: gettext("Check the destination in Notion before retrying")
-    };
     function render(action) {
-        const card = document.createElement("article");
-        card.className = "notion-preview";
+        const card = element("article", undefined, "plugin-preview");
         card.dataset.status = action.status;
-        const preview = action.preview;
-        const header = document.createElement("header");
-        header.className = "notion-preview-header";
-        const state = element("p", states[action.status] || action.status);
-        state.className = "notion-preview-status";
-        header.append(element("h4", action.tool === "notion-create-pages" ? gettext("Create page") : gettext("Append to page")), state);
-        card.append(header);
-        card.append(element("small", preview.workspace + " · " + preview.target));
-        if (preview.title) card.append(element("strong", preview.title));
-        card.append(element("pre", preview.content));
-        const footer = document.createElement("footer");
-        footer.className = "notion-preview-footer";
-        if (action.status === "completed" && action.result?.startsWith("https://www.notion.so/")) {
-            const link = element("a", gettext("Open in Notion"));
-            link.className = "notion-button notion-button-secondary";
-            link.href = action.result;
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-            footer.append(link);
+        const header = element("header", undefined, "plugin-preview-header");
+        header.append(element("h4", action.preview.title), element("span", action.plugin));
+        card.append(header, element("p", statusLabel(action.status), "plugin-preview-status"));
+        for (const field of action.preview.fields || []) {
+            card.append(element("small", field.label), element("pre", field.value));
         }
-        if (action.status === "pending") {
-            for (const [approve, label] of [[true, gettext("Confirm write")], [false, gettext("Cancel")]]) {
-                const button = element("button", label);
-                button.type = "button";
-                button.className = "notion-button " + (approve ? "notion-button-primary" : "notion-button-secondary");
-                button.onclick = async () => {
-                    const context = scope();
-                    card.querySelectorAll("button").forEach(b => b.disabled = true);
-                    try {
-                        const result = await api("/notion/actions/" + action.id + "/decision", "POST", {approve});
-                        if (context === scope()) card.replaceWith(render(result));
-                    } catch (error) {
-                        if (context === scope()) {
-                            await open();
-                            setStatus(error.message, "error");
-                        }
-                    }
-                };
-                footer.append(button);
+        const footer = element("footer", undefined, "plugin-preview-footer");
+        const ticket = scope();
+        async function decide(body) {
+            card.querySelectorAll("button").forEach(node => node.disabled = true);
+            try {
+                const result = await api(`/${action.plugin}/actions/${action.id}/decision`, "POST", body);
+                if (ticket !== scope()) return;
+                card.replaceWith(render(result));
+                if (result.status === "completed" && result.tool === "list_calendars") {
+                    await api(`/google_calendar/calendars?approval_id=${result.id}`);
+                    if (ticket === scope()) await open();
+                }
+                if (result.can_resume) continueChat(result);
+                if (result.status === "cancelled" && action.status === "awaiting_google") await refreshActions();
+            } catch (exc) {
+                if (ticket === scope()) {
+                    error(exc.message);
+                    card.querySelectorAll("button").forEach(node => node.disabled = false);
+                }
             }
         }
+        if (action.status === "pending") {
+            footer.append(button(gettext("Confirm write"), () => decide({approve: true}), true),
+                          button(gettext("Cancel"), () => decide({approve: false})));
+        } else if (action.status === "awaiting_google") {
+            card.append(element("p", action.approval.message));
+            const choices = action.approval.schema.properties?.approval_choice || {};
+            if (choices.title) card.append(element("p", choices.title));
+            for (const [index, choice] of (choices.enum || []).entries()) {
+                footer.append(button(choices.enumNames?.[index] || choice, () => decide({choice})));
+            }
+        }
+        if (action.status === "completed" && action.result) {
+            try {
+                const url = new URL(action.result);
+                if (url.protocol === "https:") {
+                    const link = element("a", gettext("Open result"), "plugin-button plugin-button-secondary");
+                    link.href = url.href;
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+                    footer.append(link);
+                }
+            } catch { card.append(element("p", action.result)); }
+        } else if (action.result) card.append(element("p", action.result));
+        if (action.can_resume) footer.append(button(gettext("Continue chat"), () => continueChat(action)));
         if (footer.childElementCount) card.append(footer);
         return card;
     }
+    function calendarSettings(card, settings, calendars) {
+        card.querySelector(".calendar-settings")?.remove();
+        const group = element("div", undefined, "calendar-settings");
+        const read = element("select");
+        read.multiple = true;
+        read.setAttribute("aria-label", gettext("Calendars to read"));
+        const write = element("select");
+        write.setAttribute("aria-label", gettext("Default calendar for new events"));
+        for (const calendar of calendars) {
+            const label = calendar.summary || calendar.id;
+            const option = new Option(label, calendar.id);
+            option.selected = (settings.calendar_ids || []).includes(calendar.id);
+            read.add(option);
+            write.add(new Option(label, calendar.id));
+        }
+        if (settings.write_calendar_id) write.value = settings.write_calendar_id;
+        const zone = element("input");
+        zone.value = settings.time_zone || calendars[0]?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+        zone.setAttribute("aria-label", gettext("Time zone"));
+        const label = (text, input) => {
+            const node = element("label", text);
+            node.append(input);
+            return node;
+        };
+        group.append(label(gettext("Calendars to read"), read), label(gettext("Default calendar for new events"), write),
+                     label(gettext("Time zone"), zone), button(gettext("Save calendar settings"), async () => {
+            const ticket = scope();
+            try {
+                await api("/google_calendar/settings", "PUT", {calendar_ids: Array.from(read.selectedOptions, option => option.value),
+                    write_calendar_id: write.value, time_zone: zone.value.trim()});
+                if (ticket === scope()) error(gettext("Calendar settings saved."));
+            } catch (exc) { if (ticket === scope()) error(exc.message); }
+        }, true));
+        card.append(group);
+    }
+    function connectionCard(item) {
+        const card = element("section", undefined, "plugin-connection");
+        card.dataset.plugin = item.id;
+        const header = element("div", undefined, "plugin-identity");
+        const account = element("div", undefined, "plugin-account");
+        account.append(element("h3", item.name), element("p", item.account || statusLabel(item.status)));
+        const controls = element("div", undefined, "plugin-connection-actions");
+        const connected = item.status === "connected";
+        controls.append(button(connected ? gettext("Disconnect") : gettext("Connect"), async () => {
+            const ticket = scope();
+            try {
+                if (connected) {
+                    const result = await api(`/${item.id}/connection`, "DELETE");
+                    if (ticket === scope()) {
+                        await open();
+                        if (!result.revoked) error(gettext("Disconnected locally. Review access in the provider's settings."));
+                    }
+                } else {
+                    const result = await api(`/${item.id}/connect`, "POST");
+                    const url = new URL(result.url);
+                    if (url.origin !== item.authorize_origin) throw new Error(gettext("Invalid authorization address."));
+                    if (ticket === scope()) location.assign(url.href);
+                }
+            } catch (exc) { if (ticket === scope()) error(exc.message); }
+        }, !connected));
+        controls.firstChild.disabled = !item.configured && !connected;
+        header.append(account, controls);
+        card.append(header);
+        if (!item.configured) card.append(element("p", gettext("This integration is not configured on the server.")));
+        if (item.id === "google_calendar" && connected) {
+            card.append(button(gettext("Choose calendars"), async () => {
+                const ticket = scope();
+                try {
+                    const result = await api("/google_calendar/calendars");
+                    if (ticket !== scope()) return;
+                    if (result.action_id) await refreshActions();
+                    else calendarSettings(card, item.settings, result.calendars);
+                } catch (exc) { if (ticket === scope()) error(exc.message); }
+            }));
+            if (item.settings.calendars?.length) calendarSettings(card, item.settings, item.settings.calendars);
+        }
+        return card;
+    }
+    async function refreshActions() {
+        if (!currentUser) return;
+        const ticket = scope(), sequence = generation;
+        const result = await api("/actions?thread_id=" + encodeURIComponent(threadId || ""));
+        if (ticket === scope() && sequence === generation) drafts.replaceChildren(...result.actions.map(render));
+    }
     async function open() {
         if (!currentUser) { openAuthModal("signin"); return; }
-        const context = scope(), ticket = ++generation;
+        const ticket = scope(), sequence = ++generation;
         if (!dialog.open) dialog.showModal();
-        setStatus(gettext("Loading…"));
-        dialog.dataset.connection = "loading";
-        dialog.setAttribute("aria-busy", "true");
-        drafts.replaceChildren();
-        toggle.disabled = connect.disabled = disconnect.disabled = true;
-        document.getElementById("notionSharing").hidden = !activeProjectId;
+        error(gettext("Loading…"));
+        document.getElementById("pluginSharing").hidden = !activeProjectId;
         try {
-            const [catalog, chat] = await Promise.all([api(""), api(chatPath())]);
-            if (context !== scope() || ticket !== generation) return;
-            const item = catalog.plugins.find(p => p.id === "notion");
-            const connected = item.status === "connected";
-            dialog.dataset.connection = item.configured ? item.status : "unconfigured";
-            workspaceVersion = item.version;
-            const keepNew = chat.new_chat && provisional && selection?.scope === context && selection.version === item.version;
-            select(connected && (chat.enabled || keepNew) ? item.version : null, keepNew);
-            setStatus(item.configured ? gettext("Connect your Notion workspace.") : gettext("Notion is not configured on this server."));
-            if (connected) setStatus(item.account);
-            toggle.disabled = !connected;
-            connect.disabled = !item.configured;
-            connect.hidden = connected;
-            disconnect.hidden = item.status === "disconnected";
-            disconnect.disabled = false;
-            drafts.replaceChildren(...chat.actions.map(render));
-        } catch (error) {
-            if (ticket === generation && context === scope()) setStatus(error.message, "error");
-        } finally {
-            if (ticket === generation) dialog.setAttribute("aria-busy", "false");
-        }
+            const catalog = await api("");
+            if (ticket !== scope() || sequence !== generation) return;
+            connections.replaceChildren(...catalog.plugins.map(connectionCard));
+            error("");
+            await refreshActions();
+        } catch (exc) { if (ticket === scope()) error(exc.message); }
     }
-    toggle.onchange = async () => {
-        const context = scope(), enabled = toggle.checked;
-        toggle.disabled = true;
-        try {
-            const data = await api(chatPath(), "PUT", {enabled, version: workspaceVersion});
-            if (context === scope()) select(enabled ? workspaceVersion : null, data.new_chat);
-        } catch (error) {
-            if (context === scope()) { select(null); setStatus(error.message, "error"); }
-        } finally {
-            if (context === scope()) toggle.disabled = false;
-        }
-    };
-    connect.onclick = async () => {
-        connect.disabled = true;
-        try {
-            const data = await api("/notion/connect", "POST");
-            const url = new URL(data.url);
-            if (url.origin !== "https://mcp.notion.com") throw new Error(gettext("Invalid Notion address."));
-            location.assign(url.href);
-        } catch (error) { setStatus(error.message, "error"); connect.disabled = false; }
-    };
-    disconnect.onclick = async () => {
-        disconnect.disabled = true;
-        try {
-            const result = await api("/notion/connection", "DELETE");
-            select(null);
-            await open();
-            if (!result.revoked) setStatus(gettext("Disconnected in Tit. Review access in Notion settings."));
-        } catch (error) { setStatus(error.message, "error"); disconnect.disabled = false; }
-    };
-    return {
-        open, restore, reset,
-        version: () => selection?.scope === scope() ? selection.version : null,
-        chatSaved(version, target) {
-            if (threadId === target && selection?.scope === scope() && version === selection.version) {
-                provisional = false;
-            }
-        },
-        async afterUpload(version, target) {
-            if (provisional && threadId === target && selection?.scope === scope() && version === selection.version) {
-                await api(chatPath(), "PUT", {enabled: true, version});
-                provisional = false;
-            }
-        },
-        async callback() {
-            const url = new URL(location.href);
-            const outcome = url.searchParams.get("notion");
-            if (!outcome) return;
-            url.searchParams.delete("notion");
-            history.replaceState(null, "", url);
-            await open();
-            if (outcome === "failed") setStatus(gettext("Connection cancelled or expired. Connect again."), "error");
-        }
-    };
+    return {open, reset, restore: reset, async callback() {
+        const url = new URL(location.href);
+        const result = url.searchParams.get("connection");
+        if (!url.searchParams.has("plugin") && !url.searchParams.has("notion")) return;
+        url.searchParams.delete("plugin"); url.searchParams.delete("connection"); url.searchParams.delete("notion");
+        history.replaceState(null, "", url);
+        await open();
+        if (result === "failed") error(gettext("Connection cancelled or expired. Connect again."));
+    }};
 })();

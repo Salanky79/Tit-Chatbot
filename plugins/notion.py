@@ -1,16 +1,14 @@
-"""Allowlisted Notion MCP operations and Streamable HTTP transport."""
-import asyncio
-import hashlib
+"""Allowlisted Notion operations, payload validation and presentation."""
 import json
 import re
-from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from config import N_
-
-import httpx
 from jsonschema import Draft202012Validator
+
+from config import N_
+from plugins.errors import PluginError
+from plugins.results import payload
 
 ORIGIN = "https://mcp.notion.com"
 SERVER = ORIGIN + "/mcp"
@@ -23,21 +21,6 @@ READ_TOOLS = {SEARCH, FETCH}
 SUPPORTED = WRITE_TOOLS | READ_TOOLS
 SEARCH_PAGE_SIZE = 10
 READ_CONTENT_LIMIT = 12000
-
-
-class PluginError(Exception):
-    """A user-facing error containing no credentials or raw provider payload."""
-
-    status_code = 400
-
-
-class AccessDenied(PluginError):
-    status_code = 403
-
-
-def fingerprint(value):
-    canonical = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(canonical.encode()).hexdigest()
 
 
 def page_id(value: str) -> str:
@@ -98,44 +81,44 @@ def read_arguments(name, schema, value):
     return candidate
 
 
-@asynccontextmanager 
-# async with notion.session(token) as active => mở sẵn kết nối MCP Notion với token của người dùng,
-# trả về active là ClientSession để gọi các tool Notion (đối tượng giao tiếp)
-async def session(token):
-    from mcp import ClientSession
-    from mcp.client.streamable_http import streamable_http_client
-
-    local_error = None
-    try:
-        async with asyncio.timeout(35):
-            #Tạo HTTP client, gắn access token vào header / Authorization: Bearer <token>
-            async with httpx.AsyncClient(headers={"Authorization": "Bearer " + token}, timeout=20) as client:
-                # Thiết lập đường truyền tới: https://mcp.notion.com/mcp
-                async with streamable_http_client(SERVER, http_client=client) as (reader, writer, _):
-                    async with ClientSession(reader, writer) as active:
-                        await active.initialize() # khởi tạo phiên
-                        # Let SDK task groups close normally to preserve our own actionable errors.
-                        try:
-                            yield active # Đưa đối tượng phiên đó ra ngoài qua biến active
-                        except PluginError as exc:
-                            local_error = exc
-    except PluginError:
-        raise
-    except Exception:
-        # SDK transport/task-group errors may contain request details.
-        raise PluginError(N_("Notion could not confirm the request. Check your connection and destination page.")) from None
-    if local_error:
-        raise local_error
+def arguments(name, schema, values):
+    if name in READ_TOOLS:
+        return read_arguments(name, schema, values["page"] if name == FETCH else values["query"])
+    return write_arguments(name, schema, page_id(values["page"]), values["content"], values.get("title", ""))
 
 
-async def schemas(active):
-    # trả về dict {tool_name: tool_schema} của các tool Notion được MCP hỗ trợ, chỉ lấy các tool trong SUPPORTED
-    result = {}
-    cursor = None
-    for _ in range(20): # tối đa 20 trang tool
-        page = await active.list_tools(cursor=cursor)
-        result.update({tool.name: tool.inputSchema for tool in page.tools if tool.name in SUPPORTED})
-        cursor = page.nextCursor
-        if not cursor:
-            return result
-    raise PluginError(N_("The Notion tool list is too large."))
+def preview(name, values):
+    return {"title": values.get("title") or ("Create page" if name == CREATE else "Append to page"),
+            "fields": [{"label": N_("Page"), "value": values["page"]}, {"label": N_("Content"), "value": values["content"]}]}
+
+
+def result_url(result, row):
+    if row["tool_name"] == APPEND:
+        args = row["arguments"].get("data", row["arguments"])
+        return "https://www.notion.so/" + page_id(args["page_id"]).replace("-", "")
+    data = result.get("structuredContent") or payload(result)
+    if not isinstance(data, dict):
+        return None
+    pages = data.get("pages", [data])
+    if isinstance(pages, list) and pages and isinstance(pages[0], dict):
+        link = pages[0].get("url") or pages[0].get("id")
+        if isinstance(link, str):
+            try:
+                return "https://www.notion.so/" + page_id(link).replace("-", "")
+            except PluginError:
+                pass
+    return None
+
+
+def next_page(values, result):
+    return None
+
+
+def present_read(name, records):
+    content = records[0]["result"] if records else ""
+    text = json.dumps(content, ensure_ascii=False) if not isinstance(content, str) else content
+    source = records[0]["request"] if records else {}
+    if len(text) > READ_CONTENT_LIMIT:
+        return {"source": source, "content": text[:READ_CONTENT_LIMIT], "partial": True,
+                "warning": "Only the first 12000 characters were read; this is not the full page."}
+    return {"source": source, "content": content, "partial": False}

@@ -1858,7 +1858,7 @@
             });
             if (res.ok) {
                 if (threadId === id) {
-                    notionPanel.reset();
+                    pluginsPanel.reset();
                     threadId = crypto.randomUUID();
                     localStorage.setItem("thread_id", threadId);
                     chatContainer.innerHTML = "";
@@ -1920,7 +1920,7 @@
         }
         updateProjectWorkspace();
         threadId = selectedThreadId;
-        void notionPanel.restore();
+        void pluginsPanel.restore();
         localStorage.setItem("thread_id", threadId);
 
         // Đóng sidebar trên mobile sau khi chọn đoạn chat
@@ -1932,7 +1932,7 @@
         try {
             const response = await fetch(`/api/history/${threadId}`);
             if (!response.ok) {
-                notionPanel.reset();
+                pluginsPanel.reset();
                 threadId = crypto.randomUUID();
                 localStorage.setItem("thread_id", threadId);
                 renderWelcome();
@@ -2115,6 +2115,13 @@
     });
 
     // === KHỐI 18: Gửi tin nhắn và đọc stream trả lời AI ===
+    window.addEventListener("plugin-resume", event => {
+        const data = event.detail;
+        if (data.threadId === threadId && data.projectId === activeProjectId && data.userId === currentUser?.id) {
+            void sendMessage(data.actionId);
+        }
+    });
+
     function parseSSEPart(part) {
         const lines = part
             .split(/\r?\n/)
@@ -2179,17 +2186,16 @@
         return result;
     }
 
-    async function sendMessage() {
+    async function sendMessage(continuationActionId = null) {
         if (sendBtn.disabled) return;
 
-        let message = messageInput.value.trim();
-        const attachments = pendingFiles.slice();
+        let message = continuationActionId ? "" : messageInput.value.trim();
+        const attachments = continuationActionId ? [] : pendingFiles.slice();
         const targetThreadId = threadId;
         const targetProjectId = activeProjectId;
         const targetUserId = currentUser?.id;
-        const notionVersion = notionPanel.version();
 
-        if (!message && !attachments.length) return;
+        if (!message && !attachments.length && !continuationActionId) return;
 
         if (isDictating) {
             stopDictation();
@@ -2244,7 +2250,6 @@
                     entry.result = result;
                     finishUploadProgress(uploadProgress, result.status, result.percent);
                     showPendingAttachments();
-                    await notionPanel.afterUpload(notionVersion, targetThreadId);
                     if (!isCurrentUpload()) { sendBtn.disabled = false; return; }
                     if (result.status === "partial") {
                         addMessage("user", `📎 ${attachment.name}`, activeProjectId ? (currentUser?.full_name || currentUser?.username || "") : "");
@@ -2285,11 +2290,13 @@
         const markers = attachments.map((entry, index) =>
             `[Attached ${isImageFile(entry.file) ? "image" : "file"}: ${uploadResults[index].source}]`).join("\n");
         const submittedMessage = attachments.length ? `${message}\n\n${markers}` : message;
-        addMessage("user", attachments.length ? `${message}\n\n${attachmentNames}` : message,
+        if (!continuationActionId) addMessage("user", attachments.length ? `${message}\n\n${attachmentNames}` : message,
             activeProjectId ? (currentUser?.full_name || currentUser?.username || "") : "");
 
-        messageInput.value = "";
-        messageInput.style.height = "auto";
+        if (!continuationActionId) {
+            messageInput.value = "";
+            messageInput.style.height = "auto";
+        }
 
         sendBtn.disabled = true;
         statusText.textContent = gettext("Thinking with %(model)s...", {model: selectedModel});
@@ -2386,8 +2393,8 @@
                 chatContainer.scrollTop = chatContainer.scrollHeight;
             }
             if (data.plugin_event?.status === "pending" && threadId === targetThreadId &&
-                targetProjectId === activeProjectId && notionVersion === notionPanel.version()) {
-                void notionPanel.open();
+                targetProjectId === activeProjectId && currentUser?.id === targetUserId) {
+                void pluginsPanel.open();
             }
 
             if (Array.isArray(data.suggestions)) {
@@ -2433,13 +2440,13 @@
         }
 
         try {
-            const response = await fetch("/api/chat/stream", {
+            const response = await fetch(continuationActionId ? "/api/chat/plugin-actions/" + encodeURIComponent(continuationActionId) + "/resume" : "/api/chat/stream", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                     "X-Language": navigator.language || "vi"
                 },
-                body: JSON.stringify({
+                body: continuationActionId ? undefined : JSON.stringify({
                     message: submittedMessage,
                     thread_id: targetThreadId,
                     attachments: uploadResults.map(result => ({document_id: result.document_id, source: result.source})),
@@ -2447,8 +2454,7 @@
                     attachment_document_id: uploadResults.length === 1 ? uploadResults[0].document_id : null,
                     model: selectedModel,
                     is_temporary: isTemporaryChat,
-                    project_id: targetProjectId || null,
-                    notion_version: notionVersion
+                    project_id: targetProjectId || null
                 })
             });
 
@@ -2466,7 +2472,6 @@
                 return;
             }
 
-            notionPanel.chatSaved(notionVersion, targetThreadId);
             if (!response.body) {
                 botElement.textContent = gettext("Streaming is not supported by this browser.");
                 return;
@@ -2534,7 +2539,7 @@
 
             // Kích hoạt luồng Follow-up chạy song song ngầm (người dùng không phải chờ đợi)
             const finalAnswer = (botElement.dataset.raw || "").trim();
-            if (finalAnswer && !finalAnswer.startsWith("**Something went wrong:**")) {
+            if (!continuationActionId && finalAnswer && !finalAnswer.startsWith("**Something went wrong:**")) {
                 fetchParallelFollowups(submittedMessage, finalAnswer, botElement, selectedModel);
             }
         }
@@ -2554,7 +2559,7 @@
     }
 
     async function newChat() {
-        notionPanel.reset();
+        pluginsPanel.reset();
         clearPendingAttachment();
         threadId = crypto.randomUUID();
         isTemporaryChat = false;
@@ -3733,7 +3738,7 @@
             description: gettext("Sign out?"),
             confirmLabel: gettext("Log out")
         })) return;
-        notionPanel.reset();
+        pluginsPanel.reset();
         try {
             await fetch("/api/auth/signout", { method: "POST" });
         } catch (err) {
@@ -4140,6 +4145,6 @@
         } else {
             await loadConversations();
         }
-        await notionPanel.callback();
+        await pluginsPanel.callback();
         await showProjectInvitationLink();
     });

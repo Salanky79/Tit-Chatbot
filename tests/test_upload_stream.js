@@ -172,7 +172,7 @@ function senderContext() {
     const context = {
         sendBtn: {disabled: false}, messageInput: {value: "Summarize this file", style: {}, focus() {}},
         pendingFiles: [{file: {name: "report.txt", type: "text/plain"}, result: null}], threadId: "source-chat", activeProjectId: "project",
-        currentUser: {id: "an"}, notionPanel: {version: () => 1, afterUpload: async () => {}, chatSaved() {}},
+        currentUser: {id: "an"}, pluginsPanel: {open() {}},
         isDictating: false, isTemporaryChat: true, modelSelect: null, statusText: runtime.statusText,
         FormData: class { constructor() { this.items = {}; } append(key, value) { this.items[key] = value; } },
         gettext: text => text, readUploadStream, TextDecoder, parseSSEPart: vm.runInNewContext(`${readerSource}\nparseSSEPart`, {console}),
@@ -241,6 +241,22 @@ test("mixed attachments upload sequentially, then send one chat with every ID", 
     assert.match(chatBody.message, /Attached image: stored_photo.png/);
     assert.equal(messages.filter(([role]) => role === "user").length, 1);
     assert.equal(context.pendingFiles.length, 0);
+});
+
+test("continuing an approved read preserves the typed message and pending files", async () => {
+    const {context, send, messages} = senderContext();
+    const pending = context.pendingFiles;
+    let request;
+    context.fetch = async (path, options) => {
+        request = {path, body: options.body};
+        return responseFor('data: {"done":true}\n\n');
+    };
+    await send("approved-read");
+    assert.equal(request.path, "/api/chat/plugin-actions/approved-read/resume");
+    assert.equal(request.body, undefined);
+    assert.equal(context.messageInput.value, "Summarize this file");
+    assert.equal(context.pendingFiles, pending);
+    assert.equal(messages.filter(([role]) => role === "user").length, 0);
 });
 
 for (const status of ["partial", "error"]) {
@@ -349,7 +365,6 @@ test("changing chat or account ignores the old upload's stages and result", asyn
     for (const change of [context => { context.threadId = "another-chat"; },
         context => { context.currentUser = {id: "binh"}; }]) {
         const {context, send, messages, progress} = senderContext();
-        context.notionPanel.afterUpload = () => assert.fail("stale upload updated plugin state");
         context.fetch = async () => {
             change(context);
             context.statusText.textContent = "New context";

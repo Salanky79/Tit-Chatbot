@@ -27,7 +27,6 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from langgraph.checkpoint.mongodb import MongoDBSaver
 from storage.mongo_client import get_client
 from prompts.agent import SYSTEM_PROMPT
-from prompts.notion import NOTION_PROMPT
 from prompts.personalization import BASE_STYLE_PROMPTS, build_personalization_prompt_suffix
 from tools import tools, SUMMARY_RESULT_PREFIX, SUMMARY_RESULT_PREFIX_VI
 from agent_tools.context import (
@@ -139,7 +138,7 @@ def route_after_tools(state: AgentState) -> str:
     # Failures and clarification must not start an automatic retry loop.
     if any(_summary_status(message) in {"error", "clarification"} for message in results):
         return "emit_summary"
-    if len(get_current_attachments()) > 1 and results and len(results) != len(recent):
+    if results and len(results) != len(recent):
         return "chatbot"  # A mixed-file question also needs the other tool results.
     if SUMMARY_DIRECT_RETURN and results and all(
         _summary_status(message) in {"completed", "partial"} for message in results
@@ -247,8 +246,8 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
     # Khai báo các công cụ (tools) cho mô hình để LLM có thể chủ động kích hoạt Function Calling
     active_tools = list(tools)
     if plugin_names:
-        from agent_tools.notion import TOOLS
-        active_tools.extend(TOOLS[name] for name in plugin_names)
+        from agent_tools.registry import get_plugin_tools
+        active_tools.extend(get_plugin_tools(plugin_names))
     llm_with_tools = llm.bind_tools(active_tools)
 
     def chatbot_node(state: AgentState) -> dict[str, Any]:
@@ -264,7 +263,8 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
         if attachments:
             references.append(("current_attachments", attachments))
         if plugin_names:
-            dynamic_system_prompt += NOTION_PROMPT
+            from services.integrations.plugin_actions import reference_context
+            references.extend(reference_context())
         if is_project_chat():
             # Trong Project: chỉ áp dụng Project Instructions & Context, cách ly hoàn toàn với Personalization cá nhân.
             instructions = get_current_project_instructions().strip()

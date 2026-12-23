@@ -82,6 +82,15 @@ class SummaryFlowTests(unittest.TestCase):
             self.assertEqual(agent.route_after_tools(state), "emit_summary")
         self.assertEqual(agent.emit_summary_node(state)["messages"][0].content, content)
 
+    def test_summary_and_calendar_results_return_to_model_without_attachments(self):
+        state = {"messages": [
+            ToolMessage(content="Document summary", name=agent.SUMMARY_TOOL_NAME, tool_call_id="summary",
+                        artifact={"kind": "document_summary", "status": "completed"}),
+            ToolMessage(content="Monday: English class", name="list_google_calendar_events", tool_call_id="calendar"),
+        ]}
+        with patch.object(agent, "SUMMARY_DIRECT_RETURN", True):
+            self.assertEqual(agent.route_after_tools(state), "chatbot")
+
     def test_tool_database_failure_is_safe_and_terminal(self):
         with (
             patch.object(documents, "list_text_uploads", return_value={"id": "NguyenThaiSon_CV.pdf"}),

@@ -22,7 +22,7 @@ from services.documents.rag import resolve_chat_attachments
 from starlette.concurrency import run_in_threadpool
 from services.integrations import plugin_actions
 from storage import plugins as plugin_store
-from plugins.notion import PluginError
+from plugins.errors import PluginError
 
 from api.compat import AppValueProxy, app_callable, app_value
 from storage.projects import get_membership, get_project
@@ -304,14 +304,15 @@ def _chat_event_generator(
     personalization: dict[str, Any] | None = None,
     attachment_source: str = "",
     attachment_document_id: str = "",
-    plugin_runtime: plugin_actions.Runtime | None = None,
+    plugin_runtimes: dict[str, plugin_actions.Runtime] | None = None,
+    input_messages: list | None = None,
     attachments: list[dict[str, str]] | None = None,
 ) -> Iterator[str]:
     """Stream câu trả lời và giữ ContextVar xuyên suốt mọi lần yield qua threadpool."""
 
     # sao chép context hiện tại để chạy trong threadpool, tránh mất context khi yield ra StreamingResponse
     stream_ctx = contextvars.copy_context()
-    stream_ctx.run(plugin_actions.current_runtime.set, plugin_runtime)
+    stream_ctx.run(plugin_actions.current_runtimes.set, plugin_runtimes or {})
     stream_ctx.run(
         _apply_chat_context, # gọi các hàm thiết lập ContextVar trong context của threadpool
         thread_id=thread_id,
@@ -334,7 +335,7 @@ def _chat_event_generator(
 
     try:
         inputs = {
-            "messages": [
+            "messages": input_messages if input_messages is not None else [
                 HumanMessage(content=user_message) #Khi chạy, LangGraph tự nạp lịch sử cũ của thread_id từ MongoDB rồi dùng add_messages nối HumanMessage mới này vào cuối.
             ]
         }
@@ -361,11 +362,12 @@ def _chat_event_generator(
             # Keep compatibility with message-only iterators used by integrations.
             chunk, metadata = payload if mode == "messages" else item
 
-            # nếu đang bật notion / chunk là kết quả tool / có dữ liệu dạng dict
-            if plugin_runtime and isinstance(chunk, ToolMessage) and isinstance(chunk.artifact, dict):
-                if chunk.artifact.get("notion_draft"):
-                    yield sse_data({"plugin_event": {"plugin": "notion", "status": "pending",
-                                                    "action_id": chunk.artifact["notion_draft"]}})
+            if plugin_runtimes and isinstance(chunk, ToolMessage) and isinstance(chunk.artifact, dict):
+                action_id = chunk.artifact.get("plugin_action")
+                if action_id:
+                    plugin_actions.bind_continuation(action_id, user_id, thread_id, chunk, selected_model)
+                    yield sse_data({"plugin_event": {"plugin": chunk.artifact["plugin"],
+                                                    "status": "pending", "action_id": action_id}})
             if not should_stream_chunk(chunk, metadata):
                 continue
 
@@ -542,24 +544,12 @@ async def chat_stream(request: Request):
     if not is_temporary and conv and conv.get("is_temporary"):
         is_temporary = True
 
-    notion_version = data.get("notion_version") # FE gửi notion_version khi chọn dùng Notion.
-    if notion_version is not None:
-        if not isinstance(notion_version, str) or not user_id:
-            raise PluginError(N_("Sign in and enable your Notion connection."))
-        conn = plugin_store.connection(user_id)
-        if not conn or conn["connection_version"] != notion_version or conn["status"] != "connected":
-            raise PluginError(N_("Reconnect your Notion account."))
     create_or_update_conversation(
         thread_id, user_message, user_id=user_id,
         is_temporary=is_temporary, project_id=project_id,
     )
-    runtime = None # thông tin notion dùng cho lượt chat hiện tại
-    if notion_version is not None:
-        if not conv: # nhánh xử lý chat mới
-            new_chat = plugin_actions.check_chat(user_id, thread_id, project_id or "")
-            plugin_store.set_enabled(user_id, new_chat, conn, True)
-        runtime = await plugin_actions.load_runtime(user_id, thread_id, project_id or "", notion_version)
-    agent = get_agent(selected_model, tuple(runtime.schemas)) if runtime else get_agent(selected_model)
+    runtimes = await run_in_threadpool(plugin_actions.load_runtimes, user_id, thread_id, project_id or "")
+    agent = get_agent(selected_model, tuple(runtimes))
     save_chat_message(thread_id, "user", user_message, user_id=user_id)
 
     config = {
@@ -586,7 +576,7 @@ async def chat_stream(request: Request):
 
     return StreamingResponse(
         _chat_event_generator(
-            plugin_runtime=runtime,
+            plugin_runtimes=runtimes,
             agent=agent,
             thread_id=thread_id,
             user_id=user_id,
@@ -615,6 +605,48 @@ async def chat_stream(request: Request):
 # =============================================================================
 # 06. Schema và endpoint câu hỏi gợi ý
 # =============================================================================
+
+@router.post("/chat/plugin-actions/{action_id}/resume")
+async def resume_plugin_action(action_id: str, request: Request):
+    from bson import ObjectId
+    from api.plugins import actor
+
+    user_id = actor(request)
+    user = get_current_user(request)
+    if not ObjectId.is_valid(action_id):
+        raise PluginError(N_("This approved result is no longer available."))
+    collection = plugin_store.get_collection("plugin_actions")
+    key = {"_id": ObjectId(action_id), "user_id": ObjectId(user_id), "status": "completed",
+           "kind": "read", "expires_at": {"$gt": plugin_store.now()}}
+    row = collection.find_one(key)
+    if not row or not row.get("tool_result") or not row.get("continuation"):
+        raise PluginError(N_("This approved result is no longer available."))
+    project_id = str(row["project_id"] or "")
+    ctx = plugin_actions.Runtime(user_id, row["thread_id"], project_id, row["connection_version"], row["plugin_id"])
+    plugin_actions.checked_connection(ctx)
+    continuation = row["continuation"]
+    runtimes = await run_in_threadpool(plugin_actions.load_runtimes, user_id, ctx.thread_id, project_id)
+    agent = get_agent(continuation["model"], tuple(runtimes))
+    config = {"configurable": {"thread_id": ctx.thread_id}}
+    state = await run_in_threadpool(agent.get_state, config)
+    messages = state.values.get("messages", [])
+    latest_user = max((i for i, message in enumerate(messages) if isinstance(message, HumanMessage)), default=-1)
+    pending = next((message for message in messages[latest_user + 1:]
+                    if isinstance(message, ToolMessage) and message.id == continuation["message_id"]
+                    and message.tool_call_id == continuation["tool_call_id"]), None)
+    if not pending:
+        raise PluginError(N_("The conversation has moved on. Ask again using the approved result."))
+    claimed = collection.update_one({**key, "continuation.resumed": False}, {"$set": {"continuation.resumed": True}})
+    if not claimed.modified_count:
+        raise PluginError(N_("This approved result was already continued."))
+    replacement = pending.model_copy(update={"content": row["tool_result"], "artifact": {}})
+    return StreamingResponse(_chat_event_generator(
+        agent, ctx.thread_id, user_id, "", continuation["model"], config,
+        project_id=project_id or None, plugin_runtimes=runtimes, input_messages=[replacement],
+        project_instructions=(get_project(project_id) or {}).get("instructions", "") if project_id else "",
+        personalization=user.get("personalization"), user_lang=resolve_request_language(request.headers),
+    ), media_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
 
 class FollowupRequest(BaseModel):
     user_message: str = ""

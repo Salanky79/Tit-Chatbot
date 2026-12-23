@@ -1396,6 +1396,10 @@ msgstr "Không tìm thấy tài khoản với email hoặc tên đăng nhập n�
 msgid "Notice"
 msgstr "Thông báo"
 
+#: plugins/google_calendar.py
+msgid "Email"
+msgstr "Email"
+
 #: static/js/chat.js:2844
 msgid "Offers will be available in a future version."
 msgstr "Tính năng Claim offer sẽ sớm ra mắt trong phiên bản tiếp theo."
@@ -2601,15 +2605,15 @@ msgstr "Thao tác không được hỗ trợ hoặc tiêu đề trang không h�
 msgid "Notion changed the tool format. This action is currently unavailable."
 msgstr "Định dạng công cụ Notion đã thay đổi. Thao tác này tạm thời không khả dụng."
 
-#: services/integrations/mcp_auth.py:62 services/integrations/mcp_auth.py:165 services/integrations/plugin_actions.py:149 api/chat.py:509 api/plugins.py:95
+#: services/integrations/notion_auth.py:62 services/integrations/notion_auth.py:165 services/integrations/plugin_actions.py:149 api/chat.py:509 api/plugins.py:95
 msgid "Reconnect your Notion account."
 msgstr "Hãy kết nối lại tài khoản Notion của bạn."
 
-#: services/integrations/mcp_auth.py:161
+#: services/integrations/notion_auth.py:161
 msgid "Notion connection changed or is refreshing. Try again."
 msgstr "Kết nối Notion đã thay đổi hoặc đang làm mới. Hãy thử lại."
 
-#: services/integrations/mcp_auth.py:66 services/integrations/mcp_auth.py:87
+#: services/integrations/notion_auth.py:66 services/integrations/notion_auth.py:87
 msgid "Notion could not complete OAuth. Try connecting again."
 msgstr "Notion chưa hoàn tất xác thực. Hãy thử kết nối lại."
 
@@ -2633,35 +2637,35 @@ msgstr "Notion báo lỗi khi thực thi công cụ."
 msgid "The Notion tool list is too large."
 msgstr "Danh sách công cụ của Notion quá lớn."
 
-#: services/integrations/mcp_auth.py:28
+#: services/integrations/notion_auth.py:28
 msgid "Configure NOTION_MCP_REDIRECT_URI on the Tit server."
 msgstr "Cần cấu hình NOTION_MCP_REDIRECT_URI trên máy chủ Tit."
 
-#: services/integrations/mcp_auth.py:32
+#: services/integrations/notion_auth.py:32
 msgid "Configure a valid PLUGIN_ENCRYPTION_KEY on the Tit server."
 msgstr "Cần cấu hình PLUGIN_ENCRYPTION_KEY hợp lệ trên máy chủ Tit."
 
-#: services/integrations/mcp_auth.py:44
+#: services/integrations/notion_auth.py:44
 msgid "Cannot unlock this Notion connection. Check the encryption key."
 msgstr "Không thể giải mã kết nối Notion. Hãy kiểm tra khóa mã hóa."
 
-#: services/integrations/mcp_auth.py:50
+#: services/integrations/notion_auth.py:50
 msgid "Unexpected Notion OAuth endpoint."
 msgstr "Địa chỉ OAuth do Notion cung cấp không hợp lệ."
 
-#: services/integrations/mcp_auth.py:79 services/integrations/mcp_auth.py:81
+#: services/integrations/notion_auth.py:79 services/integrations/notion_auth.py:81
 msgid "Cannot verify Notion OAuth metadata."
 msgstr "Không xác minh được thông tin cấu hình OAuth của Notion."
 
-#: services/integrations/mcp_auth.py:118
+#: services/integrations/notion_auth.py:118
 msgid "Notion did not return an access token."
 msgstr "Notion chưa cấp token truy cập."
 
-#: services/integrations/mcp_auth.py:133
+#: services/integrations/notion_auth.py:133
 msgid "Connection cancelled, invalid or expired."
 msgstr "Kết nối đã bị hủy, không hợp lệ hoặc đã hết hạn."
 
-#: services/integrations/mcp_auth.py:174
+#: services/integrations/notion_auth.py:174
 msgid "Notion connection changed. Reopen the plugin."
 msgstr "Kết nối Notion đã thay đổi. Hãy mở lại plugin."
 
@@ -2839,3 +2843,301 @@ msgstr "Một tệp đính kèm không còn khả dụng hoặc chưa sẵn sàn
 #: api/documents.py
 msgid "This file is already being processed. Please wait before uploading it again."
 msgstr "Tệp này đang được xử lý. Hãy đợi trước khi tải lại."
+
+#: api/chat.py:618 api/chat.py:624
+msgid "This approved result is no longer available."
+msgstr "Kết quả đã duyệt này không còn khả dụng."
+
+#: api/chat.py:639
+msgid "The conversation has moved on. Ask again using the approved result."
+msgstr "Cuộc trò chuyện đã có yêu cầu mới. Hãy hỏi lại với kết quả đã duyệt."
+
+#: api/chat.py:642
+msgid "This approved result was already continued."
+msgstr "Kết quả đã duyệt này đã được tiếp tục trong chat."
+
+#: api/plugins.py:103 api/plugins.py:143 services/integrations/plugin_actions.py:74
+msgid "Connect this plugin to use its tools."
+msgstr "Hãy kết nối plugin này để dùng công cụ."
+
+#: api/plugins.py:106 api/plugins.py:111 services/integrations/plugin_actions.py:202
+#: services/integrations/plugin_actions.py:206
+msgid "Unknown or expired plugin action."
+msgstr "Yêu cầu plugin không tồn tại hoặc đã hết hạn."
+
+#: api/plugins.py:147 plugins/google_calendar.py:103
+msgid "Use a valid IANA time zone."
+msgstr "Hãy dùng múi giờ IANA hợp lệ."
+
+#: api/plugins.py:150
+msgid "Choose calendars from the current account's calendar list."
+msgstr "Hãy chọn lịch từ danh sách của tài khoản hiện tại."
+
+#: api/plugins.py:155 services/integrations/plugin_credentials.py:89
+msgid "The connection changed. Reopen the plugin."
+msgstr "Kết nối đã thay đổi. Hãy mở lại plugin."
+
+#: plugins/google_calendar.py:38
+msgid "Google Calendar could not confirm the request. Check Calendar before retrying a write."
+msgstr "Chưa xác nhận được kết quả từ Google Calendar. Hãy kiểm tra lịch trước khi thử ghi lại."
+
+#: plugins/google_calendar.py:60
+msgid "Google Calendar rejected the request. Check permissions or reconnect your account."
+msgstr "Google Calendar từ chối yêu cầu. Hãy kiểm tra quyền hoặc kết nối lại tài khoản."
+
+#: plugins/google_calendar.py:73 services/integrations/plugin_actions.py:177
+msgid "The provider returned an invalid page cursor."
+msgstr "Nhà cung cấp trả về con trỏ phân trang không hợp lệ."
+
+#: plugins/google_calendar.py:79
+msgid "Unsupported calendar operation."
+msgstr "Thao tác lịch này chưa được hỗ trợ."
+
+#: plugins/google_calendar.py:92
+msgid "Provide a specific start and end date and time."
+msgstr "Hãy cung cấp ngày giờ bắt đầu và kết thúc cụ thể."
+
+#: plugins/google_calendar.py:98
+msgid "The end time must be after the start time in the same time zone."
+msgstr "Giờ kết thúc phải sau giờ bắt đầu, với múi giờ nhất quán."
+
+#: plugins/google_calendar.py:106
+msgid "Provide a title for the calendar event."
+msgstr "Hãy cung cấp tên sự kiện."
+
+#: plugins/google_calendar.py:110
+msgid "Provide a non-negative reminder time in minutes."
+msgstr "Thời gian nhắc phải là số phút không âm."
+
+#: plugins/google_calendar.py:112
+msgid "The provider's tool format changed. Prepare a new request."
+msgstr "Định dạng công cụ của nhà cung cấp đã thay đổi. Hãy tạo yêu cầu mới."
+
+#: plugins/google_calendar.py:118
+msgid "Calendar"
+msgstr "Lịch"
+
+#: plugins/google_calendar.py:119
+msgid "Start"
+msgstr "Bắt đầu"
+
+#: plugins/google_calendar.py:120
+msgid "End"
+msgstr "Kết thúc"
+
+#: plugins/google_calendar.py:121 static/js/plugins.js:130 static/js/plugins.js:137
+msgid "Time zone"
+msgstr "Múi giờ"
+
+#: plugins/google_calendar.py:123
+msgid "Reminders"
+msgstr "Nhắc lịch"
+
+#: plugins/notion.py:142
+msgid "Page"
+msgstr "Trang"
+
+#: plugins/notion.py:142
+msgid "Content"
+msgstr "Nội dung"
+
+#: agent_tools/google_calendar.py:26
+msgid "Choose your calendar and time zone in Plugins first."
+msgstr "Hãy chọn lịch và múi giờ trong Plugins trước."
+
+#: services/integrations/gg_calendar_auth.py:29
+msgid "Configure Google Calendar OAuth credentials and callback on the Tit server."
+msgstr "Hãy cấu hình OAuth và callback Google Calendar trên server Tit."
+
+#: services/integrations/gg_calendar_auth.py:36
+msgid "Unexpected Google OAuth endpoint."
+msgstr "Địa chỉ OAuth Google không hợp lệ."
+
+#: services/integrations/gg_calendar_auth.py:41
+msgid "Reconnect your Google Calendar account."
+msgstr "Hãy kết nối lại tài khoản Google Calendar."
+
+#: services/integrations/gg_calendar_auth.py:45
+msgid "Google could not complete authorization. Try connecting again."
+msgstr "Google chưa hoàn tất cấp quyền. Hãy thử kết nối lại."
+
+#: services/integrations/gg_calendar_auth.py:68
+msgid "Grant both calendar-list and event access to connect Google Calendar."
+msgstr "Cần cấp quyền truy cập cả danh sách lịch và sự kiện để kết nối Google Calendar."
+
+#: services/integrations/gg_calendar_auth.py:70 services/integrations/plugin_credentials.py:37
+msgid "The provider did not return an access token."
+msgstr "Nhà cung cấp không trả về access token."
+
+#: services/integrations/gg_calendar_auth.py:73
+msgid "Google did not return account information."
+msgstr "Google không trả về thông tin tài khoản."
+
+#: services/integrations/plugin_actions.py:59 services/integrations/plugin_actions.py:210
+msgid "The connection changed. Reconnect or prepare a new request."
+msgstr "Kết nối đã thay đổi. Hãy kết nối lại hoặc tạo yêu cầu mới."
+
+#: services/integrations/plugin_actions.py:96
+msgid "Calendar defaults"
+msgstr "Theo cài đặt mặc định của lịch"
+
+#: services/integrations/plugin_actions.py:130
+msgid "The provider returned an unsupported approval form."
+msgstr "Nhà cung cấp trả về mẫu xác nhận chưa được hỗ trợ."
+
+#: services/integrations/plugin_actions.py:137
+msgid "Review the pending request in Plugins."
+msgstr "Hãy xem và duyệt yêu cầu đang chờ trong Plugins."
+
+#: services/integrations/plugin_actions.py:149
+msgid "Unsupported read operation."
+msgstr "Thao tác đọc này chưa được hỗ trợ."
+
+#: services/integrations/plugin_actions.py:156 services/integrations/plugin_actions.py:192
+msgid "This tool is not available on the connected account."
+msgstr "Công cụ này không khả dụng với tài khoản đã kết nối."
+
+#: services/integrations/plugin_actions.py:171
+msgid "The provider could not read the requested content. Check your access."
+msgstr "Nhà cung cấp không đọc được nội dung yêu cầu. Hãy kiểm tra quyền truy cập."
+
+#: services/integrations/plugin_actions.py:186
+msgid "Unsupported write operation."
+msgstr "Thao tác ghi này chưa được hỗ trợ."
+
+#: services/integrations/plugin_actions.py:217 services/integrations/plugin_actions.py:236
+msgid "The action changed. Prepare a new preview."
+msgstr "Yêu cầu đã thay đổi. Hãy tạo bản xem trước mới."
+
+#: services/integrations/plugin_actions.py:221
+msgid "Choose an option from the provider's approval form."
+msgstr "Hãy chọn một phương án trong mẫu xác nhận của nhà cung cấp."
+
+#: services/integrations/plugin_actions.py:224
+msgid "Invalid approval choice."
+msgstr "Lựa chọn xác nhận không hợp lệ."
+
+#: services/integrations/plugin_actions.py:247
+msgid "The provider declined or could not complete the request."
+msgstr "Nhà cung cấp từ chối hoặc chưa hoàn tất yêu cầu."
+
+#: services/integrations/plugin_actions.py:255
+msgid "Another provider approval is required."
+msgstr "Cần xác nhận thêm một yêu cầu từ nhà cung cấp."
+
+#: services/integrations/plugin_actions.py:263
+msgid "The result could not be confirmed. Check the destination before trying again."
+msgstr "Chưa xác nhận được kết quả. Hãy kiểm tra đích trước khi thử lại."
+
+#: services/integrations/plugin_credentials.py:32
+msgid "Cannot unlock this connection. Check the encryption key."
+msgstr "Không giải mã được kết nối. Hãy kiểm tra khóa mã hóa."
+
+#: services/integrations/plugin_credentials.py:80
+msgid "The connection changed or is refreshing. Try again."
+msgstr "Kết nối đã thay đổi hoặc đang làm mới. Hãy thử lại."
+
+#: services/integrations/plugin_credentials.py:84
+msgid "Reconnect your account."
+msgstr "Hãy kết nối lại tài khoản."
+
+#: services/integrations/providers.py:31
+msgid "Unknown plugin."
+msgstr "Plugin không tồn tại."
+
+#: static/js/plugins.js:22
+msgid "Request failed."
+msgstr "Yêu cầu thất bại."
+
+#: static/js/plugins.js:36
+msgid "Google approval required"
+msgstr "Chờ xác nhận từ Google"
+
+#: static/js/plugins.js:37
+msgid "Processing"
+msgstr "Đang xử lý"
+
+#: static/js/plugins.js:38
+msgid "Failed"
+msgstr "Thất bại"
+
+#: static/js/plugins.js:38
+msgid "Check the result"
+msgstr "Cần kiểm tra kết quả"
+
+#: static/js/plugins.js:39
+msgid "Connected"
+msgstr "Đã kết nối"
+
+#: static/js/plugins.js:39
+msgid "Disconnected"
+msgstr "Chưa kết nối"
+
+#: static/js/plugins.js:39
+msgid "Reconnect required"
+msgstr "Cần kết nối lại"
+
+#: static/js/plugins.js:100
+msgid "Open result"
+msgstr "Mở kết quả"
+
+#: static/js/plugins.js:108
+msgid "Continue chat"
+msgstr "Tiếp tục chat"
+
+#: static/js/plugins.js:117 static/js/plugins.js:136
+msgid "Calendars to read"
+msgstr "Các lịch cần đọc"
+
+#: static/js/plugins.js:119 static/js/plugins.js:136
+msgid "Default calendar for new events"
+msgstr "Lịch mặc định cho sự kiện mới"
+
+#: static/js/plugins.js:137
+msgid "Save calendar settings"
+msgstr "Lưu cài đặt lịch"
+
+#: static/js/plugins.js:142
+msgid "Calendar settings saved."
+msgstr "Đã lưu cài đặt lịch."
+
+#: static/js/plugins.js:155
+msgid "Connect"
+msgstr "Kết nối"
+
+#: static/js/plugins.js:162
+msgid "Disconnected locally. Review access in the provider's settings."
+msgstr "Đã ngắt kết nối trong Tit. Hãy kiểm tra quyền truy cập trong cài đặt của nhà cung cấp."
+
+#: static/js/plugins.js:167
+msgid "Invalid authorization address."
+msgstr "Địa chỉ cấp quyền không hợp lệ."
+
+#: static/js/plugins.js:175
+msgid "This integration is not configured on the server."
+msgstr "Tích hợp này chưa được cấu hình trên server."
+
+#: static/js/plugins.js:177
+msgid "Choose calendars"
+msgstr "Chọn lịch"
+
+#: templates/_plugins.html:7
+msgid "Connected plugins are available in all your chats. Writes require your approval."
+msgstr "Plugin đã kết nối dùng được trong mọi chat của bạn. Thao tác ghi cần bạn xác nhận."
+
+#: plugins/google_calendar.py
+#, python-format
+msgid "%(minutes)s minutes before (%(method)s)"
+msgstr "Trước %(minutes)s phút (%(method)s)"
+
+#: plugins/google_calendar.py
+msgid "Notification"
+msgstr "Thông báo"
+
+#: plugins/mcp_client.py:44
+msgid "The provider could not confirm the request. Check the destination before retrying a write."
+msgstr "Nhà cung cấp chưa xác nhận được yêu cầu. Hãy kiểm tra nơi nhận trước khi thử ghi lại."
+
+#: plugins/mcp_client.py:61
+msgid "The provider's tool list is too large."
+msgstr "Danh sách công cụ của nhà cung cấp quá lớn."

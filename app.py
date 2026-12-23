@@ -97,7 +97,7 @@ from api.chat import (
 from api.projects import router as _projects_router
 from api.personalization import router as _personalization_router
 from api.plugins import router as _plugins_router
-from plugins.notion import PluginError
+from plugins.errors import PluginError
 from services.notifications.realtime import hub as _realtime_hub
 
 # =============================================================================

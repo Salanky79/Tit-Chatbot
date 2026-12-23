@@ -166,10 +166,13 @@ async def upload_document(
             if isinstance(conv, dict) and conv.get("expires_at"):
                 context["expires_at"] = conv["expires_at"]
             digest = await run_in_threadpool(upload_jobs.content_digest, contents)
+
+            # tìm xem có tồn tại job cũ ko
             job = await run_in_threadpool(upload_jobs.open_upload, context, filename, digest)
             if job["status"] == "completed":
                 stream = rag_generator(cached_result=job["result"])
             else:
+                # claim_upload => tạo leash (queued or interrupted) => thay đổi status db
                 owned = await run_in_threadpool(upload_jobs.claim_upload, job["document_id"], retry=True)
                 if owned is None:
                     return JSONResponse({"success": False, "message": gettext(
