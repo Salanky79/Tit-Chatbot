@@ -21,20 +21,32 @@ def mock_upload_jobs(testcase, db=None):
     testcase.enterContext(patch.object(upload_jobs, "get_collection", side_effect=db.get_collection))
     upload_jobs.ensure_upload_indexes.cache_clear()
     testcase.addCleanup(upload_jobs.ensure_upload_indexes.cache_clear)
+    from fastapi.encoders import jsonable_encoder
+    from services.documents import rag, rag_client
+    from services.documents.upload_worker import UploadWorker
+
+    def execute(operation, parameters):
+        return jsonable_encoder(getattr(rag, operation)(**parameters))
+
+    async def wait(document_id):
+        worker = UploadWorker()
+        try:
+            job = upload_jobs.claim_upload(document_id)
+            if job:
+                await worker.process(job)
+            return await worker.result(document_id)
+        finally:
+            await worker.stop()
+
+    testcase.enterContext(patch.object(rag_client.client, "call", side_effect=execute))
+    testcase.enterContext(patch.object(rag_client.client, "wait", side_effect=wait))
     return db
 
 
 async def collect_upload(request):
-    """Consume an upload in the same event loop that owns its worker task."""
+    """Read the public JSON contract; the third item asserts no progress events."""
     response = await request
-    if not hasattr(response, "body_iterator"):
-        return response, json.loads(response.body), []
-    events = []
-    async for part in response.body_iterator:
-        for line in part.splitlines():
-            if line.startswith("data:"):
-                events.append(json.loads(line[5:]))
-    return response, events[-1]["result"], events
+    return response, json.loads(response.body), []
 
 
 class FixedEmbeddings(Embeddings):

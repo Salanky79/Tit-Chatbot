@@ -17,6 +17,7 @@ from starlette.datastructures import UploadFile
 
 from agent_tools import documents as document_tools
 from api import documents as api
+from services.documents import upload_worker
 from services.documents import rag, summarization, summary_jobs
 from services.documents.summarization import SummaryResult
 from storage import conversations
@@ -104,7 +105,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
         self.assertEqual(self.db.summary_jobs.count_documents({}), 1)
         self.assertEqual(self.store._collection.count(), record_count)
         self.assertTrue(rag.search_rag("physics", self.thread, self.an)[0])
-        self.assertEqual(self.db.upload_jobs.find_one()["status"], "completed")
+        self.assertEqual(self.db.job_reloading.find_one()["status"], "completed")
 
         self.calls.clear()
         self.assertEqual(self.resume().status, "completed")
@@ -150,7 +151,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
                 patch.object(summarization, "_build_groq_llm", return_value=model):
             _, result = self.upload("Short source.")
         self.assertEqual(result["status"], "completed")
-        self.assertEqual(result["percent"], 100)
+        self.assertNotIn("percent", result)
         self.assertEqual(self.db.summary_jobs.find_one()["final_summary"], "unfinished result")
         self.assertEqual(self.db.summary_job_checkpoints.count_documents({}), 0)
         self.assertEqual(len(list(Path(self.tmp.name).iterdir())), 1)
@@ -180,7 +181,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
         with patch.object(api, "get_project", return_value={"id": self.project}), \
                 patch.object(api, "get_membership", return_value={"role": "editor"}), \
                 patch.object(api, "can_edit_project", return_value=True), \
-                patch.object(api, "register_project_file") as register:
+                patch.object(upload_worker, "register_project_file") as register:
             response, _ = self.upload()
         self.assertEqual(response.status_code, 200)
         register.assert_called_once()

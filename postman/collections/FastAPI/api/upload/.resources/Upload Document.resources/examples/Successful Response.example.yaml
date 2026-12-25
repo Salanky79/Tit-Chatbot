@@ -27,5 +27,6 @@ response:
     Content-Type: application/json
   body:
     type: json
-    content: ""
+    content: |-
+      {"success":true,"status":"completed","document_id":"e0c45dc3-64c8-4d56-9889-d7810630aa4a","source":"e0c45dc3-64c8-4d56-9889-d7810630aa4a_report.txt","message":"Upload completed."}
 order: 1000

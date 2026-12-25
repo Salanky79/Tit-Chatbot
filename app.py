@@ -60,8 +60,9 @@ from services.accounts.authentication import (
     start_challenge, verify_challenge,
 )
 from services.notifications.email_service import send_verification_code
-from services.documents.rag import (
-    add_document_to_rag, add_image_to_rag, list_admin_documents,
+from services.documents.rag_transport import RagUnavailable
+from services.documents.rag_client import (
+    add_image_to_rag, list_admin_documents,
     delete_admin_document, delete_user_documents,
 )
 from services.images.image_analysis import MAX_IMAGE_BYTES, SUPPORTED_IMAGE_TYPES
@@ -106,8 +107,12 @@ from services.notifications.realtime import hub as _realtime_hub
 logger = logging.getLogger(__name__)
 app = FastAPI()
 app.add_middleware(LocaleMiddleware)
-# Mount handles both HTTP handshakes and WebSocket upgrades, preserving the
-# FastAPI app facade used by the existing routers and tests.
+
+@app.exception_handler(RagUnavailable)
+async def rag_unavailable(request, exc):
+    return JSONResponse({"success": False, "error": gettext("RAG service unavailable.")}, status_code=503)
+
+
 app.mount(cfg.SOCKET_IO_PATH, socketio.ASGIApp(_realtime_hub.sio, socketio_path=None))
 templates = _default_templates
 Path(cfg.UPLOAD_DIR).mkdir(exist_ok=True)

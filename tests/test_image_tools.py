@@ -30,7 +30,7 @@ from api import documents as api
 from services.images import image_generation as generation
 from services.documents import rag
 from storage import conversations, projects
-from tests.rag_support import MemoryRagStore
+from tests.rag_support import MemoryRagStore, mock_upload_jobs
 
 HTTP_CLIENT = httpx.Client
 
@@ -49,6 +49,7 @@ class ImageToolsTests(unittest.TestCase):
         self.mongo = mongomock.MongoClient()
         self.addCleanup(self.mongo.close)
         self.db = self.mongo.image_tests
+        mock_upload_jobs(self, self.db)
         self.an, self.binh, self.project = [str(ObjectId()) for _ in range(3)]
         self.thread = "image-chat"
         self.db.conversations.insert_one({"thread_id": self.thread, "user_id": self.an})

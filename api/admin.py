@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
@@ -132,9 +133,9 @@ async def admin_delete_user(user_id: str, request: Request):
     try:
         thread_ids = list_user_thread_ids(user_id)
         checkpoints_deleted = delete_user_checkpoints(thread_ids)
-        cleanup = delete_user_documents(user_id)
+        cleanup = await run_in_threadpool(delete_user_documents, user_id)
         _delete_user_avatars(user_id)
-        deleted_user = delete_user(user_id)
+        deleted_user = await run_in_threadpool(delete_user, user_id)
     except Exception:
         # A cascade can fail after some Projects have already been removed.
         for project_id, audience in audiences.items():
@@ -249,7 +250,7 @@ async def admin_list_documents(
     if error:
         return error
 
-    documents = list_admin_documents()
+    documents = await run_in_threadpool(list_admin_documents)
     clean_search = search.strip().casefold()[:cfg.ADMIN_SEARCH_CHARS]
     if clean_search:
         documents = [doc for doc in documents if clean_search in doc["source"].casefold()]
@@ -291,6 +292,6 @@ async def admin_delete_document(document_key: str, request: Request):
     error = _admin_api_error(request)
     if error:
         return error
-    if not delete_admin_document(document_key):
+    if not await run_in_threadpool(delete_admin_document, document_key):
         return JSONResponse({"success": False, "error": gettext("Document not found.")}, status_code=404)
     return {"success": True}

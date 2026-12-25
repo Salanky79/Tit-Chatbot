@@ -21,7 +21,7 @@ from storage.database import (
     save_memory,
     update_memory_by_id,
 )
-from services.documents.rag import (
+from services.documents.rag_client import (
     get_document_chunks,
     list_uploaded_images,
     search_rag,

@@ -46,7 +46,9 @@ SERVER_HOST = "0.0.0.0"
 SERVER_PORT = 8080
 TEMPLATES_DIR = "templates"
 STATIC_DIR = "static"
-UPLOAD_DIR = "uploads"
+UPLOAD_DIR = str(PROJECT_DIR / "uploads")
+RAG_SERVICE_PORT = _env_int("RAG_SERVICE_PORT", 8081, 1)
+RAG_UPLOAD_CONCURRENCY = _env_int("RAG_UPLOAD_CONCURRENCY", 1, 1)
 AVATAR_DIR = "uploads/avatars"
 MONGO_DATABASE = "tit_chatbot"
 CHECKPOINT_DATABASE = "tit_chatbot_checkpoints"
@@ -135,7 +137,7 @@ EMBEDDING_DEVICE = "cpu"
 EMBEDDING_CACHE_DIR = os.getenv("EMBEDDING_CACHE_DIR", str(PROJECT_DIR / ".cache" / "huggingface" / "hub"))
 EMBEDDING_BATCH_SIZE = _env_int("EMBEDDING_BATCH_SIZE", 2, 1)
 EMBEDDING_MAX_INPUT_TOKENS = 8192
-CHROMA_DIR = "chroma_db_hf"
+CHROMA_DIR = str(PROJECT_DIR / "chroma_db_hf")
 CHROMA_COLLECTION = "agentic_chatbot_docs_hf"
 DOCUMENT_EXTENSIONS = (".pdf", ".docx", ".txt", ".md", ".py", ".csv")
 TEXT_EXTENSIONS = (".txt", ".md", ".py", ".csv")
@@ -144,18 +146,6 @@ RAG_OVERLAP_CHARS = 150
 RAG_DOCUMENT_THRESHOLD = _env_float("RAG_DOCUMENT_THRESHOLD", 0.45, -1.0, finite=True)
 RAG_CHUNK_THRESHOLD = _env_float("RAG_CHUNK_THRESHOLD", 0.50, -1.0, finite=True)
 RAG_SCAN_BATCH_SIZE = _env_int("RAG_SCAN_BATCH_SIZE", 256, 1)
-# Mốc % backend khi bắt đầu stage upload; frontend ước lượng giữa các mốc.
-RAG_UPLOAD_STAGE_PERCENT = {
-    "saving": 0, # lưu file vào thư mục uploads
-    "extracting": 10, # đọc file, lấy text, OCR nếu cần
-    "chunking": 25, # chia nội dung thành các chunk
-    "summarizing": 30, # tạo bản tóm tắt tài liệu
-    "indexing": 75, # dùng model embedding để tạo vector và lưu vào ChromaDB
-    "registering": 95, # nếu có project, đăng ký document_id vào project
-    "publishing": 98, # đánh dấu tài liệu sẵn sàng tìm kiếm
-}
-UPLOAD_PROGRESS_INTERVAL_MS = 500
-UPLOAD_PROGRESS_TIME_SECONDS = 45
 OCR_MIN_TEXT_CHARS = 40
 OCR_DPI = 300
 OCR_LANGUAGES = "vie+eng"

@@ -42,20 +42,18 @@ class UploadResolutionTests(unittest.TestCase):
         with (
             patch.object(documents, "list_text_uploads", return_value={"old": self.old, "new": self.new}),
             patch.object(documents, "get_attachment_document_id", return_value="new"),
-            patch.object(documents, "get_document_chunks", return_value=[Document(page_content="current")]) as chunks,
-            patch.object(documents, "summarize_documents", side_effect=lambda chunks, **kw: documents.SummaryResult(chunks[0].page_content)),
-            patch.object(documents, "complete_document_summary"),
+            patch.object(documents, "summarize_upload", return_value=documents.SummaryResult("current")) as summarize,
         ):
             result = documents._summarize_upload("ocr_test_scanned.pdf", "auto")
         self.assertEqual(result.status, "completed")
-        self.assertEqual(chunks.call_args.args[0], self.new)
-        self.assertEqual(chunks.call_args.kwargs["document_id"], "new")
+        self.assertEqual(summarize.call_args.args[0], self.new)
+        self.assertEqual(summarize.call_args.args[1], "new")
 
     def test_missing_attachment_id_does_not_select_another_available_file(self):
         with (
             patch.object(documents, "list_text_uploads", return_value={"old": self.old}),
             patch.object(documents, "get_attachment_document_id", return_value="missing"),
-            patch.object(documents, "summarize_documents") as summarize,
+            patch.object(documents, "summarize_upload") as summarize,
         ):
             self.assertEqual(documents._summarize_upload("", "auto").status, "clarification")
             summarize.assert_not_called()

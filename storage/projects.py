@@ -223,6 +223,10 @@ def delete_project(project_id: str, user_id: str) -> dict[str, int] | None:
         return None
     conversations = list(get_collection("conversations").find({"project_id": project_oid}, {"thread_id": 1}))
     thread_ids = [str(row["thread_id"]) for row in conversations if row.get("thread_id")]
+    from services.documents.rag_client import delete_project_documents, delete_thread_documents
+    for thread_id in thread_ids:
+        delete_thread_documents(thread_id)
+    delete_project_documents(str(project_oid))
     checkpoints_deleted = 0
     try:
         from agent import delete_user_checkpoints
@@ -233,18 +237,8 @@ def delete_project(project_id: str, user_id: str) -> dict[str, int] | None:
         clear_thread(thread_id)
         get_collection("chat_messages").delete_many({"thread_id": thread_id})
         get_collection("conversations").delete_one({"thread_id": thread_id, "project_id": project_oid})
-        try:
-            from services.documents.rag import delete_thread_documents
-            delete_thread_documents(thread_id)
-        except Exception:
-            pass
     delete_summary_jobs({"context.project_id": str(project_oid)})
     files = list(get_collection("project_files").find({"project_id": project_oid}, {"document_id": 1, "path": 1}))
-    try:
-        from services.documents.rag import delete_project_documents
-        delete_project_documents(str(project_oid))
-    except Exception:
-        pass
     upload_root = Path(cfg.UPLOAD_DIR).resolve()
     for file_doc in files:
         try:

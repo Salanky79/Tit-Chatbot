@@ -18,7 +18,7 @@ from agent_tools.context import (
 from agent_tools.documents import _prefer_attached_uploads, _select_uploaded_name
 from services.localization.i18n import gettext
 from services.images.image_generation import check_image_permissions, generate_or_edit_image, save_generated_image
-from services.documents.rag import get_image_record, list_uploaded_images
+from services.documents.rag_client import get_image_record, list_uploaded_images
 
 logger = logging.getLogger(__name__)
 

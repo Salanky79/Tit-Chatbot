@@ -21,15 +21,9 @@ from agent_tools.context import (
 )
 from services.images.image_analysis import analyze_image as _analyze_image
 from services.localization.language import normalize_summary_language
-from services.documents.rag import (
-    complete_document_summary,
-    get_document_chunks as _get_document_chunks,
-    list_text_uploads,
-    list_uploaded_images as _list_uploaded_images,
-    prepare_rag_context,
-    search_rag as _search_rag,
-)
-from services.documents.summarization import SummaryResult, summarize_documents as _summarize_documents
+from services.documents.rag_client import list_text_uploads, list_uploaded_images as _list_uploaded_images
+from services.documents.rag_client import search_context, summarize_upload
+from services.documents.summarization import SummaryResult
 from services.llm.token_limit_handler import (
     format_tool_limit_notice as _format_tool_limit_notice,
     is_daily_token_limit as _is_daily_token_limit,
@@ -40,10 +34,7 @@ get_current_project_id = tool_callable("get_current_project_id", _get_current_pr
 get_current_thread_id = tool_callable("get_current_thread_id", _get_current_thread_id)
 get_current_user_id = tool_callable("get_current_user_id", _get_current_user_id)
 analyze_image = tool_callable("analyze_image", _analyze_image)
-get_document_chunks = tool_callable("get_document_chunks", _get_document_chunks)
 list_uploaded_images = tool_callable("list_uploaded_images", _list_uploaded_images)
-search_rag = tool_callable("search_rag", _search_rag)
-summarize_documents = tool_callable("summarize_documents", _summarize_documents)
 format_tool_limit_notice = tool_callable("format_tool_limit_notice", _format_tool_limit_notice)
 is_daily_token_limit = tool_callable("is_daily_token_limit", _is_daily_token_limit)
 logger = logging.getLogger(__name__)
@@ -70,14 +61,13 @@ def search_uploaded_documents(query: str) -> str:
     else:
         filters = {"source": get_current_attachment_source() or None,
                    "document_id": get_attachment_document_id() or None}
-    documents, cross_thread = search_rag(
+    return search_context(
         query=query,
         thread_id=get_current_thread_id(),
         user_id=get_current_user_id() or None,
         project_id=get_current_project_id() or None,
-        **filters,
+        model=get_current_model_name(), **filters,
     )
-    return prepare_rag_context(query, documents, get_current_model_name(), cross_thread=cross_thread)
 
 
 
@@ -229,21 +219,10 @@ def _summarize_upload(filename: str, target_language: str) -> SummaryResult:
         else:
             return SummaryResult(f'Multiple uploads are named "{selected}". Attach the intended file.', "clarification")
 
-        chunks = get_document_chunks(selected, thread_id, document_id=document_id, **scope)
-        source = chunks[0].metadata
-        result = summarize_documents(
-            chunks,
-            target_language=language,
-            job_context={
-                "user_id": str(source.get("user_id", user_id or "")),
-                "thread_id": source.get("thread_id", thread_id),
-                "project_id": str(source.get("project_id", project_id or "")), "document_id": document_id,
-                "model": get_current_model_name(),
-            },
-        )
-        if result.status == "partial":
+        result = summarize_upload(selected, document_id, thread_id, user_id, project_id,
+                                  get_current_model_name(), language)
+        if result.status != "completed":
             return result
-        complete_document_summary(document_id, result.text, thread_id, **scope)
         if language == "Vietnamese":
             prefix = f'{SUMMARY_RESULT_PREFIX_VI}"{selected}":\n\n'
         else:

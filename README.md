@@ -43,8 +43,8 @@ service. Xem [bản đồ module, luồng xử lý và quy tắc bảo trì](res
 
 Thông báo lời mời Project dùng Socket.IO: backend phát event sau thao tác, FE cập
 nhật chuông và số lời mời đang chờ. Cài dependency từ `requirements.txt` trước khi
-chạy `python app.py`, hoặc chạy `python -m uvicorn app:app --workers 1`.
-Realtime hiện hỗ trợ **một tiến trình backend**, chưa hỗ trợ nhiều worker/replica.
+chạy `python app.py` cho API chính. Trong terminal thứ hai chạy `python rag_service.py` cho upload và truy vấn Chroma. Với DB đang dùng phiên bản cũ, thực hiện [migration và kiểm tra hai process](research/rag-process.md) trước khi khởi động.
+Realtime của Project hiện hỗ trợ **một process API công khai**. RAG chạy ở process nội bộ riêng.
 SSE streaming câu trả lời chat vẫn dùng luồng riêng. Xem [thiết kế, API và kiểm tra
 thông báo Project](research/project-notifications.md).
 
@@ -844,7 +844,7 @@ Tit-Chatbot/
   - **Nhiều tệp trong một lượt:** Chọn đồng thời nhiều ảnh/tài liệu, bỏ riêng từng tệp trước khi gửi. Frontend upload lần lượt bằng các request riêng và gửi một câu hỏi chung sau khi tất cả completed; lỗi/partial dừng lượt, giữ câu hỏi và các tệp đã hoàn tất. Xem [luồng và giới hạn nhiều tệp đính kèm](research/multi-file-attachments.md).
   - **Form Data:** `file` (File), `thread_id` (str).
   - **Xử lý:** Kiểm tra định dạng (PDF, DOCX, TXT, MD, PY, CSV, JPG, PNG, WEBP). Lưu file vào `uploads/`. Tự động gắn nhãn `user_id` vào metadata của vectorstore và bộ nhớ ảnh.
-  - **Phản hồi SSE:** báo bắt đầu từng stage bằng `{"stage": "summarizing", "percent": 30}`; mốc % lấy từ `config.RAG_UPLOAD_STAGE_PERCENT`. Frontend tăng % ước lượng giữa các mốc, hiển thị `≈`, theo `UPLOAD_PROGRESS_INTERVAL_MS`/`UPLOAD_PROGRESS_TIME_SECONDS`. Kết thúc bằng `{"result": {"success": true, "status": "completed", "percent": 100, ...}}`. Chỉ completed đạt 100%; partial/lỗi dừng timer và giữ % đang hiện, lỗi kiểm tra trước stream vẫn trả HTTP lỗi và JSON. Xem [cấu hình, contract và giới hạn upload](research/rag-upload-progress.md).
+  - Upload trả một JSON cuối. Nếu API đã giao việc nhưng mất kết nối tới RAG, HTTP 202 trả `document_id` để dùng lại khi gửi cùng file. Chat kèm câu hỏi chỉ gửi tiếp sau khi mọi tệp hoàn tất. Xem [kiến trúc, ví dụ và kiểm tra restart API](research/rag-process.md).
 
 ### 9.4. Trò chuyện thời gian thực (SSE Stream)
 - **`POST /chat/stream`**:
@@ -910,6 +910,8 @@ pybabel update -i locales/messages.pot -d locales -l vi
 ### 10.4. Khởi chạy Server
 ```bash
 python app.py
+# Trong terminal thứ hai, cùng môi trường Python
+python rag_service.py
 ```
 Ứng dụng sẽ hoạt động tại địa chỉ: `http://localhost:8080`.
 

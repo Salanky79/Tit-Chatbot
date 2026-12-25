@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -15,7 +16,7 @@ from pymongo.errors import DuplicateKeyError
 from storage.mongo_client import get_collection
 from services.localization.i18n import gettext
 
-COLLECTION = "upload_jobs"
+COLLECTION = "job_reloading"
 IDENTITY_FIELDS = ("user_id", "thread_id", "project_id", "filename", "content_sha256")
 LEASE_SECONDS = 90
 
@@ -27,7 +28,10 @@ def now() -> datetime:
 @lru_cache(maxsize=1)
 def ensure_upload_indexes() -> None:
     collection = get_collection(COLLECTION)
+    if "upload_jobs" in collection.database.list_collection_names():
+        raise RuntimeError("Run python -m scripts.migrate_rag_jobs before starting the services.")
     collection.create_index([(name, 1) for name in IDENTITY_FIELDS], unique=True)
+    collection.create_index([("status", 1), ("created_at", 1)])
     collection.create_index("document_id", unique=True)
     collection.create_index("expires_at", expireAfterSeconds=0)
 
@@ -37,19 +41,39 @@ def content_digest(contents: bytes) -> str:
     return hashlib.sha256(contents).hexdigest()
 
 
+def file_digest(path: Path) -> str:
+    """Read a stored file incrementally during migration or explicit retry."""
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _identity(context: dict, filename: str, digest: str) -> dict:
+    return {"user_id": str(context.get("user_id") or ""), "thread_id": str(context.get("thread_id") or ""),
+            "project_id": str(context.get("project_id") or ""), "filename": filename, "content_sha256": digest}
+
+
+def _file_path(document_id: str, filename: str) -> Path:
+    return Path(cfg.UPLOAD_DIR) / f"{document_id}_{filename.replace(' ', '_')}"
+
+
+def lease_expired(job: dict) -> bool:
+    deadline = job.get("lease_until")
+    return deadline is None or deadline.replace(tzinfo=timezone.utc) <= now()
+
+
 def live_filter() -> dict:
     return {"$or": [{"expires_at": {"$exists": False}}, {"expires_at": {"$gt": now()}}]}
 
 
-def open_upload(context: dict, filename: str, digest: str) -> dict:
+def open_upload(context: dict, filename: str, digest: str, *, file_id: str | None = None) -> dict:
     ensure_upload_indexes()
-    key = {name: str(context.get(name) or "") for name in IDENTITY_FIELDS[:3]}
-    key.update(filename=filename, content_sha256=digest)
-    document_id = str(uuid4())
+    key = _identity(context, filename, digest)
+    document_id = file_id or str(uuid4())
     timestamp = now()
     fields = {
         "document_id": document_id,
-        "file_path": str(Path(cfg.UPLOAD_DIR) / f"{document_id}_{filename.replace(' ', '_')}"),
+        "file_path": str(_file_path(document_id, filename)),
+        "ui_locale": context.get("ui_locale", cfg.DEFAULT_UI_LOCALE),
         "status": "queued", "result": None,
         "error": None, "created_at": timestamp, "updated_at": timestamp,
     }
@@ -70,25 +94,76 @@ def open_upload(context: dict, filename: str, digest: str) -> dict:
         return row
 
 
+def save_file(path: Path, contents: bytes) -> None:
+    """Publish only complete files; both processes use the same upload root."""
+    temporary = path.with_name(f"{path.name}.{uuid4().hex}.tmp")
+    try:
+        with temporary.open("xb") as stream:
+            stream.write(contents)
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def submit_upload(context: dict, filename: str, contents: bytes) -> dict:
+    """Commit the file before exposing queued work. A duplicate joins its winner."""
+    digest = content_digest(contents)
+    key = _identity(context, filename, digest)
+    collection = get_collection(COLLECTION)
+    ensure_upload_indexes()
+    job = collection.find_one({**key, **live_filter()})
+    if job is None:
+        file_id = str(uuid4())
+        path = _file_path(file_id, filename)
+        save_file(path, contents)
+        # On an ambiguous Mongo write, retain the file: the insert may have committed.
+        job = open_upload(context, filename, digest, file_id=file_id)
+        if job["document_id"] != file_id:
+            path.unlink(missing_ok=True)
+    retryable = job["status"] in {"error", "interrupted"}
+    if job["status"] == "running":
+        retryable = lease_expired(job)
+    if retryable:
+        path = Path(job["file_path"])
+        if not path.is_absolute():
+            path = cfg.PROJECT_DIR / path
+        if not path.resolve().is_relative_to(Path(cfg.UPLOAD_DIR).resolve()):
+            raise ValueError("Invalid upload path.")
+        # The unique key includes the digest. A racing retry writes identical bytes.
+        if not path.is_file() or file_digest(path) != digest:
+            save_file(path, contents)
+        collection.update_one({**key, "_id": job["_id"], "status": job["status"],
+                               "updated_at": job["updated_at"], **live_filter()},
+                              {"$set": {"status": "queued", "updated_at": now(), "result": None, "error": None},
+                               "$unset": {"worker_token": "", "lease_until": ""}})
+        job = get_upload(job["document_id"])
+        if job is None or any(job[field] != value for field, value in key.items()):
+            raise ValueError("The upload is no longer available in this conversation.")
+    return job
+
+
 def get_upload(document_id: str) -> dict | None:
     return get_collection(COLLECTION).find_one({"document_id": document_id, **live_filter()})
 
 
-def claim_upload(document_id: str, *, retry: bool = False) -> dict | None:
+def claim_upload(document_id: str | None = None, *, retry: bool = False) -> dict | None:
     timestamp = now()
     statuses = ["queued", "interrupted"]
     if retry:
         statuses += ["partial", "error"]
-    return get_collection(COLLECTION).find_one_and_update({
-        "document_id": document_id, "$and": [live_filter(), {"$or": [
+    query = {"status": "queued", **live_filter()}
+    if document_id is not None:
+        query = {"document_id": document_id, "$and": [live_filter(), {"$or": [
             {"status": {"$in": statuses}},
             {"status": "running", "lease_until": {"$lte": timestamp}},
-        ]}],
-    }, {"$set": {
+        ]}]}
+    return get_collection(COLLECTION).find_one_and_update(query, {"$set": {
         "status": "running", "worker_token": str(uuid4()),
         "lease_until": timestamp + timedelta(seconds=LEASE_SECONDS),
         "result": None, "error": None, "updated_at": timestamp,
-    }}, return_document=ReturnDocument.AFTER)
+    }}, sort=[("created_at", 1), ("_id", 1)], return_document=ReturnDocument.AFTER)
 
 
 class UploadOwnershipLost(RuntimeError):
@@ -122,11 +197,23 @@ def finish_upload(job: dict, result: dict) -> None:
     })
 
 
-def delete_upload_jobs(query: dict) -> list[str]:
-    collection = get_collection(COLLECTION)
-    paths = [row["file_path"] for row in collection.find(query, {"file_path": 1})]
-    collection.delete_many(query)  # Revoke ownership before deleting derived records.
-    return paths
+class RevokedUploads:
+    """Keep paths available for another cleanup attempt until disk and Chroma succeed."""
+
+    def __init__(self, query: dict):
+        self.collection = get_collection(COLLECTION)
+        self.rows = list(self.collection.find(query, {"file_path": 1, "project_id": 1}))
+        self.query = {"_id": {"$in": [row["_id"] for row in self.rows]}}
+        self.collection.update_many(self.query, {
+            "$set": {"status": "interrupted", "result": None, "updated_at": now()},
+            "$unset": {"worker_token": "", "lease_until": ""},
+        })
+
+    def paths(self, *, personal_only=False):
+        return {row["file_path"] for row in self.rows if not personal_only or not row.get("project_id")}
+
+    def finish(self):
+        self.collection.delete_many(self.query)
 
 
 def mark_ready(document_id: str) -> None:

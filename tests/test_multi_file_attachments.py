@@ -113,10 +113,10 @@ class MultiFileAttachmentTests(unittest.TestCase):
     def test_summary_prefers_the_single_document_among_mixed_attachments(self):
         self.seed_image()
         self.attach("first", "photo")
-        with patch.object(documents, "summarize_documents", return_value=documents.SummaryResult("summary")) as summarize:
+        with patch.object(documents, "summarize_upload", return_value=documents.SummaryResult("summary")) as summarize:
             result = documents._summarize_upload("", "auto")
         self.assertEqual(result.status, "completed")
-        self.assertEqual(summarize.call_args.args[0][0].metadata["document_id"], "first")
+        self.assertEqual(summarize.call_args.args[1], "first")
 
     def test_multiple_images_require_target_and_exact_name_selects_right_image(self):
         self.seed_image()

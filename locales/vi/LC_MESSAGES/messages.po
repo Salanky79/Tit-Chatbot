@@ -3141,3 +3141,26 @@ msgstr "Nhà cung cấp chưa xác nhận được yêu cầu. Hãy kiểm tra n
 #: plugins/mcp_client.py:61
 msgid "The provider's tool list is too large."
 msgstr "Danh sách công cụ của nhà cung cấp quá lớn."
+
+#: static/js/chat.js
+msgid "Processing attachment..."
+msgstr "Đang xử lý tệp đính kèm…"
+
+#: static/js/chat.js
+msgid "Upload accepted."
+msgstr "Đã tiếp nhận tệp."
+
+msgid "Upload accepted. Send the same file again to retrieve the result."
+msgstr "Đã tiếp nhận tệp. Gửi lại cùng tệp để nhận kết quả."
+
+msgid "RAG service unavailable."
+msgstr "Hiện không kết nối được dịch vụ RAG."
+
+msgid "Upload interrupted. Send the file again."
+msgstr "Xử lý tệp bị gián đoạn. Hãy gửi lại tệp."
+
+msgid "Upload interrupted."
+msgstr "Xử lý tệp bị gián đoạn."
+
+msgid "Upload no longer available."
+msgstr "Tệp này không còn khả dụng."

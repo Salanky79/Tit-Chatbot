@@ -309,6 +309,9 @@ def delete_conversation(thread_id: str, user_id: str | None = None) -> bool:
 
     # Đọc trước project_id để lát nữa biết có cần dọn file upload/ChromaDB riêng của thread hay không
     existing_conv = conv_coll.find_one(query, {"project_id": 1})
+    if existing_conv and not existing_conv.get("project_id"):
+        from services.documents.rag_client import delete_thread_documents
+        delete_thread_documents(thread_id)
     res = conv_coll.delete_one(query)
     if res.deleted_count > 0:
         # 1. Xóa toàn bộ tin nhắn trong chat_messages
@@ -316,14 +319,6 @@ def delete_conversation(thread_id: str, user_id: str | None = None) -> bool:
         clear_thread(thread_id)
         # 2. Xóa các tác vụ tóm tắt tài liệu (summary_jobs) và checkpoint Map-Reduce của thread
         delete_summary_jobs({"context.thread_id": thread_id})
-
-        # 3. Chỉ xóa file upload/vector ChromaDB khi là chat cá nhân (file trong Project dùng chung nhiều chat)
-        if not (existing_conv and existing_conv.get("project_id")):
-            try:
-                from services.documents.rag import delete_thread_documents
-                delete_thread_documents(thread_id)
-            except Exception as exc:
-                logger.warning("Could not clean thread documents %s: %s", thread_id, exc)
 
         # Lưu ý: long_term_memory gắn theo user_id lâu dài nên không bị xóa theo từng thread
         return True
@@ -367,7 +362,7 @@ def assign_conversation_to_project(
         raise PermissionError(gettext("You do not have permission to move this conversation."))
     if conv.get("is_temporary"):
         raise ValueError(gettext("Temporary conversations cannot be added to projects."))
-    if conv.get("project_id"):
+    if conv.get("project_id") and conv["project_id"] != project_oid:
         raise ValueError(gettext("This conversation already belongs to a project."))
 
     # Bước 3: Xác minh Project tồn tại và người dùng có quyền owner/editor trong Project đó

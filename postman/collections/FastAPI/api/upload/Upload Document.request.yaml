@@ -1,5 +1,5 @@
 $kind: http-request
-description: Validate access, then stream upload stages and one terminal result.
+description: Submit a document to the independent RAG process and receive one JSON result. HTTP 202 preserves accepted work if the service cannot return its result.
 url: "{{baseUrl}}/api/upload"
 method: POST
 headers:

@@ -1,4 +1,7 @@
-# Stream stage và tiến độ ước lượng khi thêm tài liệu vào RAG
+# Lịch sử giao diện tiến trình upload qua SSE
+
+> Tài liệu bên dưới mô tả phiên bản trước khi tách process. Hệ thống hiện dùng collection `job_reloading` và trả kết quả upload qua JSON. [Thiết kế hiện tại, migration và test](rag-process.md).
+
 
 ## Mục đích
 

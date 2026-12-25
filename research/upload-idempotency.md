@@ -1,4 +1,7 @@
-# Chống upload tài liệu trùng
+# Lịch sử thiết kế chống trùng trong process API
+
+> Tài liệu bên dưới mô tả phiên bản trước khi tách process. Hệ thống hiện dùng collection `job_reloading` và trả kết quả upload qua JSON. [Thiết kế hiện tại, migration và test](rag-process.md).
+
 
 ## Chính sách và luồng
 

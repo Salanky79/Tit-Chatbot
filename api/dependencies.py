@@ -59,8 +59,7 @@ from storage.projects import (
     can_edit_project as _can_edit_project_impl, 
     get_membership as _get_project_membership_impl,
 )
-from services.documents.rag import (
-    add_document_to_rag,
+from services.documents.rag_client import (
     add_image_to_rag,
     delete_admin_document,
     delete_user_documents,

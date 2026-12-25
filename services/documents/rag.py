@@ -41,6 +41,8 @@ Path(cfg.CHROMA_DIR).mkdir(exist_ok=True)
 
 _vectorstore = None
 _store_lock = RLock()
+# Serialize index writes, publication and destructive operations inside the sole owner.
+mutation_lock = RLock()
 
 
 def get_vectorstore() -> Any:
@@ -136,8 +138,15 @@ def add_document_to_rag(
         write_progress("indexing")
         store = get_vectorstore()
         records = [*chunks, summary_doc]
-        for start in range(0, len(records), cfg.RAG_SCAN_BATCH_SIZE):
-            store.add_documents(records[start:start + cfg.RAG_SCAN_BATCH_SIZE])
+        with mutation_lock:
+            if upload_job:
+                upload_jobs.assert_owner(upload_job)
+                # Also removes old random IDs from an interrupted pre-migration upload.
+                discard_document_records(document_id)
+            for start in range(0, len(records), cfg.RAG_SCAN_BATCH_SIZE):
+                if upload_job:
+                    upload_jobs.assert_owner(upload_job)
+                store.add_documents(records[start:start + cfg.RAG_SCAN_BATCH_SIZE])
         if publish and summary.status == "completed":
             write_progress("publishing")
             publish_document(document_id)
@@ -466,13 +475,11 @@ def delete_user_documents(user_id: str) -> dict[str, int]:
         raise ValueError("ID người dùng không hợp lệ.")
 
     user_filter = {"user_id": str(ObjectId(user_id))}
-    pending_paths = upload_jobs.delete_upload_jobs({**user_filter, "project_id": ""})
-    # Shared project files survive account deletion; the deleted user's operation records do not.
-    upload_jobs.delete_upload_jobs(user_filter)
+    pending = upload_jobs.RevokedUploads(user_filter)
     collection = get_vectorstore()._collection
     result = collection.get(where=user_filter, include=["metadatas"])
     metadatas = result.get("metadatas") or []
-    file_paths = set(pending_paths)
+    file_paths = pending.paths(personal_only=True)
     personal_ids = []
     ids = result.get("ids") or []
     for index, metadata in enumerate(metadatas):
@@ -495,6 +502,7 @@ def delete_user_documents(user_id: str) -> dict[str, int]:
     if personal_ids:
         collection.delete(ids=personal_ids)
     delete_summary_jobs({"context.user_id": user_filter["user_id"], "context.project_id": None})
+    pending.finish()
     return {"chunks_deleted": chunk_count, "files_deleted": deleted_files}
 
 
@@ -504,19 +512,21 @@ def delete_thread_documents(thread_id: str) -> dict[str, int]:
         return {"chunks_deleted": 0, "files_deleted": 0}
 
     thread_filter = {"thread_id": str(thread_id)}
-    pending_paths = upload_jobs.delete_upload_jobs(thread_filter)
+    pending = upload_jobs.RevokedUploads(thread_filter)
     delete_summary_jobs({"context.thread_id": str(thread_id)})
     collection = get_vectorstore()._collection
     result = collection.get(where=thread_filter, include=["metadatas"])
     metadatas = result.get("metadatas") or []
-    file_paths = set(pending_paths)
+    file_paths = pending.paths()
     for metadata in metadatas:
         metadata = metadata or {}
         file_path = metadata.get("file_path")
         if file_path:
             file_paths.add(str(file_path))
 
-    deleted_files, _ = _unlink_upload_paths(file_paths)
+    deleted_files, failed_paths = _unlink_upload_paths(file_paths)
+    if failed_paths:
+        raise RuntimeError("Could not remove all document files.")
 
     chunk_count = _content_record_count(metadatas)
     if result.get("ids"):
@@ -524,6 +534,7 @@ def delete_thread_documents(thread_id: str) -> dict[str, int]:
         delete_summary_jobs({"document_id": {"$in": list(document_ids)}})
         collection.delete(where=thread_filter)
 
+    pending.finish()
     return {"chunks_deleted": chunk_count, "files_deleted": deleted_files}
 
 
@@ -532,7 +543,7 @@ def delete_project_document(project_id: str, document_id: str) -> dict[str, int]
     if not project_id or not document_id:
         return {"chunks_deleted": 0, "files_deleted": 0}
     where_filter = {"$and": [{"project_id": str(project_id)}, {"document_id": str(document_id)}]}
-    pending_paths = upload_jobs.delete_upload_jobs({"project_id": str(project_id), "document_id": str(document_id)})
+    pending = upload_jobs.RevokedUploads({"project_id": str(project_id), "document_id": str(document_id)})
     collection = get_vectorstore()._collection
     result = collection.get(where=where_filter, include=["metadatas"])
     metadatas = result.get("metadatas") or []
@@ -540,7 +551,7 @@ def delete_project_document(project_id: str, document_id: str) -> dict[str, int]
         str(metadata["file_path"])
         for metadata in metadatas if metadata and metadata.get("file_path")
     }
-    paths.update(pending_paths)
+    paths.update(pending.paths())
     deleted_files, failed_paths = _unlink_upload_paths(paths)
     if failed_paths:
         raise RuntimeError("Could not delete project file from disk; Chroma chunks were kept.")
@@ -548,6 +559,7 @@ def delete_project_document(project_id: str, document_id: str) -> dict[str, int]
     delete_summary_jobs({"document_id": document_id, "context.project_id": str(project_id)})
     if result.get("ids"):
         collection.delete(where=where_filter)
+    pending.finish()
     return {"chunks_deleted": chunk_count, "files_deleted": deleted_files}
 
 
@@ -556,7 +568,7 @@ def delete_project_documents(project_id: str) -> dict[str, int]:
     if not project_id:
         return {"chunks_deleted": 0, "files_deleted": 0}
     where_filter = {"project_id": str(project_id)}
-    pending_paths = upload_jobs.delete_upload_jobs(where_filter)
+    pending = upload_jobs.RevokedUploads(where_filter)
     collection = get_vectorstore()._collection
     result = collection.get(where=where_filter, include=["metadatas"])
     metadatas = result.get("metadatas") or []
@@ -564,12 +576,15 @@ def delete_project_documents(project_id: str) -> dict[str, int]:
         str(metadata["file_path"])
         for metadata in metadatas if metadata and metadata.get("file_path")
     }
-    paths.update(pending_paths)
-    deleted_files, _ = _unlink_upload_paths(paths)
+    paths.update(pending.paths())
+    deleted_files, failed_paths = _unlink_upload_paths(paths)
+    if failed_paths:
+        raise RuntimeError("Could not remove all document files.")
     chunk_count = _content_record_count(metadatas)
     delete_summary_jobs({"context.project_id": str(project_id)})
     if result.get("ids"):
         collection.delete(where=where_filter)
+    pending.finish()
     return {"chunks_deleted": chunk_count, "files_deleted": deleted_files}
 
 
@@ -601,51 +616,22 @@ def delete_admin_document(document_key: str) -> bool:
         limit=1,
         include=["metadatas"],
     )
-    if not result.get("ids"):
-        pending = upload_jobs.get_upload(document_key)
-        if pending:
-            paths = upload_jobs.delete_upload_jobs({"document_id": document_key})
-            delete_summary_jobs({"document_id": document_key})
-            _unlink_upload_paths(paths)
-            return True
+    pending = upload_jobs.RevokedUploads(where_filter)
+    if not result.get("ids") and not pending.rows:
         return False
-
-    metadata_list = result.get("metadatas") or []
-    metadata = metadata_list[0] if metadata_list else None
-    file_path = (metadata or {}).get("file_path")
-    if file_path:
-        # Resolve cả hai phía để chặn đường dẫn kiểu ../uploads hoặc symlink
-        # thoát khỏi thư mục upload; chỉ file nằm trong uploads mới được unlink.
-        upload_root = Path(cfg.UPLOAD_DIR).resolve()
-        candidate = Path(file_path).resolve()
-        if candidate.is_relative_to(upload_root) and candidate.is_file():
-            try:
-                candidate.unlink()
-            except OSError as exc:
-                # Trên Windows, nếu file đang bị tiến trình khác giữ handle (file lock / WinError 32),
-                # thử kích hoạt thu gom rác (garbage collection) và thử lại 1 lần nữa.
-                import gc
-                gc.collect()
-                try:
-                    candidate.unlink()
-                except OSError as retry_exc:
-                    logger.warning(
-                        "Không thể xóa file vật lý trên đĩa (%s) do Windows file lock: %s. "
-                        "Vẫn tiếp tục xóa vector chunks trong ChromaDB.",
-                        candidate,
-                        retry_exc,
-                    )
-
-    # Xóa tất cả chunks theo metadata ngay trong Chroma, không tải danh sách IDs về app.
-    upload_jobs.delete_upload_jobs({"document_id": document_key})
+    paths = pending.paths()
+    for metadata in result.get("metadatas") or []:
+        if metadata and metadata.get("file_path"):
+            paths.add(metadata["file_path"])
+    _, failed = _unlink_upload_paths(paths)
+    if failed:
+        raise RuntimeError("Could not remove the uploaded file.")
     delete_summary_jobs({"document_id": document_key})
-    collection.delete(where=where_filter)
-    # Đồng bộ xóa metadata trong project_files nếu tài liệu này thuộc một Project.
-    try:
-        from storage.mongo_client import get_collection
-        get_collection("project_files").delete_many({"document_id": document_key})
-    except Exception as exc:
-        logger.warning("Could not remove project_files record for %s: %s", document_key, exc)
+    from storage.mongo_client import get_collection
+    get_collection("project_files").delete_many({"document_id": document_key})
+    if result.get("ids"):
+        collection.delete(where=where_filter)
+    pending.finish()
     return True
 
 
@@ -776,3 +762,23 @@ def list_uploaded_images(
                 "thread_id": metadata.get("thread_id", ""),
             }
     return sorted(images.values(), key=lambda item: item["source"].casefold())
+
+
+def search_context(query: str, thread_id: str, user_id: str | None, project_id: str | None,
+                   model: str, **filters) -> str:
+    documents, cross_thread = search_rag(query, thread_id, user_id, project_id, **filters)
+    return prepare_rag_context(query, documents, model, cross_thread=cross_thread)
+
+
+def summarize_upload(source: str, document_id: str, thread_id: str, user_id: str | None,
+                     project_id: str | None, model: str, target_language: str):
+    chunks = get_document_chunks(source, thread_id, user_id, project_id, document_id=document_id)
+    metadata = chunks[0].metadata
+    result = summarize_documents(chunks, target_language=target_language, job_context={
+        "user_id": str(metadata.get("user_id") or ""), "thread_id": metadata["thread_id"],
+        "project_id": str(metadata.get("project_id") or ""), "document_id": document_id, "model": model,
+    })
+    if result.status == "completed":
+        with mutation_lock:
+            complete_document_summary(document_id, result.text, thread_id, user_id, project_id)
+    return result

@@ -106,12 +106,12 @@ class SummaryMongoTests(unittest.TestCase):
             first, second = pool.map(start, range(2))
         self.assertEqual(first[0], second[0])
         self.assertEqual(sum(row is not None for _, row in (first, second)), 1)
-        self.assertEqual(self.db.upload_jobs.count_documents({}), 1)
+        self.assertEqual(self.db.job_reloading.count_documents({}), 1)
 
     def test_expired_upload_lease_rejects_old_worker_commit(self):
         job = upload_jobs.open_upload(self.context, "report.txt", "same-bytes")
         old = upload_jobs.claim_upload(job["document_id"])
-        self.db.upload_jobs.update_one({"_id": job["_id"]}, {"$set": {
+        self.db.job_reloading.update_one({"_id": job["_id"]}, {"$set": {
             "lease_until": upload_jobs.now() - timedelta(seconds=1)}})
         new = upload_jobs.claim_upload(job["document_id"])
         upload_jobs.finish_upload(old, {"status": "completed", "success": True})
@@ -178,6 +178,8 @@ class SummaryMongoTests(unittest.TestCase):
         from services.documents import rag
         from storage import conversations
 
+        from tests.rag_support import mock_upload_jobs
+        mock_upload_jobs(self, self.db)
         vectors = Chroma(client=EphemeralClient(), collection_name=f"test-{ObjectId()}",
                          embedding_function=DeterministicFakeEmbedding(size=4))
         graph = StateGraph(AgentState)
@@ -194,11 +196,14 @@ class SummaryMongoTests(unittest.TestCase):
         app.include_router(chat.router)
         with (
             tempfile.TemporaryDirectory() as tmp, chdir(tmp), TestClient(app) as client,
+            patch.object(documents.cfg, "UPLOAD_DIR", str(Path(tmp) / "uploads")),
             patch.object(conversations, "get_collection", side_effect=self.db.get_collection),
             patch.object(rag, "get_vectorstore", return_value=vectors),
             patch.object(documents, "get_current_user", return_value=None),
             patch.object(chat, "get_current_user", return_value=None),
             patch.object(chat, "get_agent", return_value=graph.compile()),
+            patch.object(summary.SummarySettings, "from_env", return_value=summary.SummarySettings(
+                input_tokens=1100, workers=1, stagger_seconds=0, framing_tokens=32)),
             patch.object(summary, "_build_groq_llm", return_value=object()),
             patch.object(summary, "_invoke", side_effect=lambda llm, p, stage, n, **kw: f"{stage}-{n}") as invoke,
         ):
@@ -206,8 +211,7 @@ class SummaryMongoTests(unittest.TestCase):
             upload = client.post("/upload", data={"thread_id": "web", "is_temporary": "true"},
                                  files={"file": ("report.txt", "Some facts in a report. " * 650)})
             self.assertEqual(upload.status_code, 200, upload.text)
-            events = [json.loads(line[5:]) for line in upload.text.splitlines() if line.startswith("data:")]
-            file = events[-1]["result"]
+            file = upload.json()
             payload = {"thread_id": "web", "message": "Summarize the report", "is_temporary": True,
                        "attachment_document_id": file["document_id"], "attachment_source": file["source"]}
             for attempt in range(2):

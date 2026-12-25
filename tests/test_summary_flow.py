@@ -44,7 +44,7 @@ class SummaryFlowTests(unittest.TestCase):
     def test_clarification_is_terminal_without_running_summary(self):
         with (
             patch.object(documents, "list_text_uploads", return_value={"a": "a.pdf", "b": "b.pdf"}),
-            patch.object(documents, "summarize_documents") as summarize,
+            patch.object(documents, "summarize_upload") as summarize,
         ):
             message = documents.summarize_uploaded_document.invoke({
                 "name": agent.SUMMARY_TOOL_NAME, "args": {}, "id": "summary-1", "type": "tool_call",
@@ -94,15 +94,14 @@ class SummaryFlowTests(unittest.TestCase):
     def test_tool_database_failure_is_safe_and_terminal(self):
         with (
             patch.object(documents, "list_text_uploads", return_value={"id": "NguyenThaiSon_CV.pdf"}),
-            patch.object(documents, "get_document_chunks", return_value=[Document(page_content="source")]),
-            patch.object(documents, "summarize_documents", side_effect=DuplicateKeyError("job_id: null")) as summarize,
+            patch.object(documents, "summarize_upload", side_effect=DuplicateKeyError("job_id: null")) as summarize,
             self.assertLogs(documents.logger, level="ERROR"),
         ):
             result = documents.summarize_uploaded_document.invoke({"filename": "NguyenThaiSon_CV.pdf"})
         self.assertTrue(result.startswith(SUMMARY_ERROR_PREFIX))
         self.assertNotIn("job_id", result)
         self.assertEqual(summarize.call_count, 1)
-        self.assertEqual(summarize.call_args.kwargs["target_language"], "auto")
+        self.assertEqual(summarize.call_args.args[-1], "auto")
 
     def test_file_selection_does_not_guess(self):
         self.assertEqual(documents._select_uploaded_name(["a.pdf", "b.pdf"], ""),

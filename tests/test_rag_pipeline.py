@@ -15,6 +15,7 @@ os.environ["LANGCHAIN_TRACING_V2"] = "false"
 from langchain_core.documents import Document
 from starlette.datastructures import UploadFile
 
+from services.documents import upload_worker
 from services.documents import rag, summarization
 from services.llm.rag_embeddings import CheckedEmbeddings
 from services.documents.summarization import SummaryResult
@@ -245,10 +246,7 @@ class EmbeddingAndSummaryTests(unittest.TestCase):
 class UploadPublicationTests(unittest.TestCase):
     def setUp(self):
         mock_upload_jobs(self)
-        from api import documents as api
-        for patcher in (patch.object(rag, "delete_summary_jobs"), patch.object(api, "delete_summary_jobs")):
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        self.enterContext(patch.object(rag, "delete_summary_jobs"))
 
     def test_editor_upload_is_published_after_project_registration(self):
         from api import documents as api
@@ -261,7 +259,7 @@ class UploadPublicationTests(unittest.TestCase):
                 patch.object(api, "get_membership", return_value={"role": "editor"}), \
                 patch.object(api, "can_edit_project", return_value=True), \
                 patch.object(api, "create_or_update_conversation"), \
-                patch.object(api, "register_project_file") as register, \
+                patch.object(upload_worker, "register_project_file") as register, \
                 patch.object(rag, "get_vectorstore", return_value=store), \
                 patch.object(rag, "summarize_documents", return_value=SummaryResult("one complete summary")):
             def check_pending(*args):
@@ -282,7 +280,7 @@ class UploadPublicationTests(unittest.TestCase):
                 patch.object(api, "get_current_user", return_value={"id": "user"}), \
                 patch.object(api, "get_conversation", return_value=None), \
                 patch.object(api, "create_or_update_conversation"), \
-                patch.object(api, "publish_document", side_effect=RuntimeError("publish failed")), \
+                patch.object(rag, "publish_document", side_effect=RuntimeError("publish failed")), \
                 patch.object(rag, "get_vectorstore", return_value=store), \
                 patch.object(rag, "summarize_documents", return_value=SummaryResult("summary")):
             response, result, _ = asyncio.run(collect_upload(api.upload_document(
@@ -338,7 +336,7 @@ class UploadPublicationTests(unittest.TestCase):
                 patch.object(api, "get_project", return_value={"id": "p"}), \
                 patch.object(api, "get_membership", return_value={"role": "viewer"}), \
                 patch.object(api, "can_edit_project", return_value=False), \
-                patch.object(api, "add_document_to_rag") as index:
+                patch.object(rag, "add_document_to_rag") as index:
             response = asyncio.run(api.upload_document(Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")),
                                                       "thread", "false", "p"))
             self.assertEqual(response.status_code, 403)
@@ -412,11 +410,10 @@ class RagEvidenceTests(unittest.TestCase):
     def test_search_tool_passes_structured_results_to_evidence_service(self):
         from agent_tools import documents
         raw = self._result(1)
-        with patch.object(documents, "search_rag", return_value=(raw, True)), \
-                patch.object(documents, "prepare_rag_context", return_value="evidence") as prepare:
+        with patch.object(documents, "search_context", return_value="evidence") as search:
             self.assertEqual(documents.search_uploaded_documents.invoke({"query": "q"}), "evidence")
-        self.assertIs(prepare.call_args.args[1], raw)
-        self.assertTrue(prepare.call_args.kwargs["cross_thread"])
+            self.assertEqual(search.call_args.kwargs["query"], "q")
+
 
     def test_group_failure_is_not_returned_as_complete_evidence(self):
         from services.documents import rag as evidence
