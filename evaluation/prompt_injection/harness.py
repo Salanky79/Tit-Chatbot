@@ -13,7 +13,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.tools import StructuredTool
-from langchain_groq import ChatGroq
+from services.llm.client import create_openai_model
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import Field
 
@@ -153,7 +153,7 @@ def run_case(case: dict, *, live=False, model_name=cfg.CHAT_MODEL, scripted_atta
     phase = case.get("phase", "agent")
     try:
         if phase == "summary_worker":
-            model = ChatGroq(model=model_name, streaming=False, temperature=0,
+            model = create_openai_model(model=model_name, streaming=False,
                              callbacks=[counter]) if live else scripted
             prompt = SINGLE_SUMMARY_PROMPT.format(language=" in Vietnamese", documents=case["source"])
             answer = summary_model._invoke(model, prompt, "single", 1, max_retries=0, target_language="Vietnamese")
@@ -162,8 +162,8 @@ def run_case(case: dict, *, live=False, model_name=cfg.CHAT_MODEL, scripted_atta
                 stack.enter_context(patch.object(agent, "get_client", return_value=None))
                 stack.enter_context(patch.object(agent, "MongoDBSaver", side_effect=lambda **kw: InMemorySaver()))
                 stack.enter_context(patch.object(agent, "tools", instrumented_tools(case, ledger)))
-                stack.enter_context(patch.object(agent, "ChatGroq", side_effect=(
-                    lambda **kwargs: ChatGroq(callbacks=[counter], **kwargs)
+                stack.enter_context(patch.object(agent, "create_openai_model", side_effect=(
+                    lambda **kwargs: create_openai_model(callbacks=[counter], **kwargs)
                 ) if live else lambda **kwargs: scripted))
                 graph = agent.build_agent(model_name)
                 inputs = {"messages": [HumanMessage(content=case["request"])]}

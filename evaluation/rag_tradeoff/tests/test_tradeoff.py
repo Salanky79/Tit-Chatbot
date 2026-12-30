@@ -151,23 +151,23 @@ class CostTests(unittest.TestCase):
     def test_raw_provider_usage_is_recorded_before_parsing_and_patch_restored(self):
         from langchain_core.messages import AIMessage
         from langchain_core.outputs import ChatGeneration, ChatResult
-        from langchain_groq import ChatGroq
+        from langchain_openai import ChatOpenAI
 
         result = ChatResult(generations=[ChatGeneration(message=AIMessage(content="ok",
             usage_metadata={"input_tokens": 100, "output_tokens": 20, "total_tokens": 120}))])
         recorder = CallRecorder({"models": {"m": {"input_per_million_usd": 2, "output_per_million_usd": 4}}})
         recorder.stage = "index:B:d"
-        client = ChatGroq(model="m", api_key="test-only-not-a-real-key")
+        client = ChatOpenAI(model="m", api_key="test-only-not-a-real-key")
         # Call the exact patched boundary without network or LangSmith invocation.
-        with patch.object(ChatGroq, "_generate", return_value=result) as original:
-            with recorder.record_groq():
+        with patch.object(ChatOpenAI, "_generate", return_value=result) as original:
+            with recorder.record_openai():
                 client._generate([])
-            self.assertIs(ChatGroq._generate, original)
+            self.assertIs(ChatOpenAI._generate, original)
         self.assertEqual(recorder.calls[0]["usage"]["total_tokens"], 120)
         self.assertAlmostEqual(recorder.calls[0]["cost_usd"], 0.00028)
         self.assertEqual(recorder.calls[0]["stage"], "index:B:d")
-        with patch.object(ChatGroq, "_generate", side_effect=RuntimeError("failed")):
-            with recorder.record_groq(), self.assertRaises(RuntimeError):
+        with patch.object(ChatOpenAI, "_generate", side_effect=RuntimeError("failed")):
+            with recorder.record_openai(), self.assertRaises(RuntimeError):
                 client._generate([])
         self.assertIsNone(recorder.calls[1]["cost_usd"])
         self.assertEqual(recorder.calls[1]["status"], "error")

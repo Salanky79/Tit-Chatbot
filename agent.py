@@ -15,7 +15,7 @@ load_dotenv()
 os.environ["SSL_CERT_FILE"] = certifi.where()
 os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
 
-from langchain_groq import ChatGroq
+from services.llm.client import create_openai_model
 from langchain_core.callbacks import BaseCallbackHandler
 # Định dạng tin nhắn hệ thống (System Prompt) cho mô hình
 from langchain_core.messages import SystemMessage, BaseMessage, AIMessage, ToolMessage
@@ -74,6 +74,10 @@ class _OutputStartedTracker(BaseCallbackHandler):
         additional_kwargs = getattr(msg, "additional_kwargs", None) or {}
         if additional_kwargs.get("reasoning_content") or additional_kwargs.get("reasoning"):
             self.output_started = True
+        for block in getattr(msg, "content", []) if isinstance(getattr(msg, "content", None), list) else []:
+            if isinstance(block, dict) and block.get("type") == "reasoning":
+                if any(isinstance(item, dict) and item.get("text") for item in block.get("summary", [])):
+                    self.output_started = True
 
 
 
@@ -196,22 +200,6 @@ def normalize_model_name(model_name: str | None) -> str:
     return model_name
 
 
-# bật streaming reasoning cho các model Groq, tránh lỗi 400 khi reasoning quá dài
-# xây dựng format reasoning kwargs cho từng model Groq
-def _build_reasoning_kwargs(model_name: str) -> dict[str, Any]:
-    """Tạo tham số reasoning phù hợp với từng dòng model Groq (tránh lỗi 400)."""
-    kwargs: dict[str, Any] = {}
-    effort = os.getenv("GROQ_REASONING_EFFORT", "").strip().lower()
-    if model_name.startswith("openai/gpt-oss"):
-        # Nhóm gpt-oss tự stream delta.reasoning và nhận tham số reasoning_effort.
-        if effort in {"low", "medium", "high"}:
-            kwargs["reasoning_effort"] = effort
-    elif model_name.startswith("qwen/"):
-        # Nhóm Qwen tách reasoning sang additional_kwargs.reasoning_content khi đặt parsed.
-        kwargs["reasoning_format"] = os.getenv("GROQ_REASONING_FORMAT", cfg.DEFAULT_REASONING_FORMAT).strip() or cfg.DEFAULT_REASONING_FORMAT
-    return kwargs
-
-
 
 # =============================================================================
 # 05. Xây dựng đồ thị agent
@@ -221,7 +209,7 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
     """
     HÀM 2: KHỞI TẠO VÀ BIÊN DỊCH AGENT CHO MỘT MODEL CỤ THỂ (LangGraph Agent Builder)
     - Tác dụng:
-      + Tạo kết nối với mô hình GROQ đã chọn thông qua ChatGroq.
+      + Tạo kết nối tới OpenAI Responses qua client dùng chung.
       + Gắn (bind) danh sách các công cụ (tools) vào model để mô hình biết nó có thể gọi tool nào.
       + Xây dựng đồ thị trạng thái hội thoại (StateGraph):
         * chatbot_node: Node tiếp nhận tin nhắn, ghép System Prompt và gọi LLM trả lời hoặc yêu cầu gọi tool.
@@ -236,11 +224,9 @@ def build_agent(model_name: str, plugin_names: tuple[str, ...] = ()) -> Any:
     # Đảm bảo tên model luôn hợp lệ
     selected_model = normalize_model_name(model_name)
 
-    llm = ChatGroq(
+    llm = create_openai_model(
         model=selected_model,
-        temperature=cfg.CHAT_TEMPERATURE,    # Giảm tính sáng tạo ngẫu nhiên, ưu tiên câu trả lời chính xác, bám sát sự thật
         streaming=True,     # Hỗ trợ stream phản hồi theo thời gian thực về giao diện
-        **_build_reasoning_kwargs(selected_model),
     )
 
     # Khai báo các công cụ (tools) cho mô hình để LLM có thể chủ động kích hoạt Function Calling

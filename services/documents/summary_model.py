@@ -1,15 +1,14 @@
-"""Model invocation and failover for document summaries."""
+"""OpenAI model invocation for document summaries and RAG evidence."""
 
 from __future__ import annotations
 
 import config as cfg
 
 import logging
-import os
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_groq import ChatGroq
+from services.llm.client import create_openai_model
 from prompts.summarization import (
     CUSTOM_LANGUAGE_RULE, ORIGINAL_LANGUAGE_RULE, SUMMARY_SYSTEM_PROMPT,
     VIETNAMESE_LANGUAGE_RULE,
@@ -34,7 +33,7 @@ def _content_text(response) -> str:
         return "".join(
             item if isinstance(item, str) else item.get("text", "")
             for item in content
-            if isinstance(item, str) or (isinstance(item, dict) and item.get("type") == "text")
+            if isinstance(item, str) or (isinstance(item, dict) and item.get("type") in {"text", "output_text"})
         ).strip()
     return ""
 
@@ -59,84 +58,43 @@ def _invoke(
     max_retries: int | None = None,
     target_language: str = cfg.SUMMARY_LANGUAGE,
 ) -> str:
-    """Invoke the summarization LLM for a prompt unit.
-
-    Retry rate limit theo chính sách hiện có; nếu model lỗi hoặc hết quota ngày,
-    lần lượt thử các model dự phòng đã cấu hình. Nhận text không rỗng từ API,
-    không phân loại hoặc sinh thêm theo finish_reason.
-    """
+    """Call Luna with the shared retry policy; never switch models on failure."""
     messages = [
         SystemMessage(content=summary_system_prompt(target_language)),
         HumanMessage(content=prompt),
     ]
     operation = f"Summarization ({stage}, group {group_number})"
-    candidates = [llm]
-    primary_name = getattr(llm, "model_name", None) or getattr(llm, "model", None)
-    if isinstance(llm, ChatGroq):
-        configured = os.getenv(
-            "SUMMARIZATION_FALLBACK_MODELS",
-            cfg.SUMMARY_FALLBACK_MODELS,
+    model_name = getattr(llm, "model_name", None) or getattr(llm, "model", cfg.CHAT_MODEL)
+    try:
+        response = invoke_with_rate_limit_retry(
+            lambda: llm.invoke(messages), max_retries=max_retries, operation=operation,
         )
-        fallback_names = [name.strip() for name in configured.split(",") if name.strip()]
-        fallback_names = [name for name in dict.fromkeys(fallback_names) if name != primary_name]
-        candidates.extend(
-            _build_groq_llm(name, max_tokens=getattr(llm, "max_tokens", None))
-            for name in fallback_names
-        )
+    except Exception as exc:
+        if is_daily_token_limit(exc):
+            logger.error("[QuotaExhausted] %s: %s", operation, exc)
+            raise RuntimeError(f"Document summarization quota exhausted during {operation}: {exc}") from exc
+        logger.error("[SummarizationError] %s: %s", operation, exc)
+        raise RuntimeError(f"Document summarization failed during {operation}: {exc}") from exc
 
-    last_error: Exception | None = None
-    for index, candidate in enumerate(candidates):
-        model_name = getattr(candidate, "model_name", None) or getattr(candidate, "model", "Groq-LLM")
-        try:
-            response = invoke_with_rate_limit_retry(
-                lambda candidate=candidate: candidate.invoke(messages),
-                max_retries=max_retries,
-                operation=operation,
-            )
-        except Exception as exc:
-            last_error = exc
-            if index + 1 < len(candidates):
-                logger.warning(
-                    "[ModelFailover] %s failed on %s; trying the next configured model: %s",
-                    operation,
-                    model_name,
-                    exc,
-                )
-            continue
+    metadata = getattr(response, "response_metadata", {})
+    metadata = metadata if isinstance(metadata, dict) else {}
+    usage = log_token_usage(str(model_name), operation, response)
+    details = getattr(response, "usage_metadata", None) or {}
+    details = details.get("output_token_details", {}) if isinstance(details, dict) else {}
+    logger.info(
+        "[SummaryCompletion] model=%s stage=%s group=%d estimated_input=%d output_cap=%s "
+        "prompt_tokens=%d completion_tokens=%d reasoning_tokens=%s finish_reason=%s",
+        model_name, stage, group_number,
+        estimate_prompt_tokens(messages[0].content) + estimate_tokens(prompt),
+        getattr(llm, "max_tokens", None),
+        usage["prompt_tokens"], usage["completion_tokens"], details.get("reasoning"),
+        metadata.get("finish_reason") or metadata.get("status") or "unknown",
+    )
+    result = _content_text(response)
+    if not result:
+        raise RuntimeError(f"Document summarization failed during {operation}: the model returned an empty result")
+    return result
 
-        metadata = getattr(response, "response_metadata", {})
-        metadata = metadata if isinstance(metadata, dict) else {}
-        usage = log_token_usage(str(model_name), operation, response)
-        details = getattr(response, "usage_metadata", None) or {}
-        details = details.get("output_token_details", {}) if isinstance(details, dict) else {}
-        output_cap = getattr(candidate, "max_tokens", None)
-        if output_cap is None:
-            model_kwargs = getattr(candidate, "model_kwargs", {})
-            if isinstance(model_kwargs, dict):
-                output_cap = model_kwargs.get("max_completion_tokens")
-        logger.info(
-            "[SummaryCompletion] model=%s stage=%s group=%d estimated_input=%d output_cap=%s "
-            "prompt_tokens=%d completion_tokens=%d reasoning_tokens=%s finish_reason=%s",
-            model_name, stage, group_number,
-            estimate_prompt_tokens(messages[0].content) + estimate_tokens(prompt),
-            output_cap if isinstance(output_cap, int) else None,
-            usage["prompt_tokens"], usage["completion_tokens"], details.get("reasoning"),
-            metadata.get("finish_reason") or "unknown",
-        )
-        result = _content_text(response)
-        if result:
-            return result
-        last_error = RuntimeError("the model returned an empty result")
-
-    if last_error is None:
-        raise RuntimeError(f"Document summarization failed during {operation}.")
-    if is_daily_token_limit(last_error):
-        logger.error("[RateLimit-TPD] All configured models stopped during %s: %s", operation, last_error)
-        raise RuntimeError(
-            f"Document summarization rate limit exceeded (Đã hết hạn mức token trong ngày): {last_error}"
-        ) from last_error
-    logger.error("[SummarizationError] All configured models failed during %s: %s", operation, last_error)
-    raise RuntimeError(f"Document summarization failed during {operation}: {last_error}") from last_error
 
 
 
@@ -144,18 +102,8 @@ def _invoke(
 # 02. Khởi tạo model dùng cho map và reduce
 # =============================================================================
 
-def _build_groq_llm(model_name: str | None = None, max_tokens: int | None = None) -> ChatGroq:
-    """Request the model's published output maximum; preserve explicit RAG caps."""
-    model = model_name or os.getenv("SUMMARIZATION_MODEL") or cfg.CHAT_MODEL
-    kwargs = {"reasoning_effort": cfg.SUMMARY_REASONING_EFFORT} if model.startswith("openai/gpt-oss") else {}
-    if max_tokens is not None:
-        kwargs["max_tokens"] = max_tokens
-    elif capacity := cfg.SUMMARY_MODEL_MAX_COMPLETION_TOKENS.get(model):
-        kwargs["model_kwargs"] = {"max_completion_tokens": capacity}
-    return ChatGroq(
-        model=model,
-        temperature=cfg.SUMMARY_TEMPERATURE,
-        **kwargs,
-    )
-
-
+def _build_summary_model(model_name: str | None = None, max_tokens: int | None = None):
+    """Keep model-maximum summary output and explicit RAG output limits."""
+    model = model_name if model_name in cfg.ALLOWED_MODELS else cfg.CHAT_MODEL
+    cap = max_tokens if max_tokens is not None else cfg.SUMMARY_MODEL_MAX_COMPLETION_TOKENS[model]
+    return create_openai_model(model=model, max_tokens=cap)

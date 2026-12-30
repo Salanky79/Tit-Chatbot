@@ -58,6 +58,7 @@ async def home(request: Request):
         headers={"Cache-Control": "private, no-store", "Content-Language": get_ui_locale()}, # ko cache
         context={
             **_locale_context(request),
+            "model_options": cfg.MODEL_OPTIONS,
             "socket_io_path": cfg.SOCKET_IO_PATH,
             "project_name_chars": cfg.PROJECT_NAME_CHARS,
             "conversation_title_chars": cfg.MAX_TITLE_CHARS,

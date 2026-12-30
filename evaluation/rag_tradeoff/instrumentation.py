@@ -64,16 +64,16 @@ class CallRecorder:
     lock: Lock = field(default_factory=Lock)
 
     @contextmanager
-    def record_groq(self):
+    def record_openai(self):
         """Observe raw messages before structured-output parsers discard usage.
 
         Counts LangChain _generate attempts, including model failover. SDK-level
         retries are not visible; never claim these are wire-request counts.
         The process must be dedicated to this sequential benchmark.
         """
-        from langchain_groq import ChatGroq
+        from langchain_openai import ChatOpenAI
 
-        original = ChatGroq._generate
+        original = ChatOpenAI._generate
         recorder = self
 
         def generate(client, *args, **kwargs):
@@ -95,7 +95,7 @@ class CallRecorder:
                 with recorder.lock:
                     recorder.calls.append(row)
 
-        with patch.object(ChatGroq, "_generate", generate):
+        with patch.object(ChatOpenAI, "_generate", generate):
             yield self
 
 

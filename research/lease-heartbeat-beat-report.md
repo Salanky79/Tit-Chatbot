@@ -2,6 +2,8 @@
 
 Cập nhật: 30/12/2026. Đối chiếu với code hiện tại của project.
 
+Ghi chú sau chuyển provider: sáu tác vụ LLM đã chuyển sang OpenAI Luna; cơ chế lease và Beat trong report giữ nguyên. Tình huống lỗi Groq tại mục 9.5 là ghi nhận trước chuyển đổi. Xem [OpenAI migration](openai-migration.md) cho cấu hình model hiện tại.
+
 Tài liệu ghi lại cơ chế đang có và các câu hỏi đã thảo luận. Việc tạo report không thay đổi code ứng dụng, cấu hình chạy hoặc index trong MongoDB. Các đoạn code dài được rút gọn sẽ được ghi rõ.
 
 ## 1. Ba cơ chế cần phân biệt
@@ -597,7 +599,7 @@ IDENTITY_FIELDS = (
 )
 ```
 
-Ví dụ An là owner, Bình là editor của cùng project; hai người dùng chung một chat project và cùng gửi một file có cùng tên, nội dung: `user_id` khác nhau nên khóa định danh upload vẫn khác. Đây không phải cơ chế cấm hai người upload cùng lúc. Nếu Bình chỉ có quyền viewer thì yêu cầu upload bị chặn ở bước kiểm tra quyền project; lease không cấp thêm quyền truy cập cho Bình.
+Ví dụ An là owner, Bình là editor của cùng project; hai người dùng chung một chat project và cùng gửi một file có cùng tên, nội dung: `user_id` khác nhau nên khóa định danh upload vẫn khác. Đây không phải cơ chế cấm hai người upload cùng lúc. Nếu Bình chỉ có quyền `chat_only` thì yêu cầu upload bị chặn ở bước kiểm tra quyền project; lease không cấp thêm quyền truy cập cho Bình.
 
 Lease và token bảo vệ cùng một job khỏi các lần thực thi cũ/trùng. Các thao tác cập nhật có điều kiện nguyên tử trong MongoDB quyết định bên nào nhận được quyền.
 

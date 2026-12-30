@@ -76,7 +76,7 @@ def install_test_models():
     rag.summarize_documents = summarize
     rag.get_vectorstore = store
     summarization._invoke = invoke
-    summarization._build_groq_llm = lambda *args, **kwargs: object()
+    summarization._build_summary_model = lambda *args, **kwargs: object()
 
 
 def run_process(mode):

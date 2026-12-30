@@ -16,7 +16,7 @@ from langchain_core.documents import Document
 from prompts.summarization import FINAL_REDUCE_PROMPT, MAP_GROUP_PROMPT, REDUCE_PROMPT, SINGLE_SUMMARY_PROMPT
 from services.localization.language import normalize_summary_language
 from services.documents.summary_jobs import SummaryJobStore
-from services.documents.summary_model import _build_groq_llm, _invoke
+from services.documents.summary_model import _build_summary_model, _invoke
 from services.documents.summary_planning import (
     SummarySettings, groups_by_budget, language_phrase, page_texts, source_groups_by_budget, text_budget,
 )
@@ -155,7 +155,7 @@ def summarize_documents(
     settings = SummarySettings.from_env(input_token_budget)
     chunks = documents() if callable(documents) else documents
     if llm is None:
-        llm = _build_groq_llm((job_context or {}).get("model"))
+        llm = _build_summary_model((job_context or {}).get("model"))
     result = _execute_map_reduce(chunks, llm, settings, language, store)
     if not store:
         return result

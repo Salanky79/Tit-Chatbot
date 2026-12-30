@@ -2432,10 +2432,8 @@ msgstr ""
 
 #: api/chat.py:411
 #, python-format
-msgid "⚠️ Model '%(model)s' requires accepting terms of use at console.groq.com."
-msgstr ""
-"⚠️ Mô hình '%(model)s' yêu cầu chấp thuận điều khoản sử dụng tại "
-"console.groq.com."
+msgid "⚠️ Model '%(model)s' is unavailable. Check the OpenAI project's model access."
+msgstr "⚠️ Mô hình '%(model)s' chưa khả dụng. Hãy kiểm tra quyền dùng model của project OpenAI."
 
 #: templates/_plugins.html:4 templates/index.html:58
 msgid "Plugins"

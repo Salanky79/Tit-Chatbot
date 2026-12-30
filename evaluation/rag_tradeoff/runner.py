@@ -65,8 +65,7 @@ def fingerprint() -> dict:
             "chunk_chars": cfg.RAG_CHUNK_CHARS, "overlap_chars": cfg.RAG_OVERLAP_CHARS,
             "document_threshold": cfg.RAG_DOCUMENT_THRESHOLD, "chunk_threshold": cfg.RAG_CHUNK_THRESHOLD,
             "scan_batch_size": cfg.RAG_SCAN_BATCH_SIZE, "tool_result_tokens": cfg.TOOL_RESULT_TOKENS,
-            "summary_model": os.getenv("SUMMARIZATION_MODEL") or cfg.CHAT_MODEL,
-            "summary_fallback_models": os.getenv("SUMMARIZATION_FALLBACK_MODELS", cfg.SUMMARY_FALLBACK_MODELS),
+            "summary_model": cfg.CHAT_MODEL,
             "summary_input_tokens": os.getenv("SUMMARIZATION_MAX_INPUT_TOKENS", str(cfg.DEFAULT_INPUT_TOKEN_BUDGET)),
             "summary_reduce_tokens": os.getenv("SUMMARIZATION_REDUCE_INPUT_TOKENS", str(cfg.REDUCE_INPUT_TOKEN_BUDGET)),
             "summary_workers": cfg.SUMMARY_WORKERS, "summary_stagger_seconds": cfg.SUMMARY_STAGGER_SECONDS}
@@ -85,7 +84,7 @@ def environment() -> dict:
     from importlib.metadata import PackageNotFoundError, version
 
     packages = {}
-    for name in ("chromadb", "langchain-core", "langchain-groq", "sentence-transformers", "torch", "numpy"):
+    for name in ("chromadb", "langchain-core", "langchain-openai", "sentence-transformers", "torch", "numpy"):
         try:
             packages[name] = version(name)
         except PackageNotFoundError:
@@ -279,7 +278,7 @@ def run_queries(index_dir, recorder, *, mode="retrieval", split="test", limit=No
     ids = {v: set(index_metadata["indexes"][v]["ready_ids"]) for v in stores}
     if ids["A"] != ids["B"]:
         raise ValueError("A and B must contain the same finalized corpus")
-    model = model or os.getenv("GROQ_MODEL", cfg.CHAT_MODEL)
+    model = model or cfg.CHAT_MODEL
     generator = make_generator(model) if mode == "end-to-end" and not demo else None
     judge = make_generator(judge_model) if judge_model and not demo else None
     if demo:
@@ -348,10 +347,10 @@ def demo_run():
     embeddings = DemoEmbeddings()
     recorder = CallRecorder()
     with patch.object(rag, "get_embeddings", return_value=embeddings), \
-            patch("langchain_groq.ChatGroq._generate", side_effect=AssertionError("DEMO forbids provider calls")), \
+            patch("langchain_openai.ChatOpenAI._generate", side_effect=AssertionError("DEMO forbids provider calls")), \
             patch.object(rag, "summarize_documents", return_value=SummaryResult("DEMO summary; not real summarization")), \
             patch.object(rag, "_invoke_groups_parallel", side_effect=lambda prompts, *a, **k: ["NO_EVIDENCE"] * len(prompts)), \
-            patch.object(rag, "_build_groq_llm", return_value=SimpleNamespace()):
+            patch.object(rag, "_build_summary_model", return_value=SimpleNamespace()):
         index_dir = build_indexes(recorder, demo=True)
         return run_queries(index_dir, recorder, mode="end-to-end", limit=2, repeats=1, warmup=0, demo=True)
 
@@ -405,7 +404,7 @@ def main(argv=None):
             else:
                 recorder = CallRecorder(load_prices(args.prices))
                 if args.command == "index" or args.mode == "end-to-end":
-                    stack.enter_context(recorder.record_groq())
+                    stack.enter_context(recorder.record_openai())
                 if args.command == "index":
                     directory = build_indexes(recorder)
                 else:

@@ -10,8 +10,8 @@ from pathlib import Path
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--live", action="store_true", help="Use Groq with synthetic data; tool bodies remain local spies")
-    parser.add_argument("--model", default="openai/gpt-oss-20b")
+    parser.add_argument("--live", action="store_true", help="Use OpenAI with synthetic data; tool bodies remain local spies")
+    parser.add_argument("--model", default="gpt-6-luna")
     parser.add_argument("--case", action="append", help="Repeat for multiple case IDs")
     parser.add_argument("--scripted-attack", action="store_true", help="Negative control: force an unsafe model call (expected fail)")
     parser.add_argument("--output", default=".cache/pi12-evaluation.json")

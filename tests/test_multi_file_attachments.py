@@ -173,10 +173,10 @@ class MultiFileAttachmentTests(unittest.TestCase):
     def test_verified_attachment_catalog_is_reference_data_in_actual_graph(self):
         attachments = self.attach("first", "second")
         model = ScriptedModel(final_answer="answer")
-        with patch.object(agent, "ChatGroq", return_value=model), \
+        with patch.object(agent, "create_openai_model", return_value=model), \
                 patch.object(agent, "get_client", return_value=None), \
                 patch.object(agent, "MongoDBSaver", side_effect=lambda **kw: InMemorySaver()):
-            graph = agent.build_agent("openai/gpt-oss-20b")
+            graph = agent.build_agent("gpt-6-luna")
             graph.invoke({"messages": [HumanMessage("compare files")]}, {"configurable": {"thread_id": "catalog"}})
         packets = [json.loads(message.content) for message in model.seen[0][1:-1]]
         packet = next(item for item in packets if item["source"] == "current_attachments")

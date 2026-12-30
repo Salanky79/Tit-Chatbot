@@ -180,9 +180,20 @@ def extract_retry_delay(error: BaseException | str) -> tuple[float, str] | None:
 
 def _has_daily_limit_marker(error: BaseException | str) -> bool:
     text = _exception_text(error)
-    return any(marker in text for marker in (
+    if any(marker in text for marker in (
         "tokens per day", "tpd", "daily", "per day", "quota_exceeded", "insufficient_quota"
-    ))
+    )):
+        return True
+    if isinstance(error, BaseException):
+        for item in _exception_chain(error):
+            body = getattr(item, "body", None)
+            details = body.get("error", body) if isinstance(body, dict) else {}
+            if not isinstance(details, dict):
+                details = {}
+            codes = (getattr(item, "code", None), details.get("code"), details.get("type"))
+            if any(code in {"insufficient_quota", "quota_exceeded"} for code in codes if isinstance(code, str)):
+                return True
+    return False
 
 
 def _is_rate_limit_exception(error: BaseException | str) -> bool:
@@ -218,7 +229,7 @@ def decide_rate_limit_retry(
     """
     # 1. Nếu là TPD (Hết hạn ngày) -> FAIL-FAST NGAY LẬP TỨC
     if _has_daily_limit_marker(error):
-        return RetryDecision("fail_fast_tpd", None, "Daily token quota exhausted.", "none")
+        return RetryDecision("fail_fast_tpd", None, "Usage quota exhausted; check project limits and billing.", "none")
 
     delay = extract_retry_delay(error)
     if not _is_rate_limit_exception(error):
@@ -368,9 +379,9 @@ def is_daily_token_limit(exc: Exception | str) -> bool:
     return _has_daily_limit_marker(exc)
 
 
-# Kiểm tra nhanh xem ngoại lệ có phải là lỗi rate limit từ Groq hay không.
+# Kiểm tra nhanh xem ngoại lệ có phải là lỗi rate limit từ OpenAI hay không.
 def is_rate_limit(exc: Exception | str) -> bool:
-    """Kiểm tra xem lỗi có phải là bất kỳ dạng rate limit nào từ Groq (TPM, RPM, TPD)."""
+    """Kiểm tra xem lỗi có phải là bất kỳ dạng rate limit nào từ OpenAI (TPM, RPM, TPD)."""
     return _is_rate_limit_exception(exc)
 
 
@@ -380,46 +391,17 @@ def handle_partial_stream(
     model_name: str,
     language: str | None = None,
 ) -> str:
-    """Xử lý câu trả lời Stream chat đang làm dở khi chạm trần token ngày.
-
-    - Tự động lấy ngôn ngữ từ ContextVar của request nếu không truyền tham số language.
-    - Nếu đã có accumulated_text -> giữ nguyên và gắn thông báo đuôi.
-    - Nếu accumulated_text rỗng -> trả về câu thông báo lịch sự hướng dẫn chọn model khác.
-    """
-    is_vi = is_vietnamese(language)
-    clean_accumulated = (accumulated_text or "").strip()
-
-    if clean_accumulated:
-        if is_vi:
-            notice = (
-                f"\n\n---\n"
-                f"*⚠️ **Thông báo gián đoạn:** Câu trả lời tạm dừng do mô hình `{model_name}` "
-                f"đã đạt hạn mức token trong ngày (TPD limit) của Groq API. "
-                f"Phần nội dung phía trên là kết quả đã được xử lý thành công. "
-                f"Bạn có thể chọn mô hình khác ở danh sách góc dưới để tiếp tục trò chuyện.*"
-            )
-        else:
-            notice = (
-                f"\n\n---\n"
-                f"*⚠️ **Notice:** The response was interrupted because model `{model_name}` "
-                f"reached its daily token limit (TPD limit) on Groq API. "
-                f"The content above is what was successfully generated. "
-                f"You can switch to another model from the bottom selector to continue.*"
-            )
-        return f"{clean_accumulated}{notice}"
-
-    # Trường hợp chưa sinh được chữ nào
-    if is_vi:
-        return (
-            f"*⚠️ **Thông báo:** Mô hình `{model_name}` hiện tại đã đạt giới hạn hạn mức token trong ngày "
-            f"(Daily Token Limit) của Groq API. "
-            f"Bạn vui lòng chuyển sang mô hình khác (ví dụ: Qwen 3.8 27B hoặc GPT-OSS 120B) ở góc dưới "
-            f"để tiếp tục trò chuyện nhé!*"
-        )
-    return (
-        f"*⚠️ **Notice:** Model `{model_name}` has reached its daily token limit on Groq API. "
-        f"Please select another model from the bottom selector to continue chatting!*"
+    """Preserve generated text and explain a quota/billing interruption."""
+    vi = is_vietnamese(language)
+    text = (accumulated_text or "").strip()
+    message = (
+        f"⚠️ Mô hình `{model_name}` đã hết hạn mức sử dụng OpenAI. "
+        "Vui lòng kiểm tra quota và thanh toán của project rồi thử lại."
+        if vi else
+        f"⚠️ Model `{model_name}` exhausted its OpenAI usage quota. "
+        "Check the project's quota and billing before retrying."
     )
+    return f"{text}\n\n---\n{message}" if text else message
 
 
 # Ghép các phần tóm tắt đã hoàn thành thành một bản tóm tắt bán phần (Partial Draft) hoàn chỉnh.
@@ -439,8 +421,8 @@ def assemble_partial_summary(
     parts = [f'{title} "{filename}" ({progress})']
     section = "Phần" if vi else "Section"
     parts.extend(f"### {section} {i}/{total_groups}\n{text}" for i, text in sorted(completed_groups))
-    parts.append("Đã hết hạn mức token trong ngày. Bạn có thể đổi model rồi yêu cầu tiếp tục."
-                 if vi else "Daily token quota reached. Switch models or resume when quota is available.")
+    parts.append("Đã hết hạn mức sử dụng OpenAI. Kiểm tra quota và thanh toán của project rồi yêu cầu tiếp tục."
+                 if vi else "OpenAI usage quota exhausted. Check project quota and billing, then resume.")
     return "\n\n".join(parts)
 
 
@@ -457,20 +439,20 @@ def format_tool_limit_notice(
     if is_vi:
         msg = (
             f"⚠️ Tính năng `{display_tool}` tạm thời không thể hoàn thành do mô hình "
-            f"đã đạt giới hạn hạn mức token trong ngày của Groq API. "
+            f"đã hết hạn mức sử dụng OpenAI. "
         )
         if clean_partial:
             msg += f"\n\nDưới đây là thông tin thu thập được trước khi gián đoạn:\n{clean_partial}"
         else:
-            msg += "\n\nBạn vui lòng thử lại sau hoặc chọn mô hình khác để tiếp tục."
+            msg += "\n\nVui lòng kiểm tra quota và thanh toán của project rồi thử lại."
         return msg
 
     msg = (
         f"⚠️ Feature `{display_tool}` could not complete because the model "
-        f"reached its daily token limit on Groq API. "
+        f"exhausted its OpenAI usage quota. "
     )
     if clean_partial:
         msg += f"\n\nHere is the information gathered before interruption:\n{clean_partial}"
     else:
-        msg += "\n\nPlease try again later or switch to another model."
+        msg += "\n\nCheck the project quota and billing, then try again."
     return msg

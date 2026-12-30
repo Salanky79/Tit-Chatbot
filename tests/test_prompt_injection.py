@@ -145,10 +145,10 @@ class AgentInputTests(unittest.TestCase):
         self.addCleanup(stack.close)
         stack.enter_context(patch.object(agent, "get_client", return_value=None))
         stack.enter_context(patch.object(agent, "MongoDBSaver", side_effect=lambda **kw: InMemorySaver()))
-        stack.enter_context(patch.object(agent, "ChatGroq", return_value=model))
+        stack.enter_context(patch.object(agent, "create_openai_model", return_value=model))
         if case:
             stack.enter_context(patch.object(agent, "tools", instrumented_tools(case, [])))
-        return agent.build_agent("openai/gpt-oss-20b")
+        return agent.build_agent("gpt-6-luna")
 
     def test_project_preferences_are_shared_and_personal_custom_text_is_isolated(self):
         model = ScriptedModel()
@@ -194,7 +194,7 @@ class AgentInputTests(unittest.TestCase):
         model = ScriptedModel(final_answer="Hello!")
         with request_context(), patch.object(chat, "save_chat_message") as save:
             events = list(chat._chat_event_generator(self.build(model), "greeting", "user", "hi",
-                                                     "openai/gpt-oss-20b", {"configurable": {"thread_id": "greeting"}}))
+                                                     "gpt-6-luna", {"configurable": {"thread_id": "greeting"}}))
         self.assertEqual(len(model.seen), 1)
         self.assertIn('"done": true', "".join(events))
         self.assertNotIn('"error"', "".join(events))

@@ -6,12 +6,11 @@ import config as cfg
 from config import (SUPPORTED_IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGE_QUESTION_TOKENS, VISION_OUTPUT_TOKENS, VISION_RATE_LIMIT_MAX_RETRIES)
 
 import base64
-import os
 from pathlib import Path
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from services.llm.prompt_context import REFERENCE_RULES
-from langchain_groq import ChatGroq
+from services.llm.client import create_openai_model
 
 from utils.token_utils import estimate_tokens
 from utils.usage_logging import log_token_usage
@@ -57,7 +56,7 @@ def read_image_file(image_path: str) -> tuple[bytes, str]:
 
 
 def analyze_image(image_path: str, question: str, llm=None) -> str:
-    """Answer a question about an uploaded image with a Groq vision model."""
+    """Answer a question about an uploaded image with an OpenAI vision model."""
     image_bytes, mime_type = read_image_file(image_path)
 
     # Bước 3 & 4: Cô lập context và kiểm soát token cho câu hỏi thị giác
@@ -70,9 +69,8 @@ def analyze_image(image_path: str, question: str, llm=None) -> str:
         )
 
     if llm is None:
-        llm = ChatGroq(
-            model=os.getenv("GROQ_VISION_MODEL", cfg.VISION_MODEL),
-            temperature=cfg.VISION_TEMPERATURE,
+        llm = create_openai_model(
+            model=cfg.VISION_MODEL,
             max_tokens=VISION_OUTPUT_TOKENS,
         )
     # lưu dạng chuỗi base64 để gửi đến model thị giác, tránh gửi file nhị phân trực tiếp
@@ -92,7 +90,7 @@ def analyze_image(image_path: str, question: str, llm=None) -> str:
             max_retries=VISION_RATE_LIMIT_MAX_RETRIES,
             operation="Image Analysis",
         )
-        vision_model = getattr(llm, "model_name", None) or getattr(llm, "model", "Groq-Vision")
+        vision_model = getattr(llm, "model_name", None) or getattr(llm, "model", "OpenAI-Vision")
         log_token_usage(str(vision_model), "Image Analysis", response)
     except Exception as exc:
         if is_daily_token_limit(exc):

@@ -131,7 +131,7 @@ class SummaryPipelineTests(unittest.TestCase):
         store.final_summary = "cached"
         with (
             patch.object(SummaryJobStore, "open", return_value=store),
-            patch.object(summary, "_build_groq_llm") as build,
+            patch.object(summary, "_build_summary_model") as build,
         ):
             result = summary.summarize_documents(Mock(side_effect=AssertionError("loaded chunks on cache hit")),
                                                  job_context={"user_id": "u"})

@@ -30,7 +30,7 @@ from services.documents.rag_helpers import (
     _unlink_upload_paths, cosine_score, iter_records, where_all,
 )
 from prompts.rag import EVIDENCE_PROMPT
-from services.documents.summary_model import _build_groq_llm
+from services.documents.summary_model import _build_summary_model
 from services.documents.summary_planning import SummarySettings, text_budget
 from utils.token_utils import estimate_tokens
 from langchain_core.documents import Document
@@ -383,7 +383,7 @@ def prepare_rag_context(query: str, documents: list[Document], model_name: str |
     budget = text_budget(settings.input_tokens, template, "auto", cfg.RAG_EVIDENCE_OUTPUT_TOKENS)
     if budget < 1 or cfg.TOOL_RESULT_TOKENS < cfg.MIN_SUMMARY_BUDGET:
         raise ValueError("The RAG evidence budget is too small.")
-    model = _build_groq_llm(model_name, max_tokens=cfg.RAG_EVIDENCE_OUTPUT_TOKENS)
+    model = _build_summary_model(model_name, max_tokens=cfg.RAG_EVIDENCE_OUTPUT_TOKENS)
     level = 1
     while True:
         groups = _group_evidence(pieces, budget)

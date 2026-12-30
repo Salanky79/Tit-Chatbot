@@ -5,7 +5,6 @@ from __future__ import annotations
 import config as cfg
 
 import json
-import os
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -23,6 +22,7 @@ from storage.memories import (
     update_memory_by_id,
 )
 from utils.usage_logging import log_token_usage
+from services.llm.client import create_openai_model
 
 
 
@@ -58,18 +58,8 @@ class MemoryActionPlan(BaseModel):
 # =============================================================================
 
 def _make_memory_llm(max_tokens: int = cfg.MEMORY_SUMMARY_TOKENS) -> Any:
-    """Khởi tạo ChatGroq client gọn nhẹ cho tác vụ tóm tắt và cập nhật bộ nhớ."""
-    from langchain_groq import ChatGroq
-
-    # Đọc tên model từ biến môi trường; nếu không cấu hình thì fallback sang gpt-oss-20b
-    model_name = os.getenv("GROQ_MODEL", cfg.CHAT_MODEL).strip() or cfg.CHAT_MODEL
-    # Dùng temperature thấp (0.2) để AI bám sát dữ liệu thật, không bịa thông tin; tắt streaming vì chỉ cần kết quả trọn gói
-    return ChatGroq(
-        model=model_name,
-        temperature=cfg.MEMORY_TEMPERATURE,
-        streaming=False,
-        max_tokens=max_tokens,
-    )
+    """Use OpenAI Responses with the existing memory output budget."""
+    return create_openai_model(max_tokens=max_tokens)
 
 
 def _extract_text(response: Any) -> str:
@@ -136,14 +126,14 @@ def summarize_user_memories(
         {"role": "user", "content": "Saved personal memories:\n" + "\n".join(fact_lines)},
     ]
 
-    # Bước 4: Gọi LLM tóm tắt kèm cơ chế tự động retry khi gặp rate limit (429) của Groq
+    # Bước 4: Gọi LLM tóm tắt kèm cơ chế tự động retry khi gặp rate limit (429) của OpenAI
     response = invoke_with_rate_limit_retry(
         lambda: client.invoke(messages),
         max_retries=2,
         operation="Memory Summary",
     )
     # Ghi log số lượng token đã tiêu thụ cho tác vụ Memory Summary
-    model_name = getattr(client, "model_name", None) or getattr(client, "model", "Groq")
+    model_name = getattr(client, "model_name", None) or getattr(client, "model", "OpenAI")
     log_token_usage(str(model_name), "Memory Summary", response)
 
     # Bước 5: Rút trích văn bản Markdown tóm tắt; nếu LLM trả rỗng thì fallback về danh sách gạch đầu dòng gốc

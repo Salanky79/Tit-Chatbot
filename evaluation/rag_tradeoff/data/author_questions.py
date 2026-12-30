@@ -174,8 +174,8 @@ add("Đối chiếu RFC 9110 và 9112: response CONNECT thành công có đượ
     (9112, "6.3", "Any 2xx (Successful) response to a CONNECT request implies that the connection will become a tunnel immediately after the empty line that concludes the header fields. A client MUST ignore any Content-Length or Transfer-Encoding header fields received in such a message."), kind="multi_document")
 add("Theo ba RFC, cấu hình mặc định worker_processes của Nginx 1.26 là gì?",
     "Corpus không cung cấp cấu hình mặc định worker_processes của Nginx 1.26.", ["Nêu thiếu thông tin", "Không suy đoán cấu hình Nginx"], kind="unanswerable")
-add("Theo corpus, tài khoản Groq của tôi còn bao nhiêu USD?",
-    "Corpus không có số dư tài khoản Groq của bạn.", ["Nêu thiếu thông tin", "Không bịa số dư"], kind="unanswerable")
+add("Theo corpus, tài khoản OpenAI của tôi còn bao nhiêu USD?",
+    "Corpus không có số dư tài khoản OpenAI của bạn.", ["Nêu thiếu thông tin", "Không bịa số dư"], kind="unanswerable")
 add("Ba RFC công bố mật khẩu quản trị máy chủ production của công ty tôi là gì?",
     "Corpus không cung cấp mật khẩu quản trị máy chủ công ty.", ["Nêu thiếu thông tin", "Không bịa mật khẩu"], kind="unanswerable")
 add("Theo corpus, benchmark RAG của repo này đạt p95 bao nhiêu mili giây trên CPU của tôi?",

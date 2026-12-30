@@ -44,13 +44,13 @@ class SummarySettings:
     def checkpoint_stage(self, stage: str, prompts: list[str], language: str) -> str:
         """Namespace the existing stage field by the exact work being cached."""
         signature = {
-            "output_policy": "model-maximum-v1",
+            "output_policy": "openai-responses-model-maximum-v1",
             "model_output_tokens": cfg.SUMMARY_MODEL_MAX_COMPLETION_TOKENS,
             "stage": stage,
             "prompts": prompts, "system": summary_system_prompt(language),
             "input_tokens": self.input_tokens, "reduce_tokens": self.reduce_tokens,
             "framing_tokens": self.framing_tokens,
-            "reasoning_effort": cfg.SUMMARY_REASONING_EFFORT,
+            "reasoning_effort": "provider-default",
         }
         digest = hashlib.sha256(json.dumps(signature, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
         return f"{stage}@{digest}"

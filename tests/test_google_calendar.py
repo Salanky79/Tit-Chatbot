@@ -331,9 +331,9 @@ class CalendarTests(unittest.IsolatedAsyncioTestCase):
                 test.assertIn("English class", str(messages))
                 return AIMessage(content="Next week: English class.")
 
-        with patch.object(agent, "ChatGroq", return_value=Planner()), patch.object(agent, "get_client", return_value=None), \
+        with patch.object(agent, "create_openai_model", return_value=Planner()), patch.object(agent, "get_client", return_value=None), \
                 patch.object(agent, "MongoDBSaver", side_effect=lambda **kwargs: InMemorySaver()):
-            graph = agent.build_agent("openai/gpt-oss-20b", ("google_calendar",))
+            graph = agent.build_agent("gpt-6-luna", ("google_calendar",))
         for name, value in (("get_conversation", self.conv), ("_can_access_conversation", True),
                             ("create_or_update_conversation", None), ("save_chat_message", None)):
             self.enterContext(patch.object(chat, name, return_value=value))

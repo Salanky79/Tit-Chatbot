@@ -54,7 +54,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
             patch.object(api.cfg, "UPLOAD_DIR", self.tmp.name),
             patch.object(api, "get_current_user", return_value={"id": self.an}),
             patch.object(summarization.SummarySettings, "from_env", return_value=settings),
-            patch.object(summarization, "_build_groq_llm", return_value=object()),
+            patch.object(summarization, "_build_summary_model", return_value=object()),
             patch.object(summarization, "_invoke", self.invoke),
         ):
             patcher.start()
@@ -147,7 +147,7 @@ class UploadSummaryResumeTests(unittest.TestCase):
         model = SimpleNamespace(invoke=Mock(return_value=SimpleNamespace(
             content="unfinished result", response_metadata={"finish_reason": "length"})))
         with patch.object(summarization, "_invoke", wraps=summary_model._invoke), \
-                patch.object(summarization, "_build_groq_llm", return_value=model):
+                patch.object(summarization, "_build_summary_model", return_value=model):
             _, result = self.upload("Short source.")
         self.assertEqual(result["status"], "completed")
         self.assertEqual(self.db.summary_jobs.find_one()["final_summary"], "unfinished result")

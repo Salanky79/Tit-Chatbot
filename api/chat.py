@@ -134,7 +134,7 @@ def should_stream_chunk(chunk: Any, metadata: dict[str, Any] | None) -> bool:
 
     return True
 
-# lấy reasoning từ chunk stream của LLM nếu model trả riêng, hoặc từ thẻ <think>...</think> trong chunk.content
+# Chỉ đọc phần tóm lược reasoning công khai; không gửi encrypted_content ra UI.
 def extract_reasoning_from_chunk(chunk: Any) -> str:
     """Trích xuất chuỗi suy luận (reasoning) từ chunk stream của LLM nếu model trả riêng."""
     additional_kwargs = getattr(chunk, "additional_kwargs", None) or {}
@@ -147,6 +147,9 @@ def extract_reasoning_from_chunk(chunk: Any) -> str:
         parts: list[str] = []
         for item in content:
             if isinstance(item, dict) and item.get("type") in {"thinking", "reasoning"}:
+                for summary in item.get("summary", []):
+                    if isinstance(summary, dict) and isinstance(summary.get("text"), str):
+                        parts.append(summary["text"])
                 text = item.get("thinking") or item.get("reasoning") or item.get("text")
                 if isinstance(text, str) and text:
                     parts.append(text)
@@ -240,7 +243,7 @@ def extract_text_from_chunk(chunk: Any) -> str:
                 text_parts.append(item)
 
             elif isinstance(item, dict):
-                if item.get("type") == "text" and isinstance(item.get("text"), str):
+                if item.get("type") in {"text", "output_text"} and isinstance(item.get("text"), str):
                     text_parts.append(item["text"])
                 elif isinstance(item.get("text"), str):
                     text_parts.append(item["text"])
@@ -432,21 +435,20 @@ def _chat_event_generator(
 
         else:
             is_model_unavailable = (
-                "model_terms_required" in err_str
-                or "model_not_found" in err_str
+                "model_not_found" in err_str
                 or "does not exist or you do not have access to it" in err_str
             )
 
             if is_rate_limit(e):
-                logger.error(f"[RateLimit-TPM] Model '{selected_model}' hit Groq rate limit: {e}")
+                logger.error(f"[RateLimit-TPM] Model '{selected_model}' hit OpenAI rate limit: {e}")
                 err_msg = gettext(
                     "⚠️ Model '%(model)s' has temporarily reached its per-minute rate limit (TPM). Please try again in 15–30 seconds."
                 ) % {"model": selected_model}
                 yield sse_data({"error": err_msg})
             elif is_model_unavailable:
-                logger.error(f"[ModelUnavailable] Model '{selected_model}' requires terms or is inaccessible: {e}")
+                logger.error(f"[ModelUnavailable] Model '{selected_model}' is unavailable to this OpenAI project: {e}")
                 err_msg = gettext(
-                    "⚠️ Model '%(model)s' requires accepting terms of use at console.groq.com."
+                    "⚠️ Model '%(model)s' is unavailable. Check the OpenAI project's model access."
                 ) % {"model": selected_model}
                 yield sse_data({"error": err_msg})
             else:

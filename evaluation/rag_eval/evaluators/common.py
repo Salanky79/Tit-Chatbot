@@ -107,13 +107,11 @@ def set_judge_factory_for_tests(factory: Callable[[], Any] | None) -> None:
 def make_judge() -> Any:
     if _judge_factory is not None:
         return _judge_factory()
-    from langchain_groq import ChatGroq
+    from services.llm.client import create_openai_model
 
-    model = os.getenv("RAG_EVAL_JUDGE_MODEL") or os.getenv("GROQ_MODEL", cfg.CHAT_MODEL)
-    return ChatGroq(
+    model = os.getenv("RAG_EVAL_JUDGE_MODEL") or cfg.CHAT_MODEL
+    return create_openai_model(
         model=model,
-        temperature=cfg.EVAL_TEMPERATURE,
-        max_retries=0,
         max_tokens=int(os.getenv("RAG_EVAL_JUDGE_MAX_TOKENS", str(cfg.EVAL_JUDGE_TOKENS))),
     )
 

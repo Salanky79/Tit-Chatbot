@@ -215,12 +215,11 @@ class RAGEvaluationTarget:
 def make_generator(model_name: str | None = None) -> Any:
     """Create the project-provider generation client without touching agent state."""
     import os
-    from langchain_groq import ChatGroq
+    from services.llm.client import create_openai_model
 
-    selected = model_name or os.getenv("GROQ_MODEL", cfg.CHAT_MODEL)
-    return ChatGroq(
+    selected = model_name or cfg.CHAT_MODEL
+    return create_openai_model(
         model=selected,
-        temperature=cfg.EVAL_TEMPERATURE,
         streaming=False,
         max_tokens=int(os.getenv("RAG_EVAL_GENERATION_MAX_TOKENS", str(cfg.EVAL_GENERATION_TOKENS))),
     )
