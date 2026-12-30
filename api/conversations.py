@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
@@ -28,6 +29,7 @@ from api.dependencies import (
     toggle_pin_conversation,
     update_conversation_title,
 )
+from services.documents.mutations import serialized_mutation
 from services.documents.rag import migrate_thread_documents_to_project
 from storage.conversations import (
     assign_conversation_to_project as _assign_conversation_to_project_impl,
@@ -254,7 +256,7 @@ async def remove_conversation(thread_id: str, request: Request):
             return JSONResponse({"error": gettext("Only the chat creator, project owner, or editor can delete this chat.")}, status_code=403)
 
     user_id = user["id"] if user and not conv.get("project_id") else None
-    success = delete_conversation(thread_id, user_id=user_id)
+    success = await run_in_threadpool(delete_conversation, thread_id, user_id=user_id)
     if not success:
         return JSONResponse(
             {"error": gettext("This conversation could not be deleted or you do not have permission to delete it.")},
@@ -289,7 +291,7 @@ async def add_conversation_to_project(thread_id: str, request: Request):
 
     user_id = str(user["id"])
     try:
-        assign_conversation_to_project(thread_id, user_id, project_id)
+        migrated_docs = await run_in_threadpool(_move_conversation_documents, thread_id, user_id, project_id)
     except LookupError as exc:
         return JSONResponse({"success": False, "error": str(exc)}, status_code=404)
     except PermissionError as exc:
@@ -297,7 +299,18 @@ async def add_conversation_to_project(thread_id: str, request: Request):
     except ValueError as exc:
         return JSONResponse({"success": False, "error": str(exc)}, status_code=400)
 
-    # Đồng bộ tài liệu và ảnh đã upload trong thread cá nhân sang kho dùng chung của Project.
+    return {
+        "success": True,
+        "thread_id": thread_id,
+        "project_id": project_id,
+        "files_migrated": len(migrated_docs),
+        "message": gettext("Conversation added to the project."),
+    }
+
+
+@serialized_mutation
+def _move_conversation_documents(thread_id, user_id, project_id):
+    assign_conversation_to_project(thread_id, user_id, project_id)
     migrated_docs = migrate_thread_documents_to_project(thread_id, project_id)
     for doc in migrated_docs:
         if doc.get("path"):
@@ -311,10 +324,4 @@ async def add_conversation_to_project(thread_id: str, request: Request):
                 uploaded_by=user_id,
             )
 
-    return {
-        "success": True,
-        "thread_id": thread_id,
-        "project_id": project_id,
-        "files_migrated": len(migrated_docs),
-        "message": gettext("Conversation added to the project."),
-    }
+    return migrated_docs

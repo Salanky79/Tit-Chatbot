@@ -2,6 +2,8 @@
 
 import math
 import json
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 from unittest.mock import patch
 
@@ -21,7 +23,39 @@ def mock_upload_jobs(testcase, db=None):
     testcase.enterContext(patch.object(upload_jobs, "get_collection", side_effect=db.get_collection))
     upload_jobs.ensure_upload_indexes.cache_clear()
     testcase.addCleanup(upload_jobs.ensure_upload_indexes.cache_clear)
+    mock_upload_dispatch(testcase)
     return db
+
+
+def mock_upload_dispatch(testcase):
+    """Exercise the actual task entry point with a local executor, without Redis."""
+    from api import documents as api
+    from services.documents import upload_jobs
+    from services.documents import upload_progress
+    testcase.enterContext(patch.object(upload_progress, "publish_progress"))
+    from services.documents.upload_tasks import ingest_upload
+    executor = ThreadPoolExecutor(max_workers=3)
+    testcase.addCleanup(executor.shutdown, wait=True)
+    futures = {}
+
+    def send(job):
+        if job["status"] == "queued" and job["celery_task_id"] not in futures:
+            futures[job["celery_task_id"]] = executor.submit(
+                ingest_upload.apply, args=[job["document_id"]], task_id=job["celery_task_id"], throw=True)
+
+    async def wait(job):
+        future = futures.get(job["celery_task_id"])
+        if future:
+            await asyncio.shield(asyncio.wrap_future(future))
+        current = upload_jobs.get_upload(job["document_id"])
+        if not current or not current.get("result"):
+            from services.documents.upload_dispatcher import QueueUnavailable
+            raise QueueUnavailable("Upload is still running or was deleted.")
+        return current["result"]
+
+    testcase.enterContext(patch.object(api, "send_upload", side_effect=send))
+    testcase.enterContext(patch.object(api, "wait_upload", side_effect=wait))
+    return futures
 
 
 async def collect_upload(request):

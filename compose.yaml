@@ -1,0 +1,69 @@
+name: tit-chatbot
+
+x-application: &application
+  build: .
+  image: tit-chatbot:local
+  env_file: .env
+  environment: &application-environment
+    CELERY_BROKER_URL: redis://redis:6379/0
+    CELERY_RESULT_BACKEND: redis://redis:6379/1
+    CHROMA_HOST: chroma
+    CHROMA_PORT: "8000"
+    UPLOAD_DIR: uploads
+    RAG_MUTATION_LOCK: /app/data/rag-mutation.lock
+    EMBEDDING_CACHE_DIR: /app/.cache/huggingface/hub
+    TESSDATA_PREFIX: /usr/share/tesseract-ocr/5/tessdata
+    RAG_UPLOAD_CONCURRENCY: ${RAG_UPLOAD_CONCURRENCY:-1}
+  volumes:
+    - ./uploads:/app/uploads
+    - ./data:/app/data
+    - ./.cache/huggingface:/app/.cache/huggingface
+  restart: unless-stopped
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: [redis-server, --appendonly, "yes", --appendfsync, everysec]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  chroma:
+    image: chromadb/chroma:1.5.9
+    volumes:
+      - ./chroma_server_data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+
+  worker:
+    <<: *application
+    command: [celery, -A, services.documents.celery_app:celery_app, worker,
+              --loglevel=INFO, --pool=prefork, "--queues=uploads,maintenance",
+              --beat, --schedule=/app/data/celerybeat-schedule]
+    depends_on:
+      redis:
+        condition: service_healthy
+      chroma:
+        condition: service_started
+    stop_grace_period: 2m
+
+  api:
+    <<: *application
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+      chroma:
+        condition: service_started
+
+volumes:
+  redis_data:

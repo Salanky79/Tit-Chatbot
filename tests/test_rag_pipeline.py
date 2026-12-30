@@ -73,15 +73,15 @@ class RagPipelineTests(unittest.TestCase):
             rag.complete_document_summary("doc", "wrong user", "thread", "binh", replace_ready=True)
 
     def test_failed_vector_write_rolls_back_partial_rows(self):
-        original = self.store.add_documents
-        def partial(documents):
-            original(documents)
+        original = self.store._collection.upsert
+        def partial(**kwargs):
+            original(**kwargs)
             raise RuntimeError("vector write failed")
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "file.txt"
             path.write_text("source", encoding="utf-8")
             with patch.object(rag, "summarize_documents", return_value=SummaryResult("summary")), \
-                    patch.object(self.store, "add_documents", side_effect=partial):
+                    patch.object(self.store._collection, "upsert", side_effect=partial):
                 with self.assertRaisesRegex(RuntimeError, "vector write failed"):
                     rag.add_document_to_rag(str(path), "thread", document_id="doc")
         self.assertEqual(self.store._collection.count(), 0)
@@ -246,12 +246,14 @@ class UploadPublicationTests(unittest.TestCase):
     def setUp(self):
         mock_upload_jobs(self)
         from api import documents as api
-        for patcher in (patch.object(rag, "delete_summary_jobs"), patch.object(api, "delete_summary_jobs")):
+        from services.documents import ingestion
+        for patcher in (patch.object(rag, "delete_summary_jobs"), patch.object(ingestion, "get_conversation", return_value={"user_id": "user", "project_id": ""})):
             patcher.start()
             self.addCleanup(patcher.stop)
 
     def test_editor_upload_is_published_after_project_registration(self):
         from api import documents as api
+        from services.documents import ingestion
         store = MemoryRagStore()
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(api.cfg, "UPLOAD_DIR", tmp), \
@@ -261,7 +263,8 @@ class UploadPublicationTests(unittest.TestCase):
                 patch.object(api, "get_membership", return_value={"role": "editor"}), \
                 patch.object(api, "can_edit_project", return_value=True), \
                 patch.object(api, "create_or_update_conversation"), \
-                patch.object(api, "register_project_file") as register, \
+                patch.object(ingestion, "get_conversation", return_value={"project_id": "p"}), \
+                patch.object(ingestion, "register_project_file") as register, \
                 patch.object(rag, "get_vectorstore", return_value=store), \
                 patch.object(rag, "summarize_documents", return_value=SummaryResult("one complete summary")):
             def check_pending(*args):
@@ -276,13 +279,14 @@ class UploadPublicationTests(unittest.TestCase):
 
     def test_publication_failure_keeps_pending_vectors_and_file_for_retry(self):
         from api import documents as api
+        from services.documents import ingestion
         store = MemoryRagStore()
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(api.cfg, "UPLOAD_DIR", tmp), \
                 patch.object(api, "get_current_user", return_value={"id": "user"}), \
                 patch.object(api, "get_conversation", return_value=None), \
                 patch.object(api, "create_or_update_conversation"), \
-                patch.object(api, "publish_document", side_effect=RuntimeError("publish failed")), \
+                patch.object(rag, "publish_document", side_effect=RuntimeError("publish failed")), \
                 patch.object(rag, "get_vectorstore", return_value=store), \
                 patch.object(rag, "summarize_documents", return_value=SummaryResult("summary")):
             response, result, _ = asyncio.run(collect_upload(api.upload_document(
@@ -294,10 +298,11 @@ class UploadPublicationTests(unittest.TestCase):
 
     def test_interrupted_indexing_retains_file_and_hides_pending_document(self):
         from api import documents as api
+        from services.documents import ingestion
         store = MemoryRagStore()
-        original = store.add_documents
-        def fail_after_write(documents):
-            original(documents)
+        original = store._collection.upsert
+        def fail_after_write(**kwargs):
+            original(**kwargs)
             raise RuntimeError("write failed")
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(api.cfg, "UPLOAD_DIR", tmp), \
@@ -305,7 +310,7 @@ class UploadPublicationTests(unittest.TestCase):
                 patch.object(api, "get_conversation", return_value=None), \
                 patch.object(api, "create_or_update_conversation"), \
                 patch.object(rag, "get_vectorstore", return_value=store), \
-                patch.object(store, "add_documents", side_effect=fail_after_write), \
+                patch.object(store._collection, "upsert", side_effect=fail_after_write), \
                 patch.object(rag, "discard_document_records", side_effect=RuntimeError("cleanup failed")), \
                 patch.object(rag, "summarize_documents", return_value=SummaryResult("summary")):
             response, result, _ = asyncio.run(collect_upload(api.upload_document(
@@ -317,6 +322,7 @@ class UploadPublicationTests(unittest.TestCase):
 
     def test_summary_failure_retains_upload_and_returns_failure(self):
         from api import documents as api
+        from services.documents import ingestion
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(api.cfg, "UPLOAD_DIR", tmp), \
                 patch.object(api, "get_current_user", return_value={"id": "user"}), \
@@ -331,6 +337,7 @@ class UploadPublicationTests(unittest.TestCase):
 
     def test_viewer_is_rejected_before_summary_or_disk_write(self):
         from api import documents as api
+        from services.documents import ingestion
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(api.cfg, "UPLOAD_DIR", tmp), \
                 patch.object(api, "get_current_user", return_value={"id": "viewer"}), \
@@ -338,7 +345,7 @@ class UploadPublicationTests(unittest.TestCase):
                 patch.object(api, "get_project", return_value={"id": "p"}), \
                 patch.object(api, "get_membership", return_value={"role": "viewer"}), \
                 patch.object(api, "can_edit_project", return_value=False), \
-                patch.object(api, "add_document_to_rag") as index:
+                patch.object(rag, "add_document_to_rag") as index:
             response = asyncio.run(api.upload_document(Mock(), UploadFile(filename="x.txt", file=io.BytesIO(b"source")),
                                                       "thread", "false", "p"))
             self.assertEqual(response.status_code, 403)

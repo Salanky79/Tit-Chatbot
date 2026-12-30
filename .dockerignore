@@ -1,0 +1,12 @@
+.git
+.env*
+.cache
+.venv
+__pycache__
+**/__pycache__
+*.pyc
+uploads
+data
+chroma_db*
+chroma_server_data
+evaluation/**/results

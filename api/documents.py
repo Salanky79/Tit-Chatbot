@@ -1,16 +1,11 @@
 from __future__ import annotations
 
-from services.localization.i18n import gettext
+from services.localization.i18n import gettext, get_ui_locale
 
 import config as cfg
-import asyncio
-import json
 import logging
-import os
 import uuid
-from collections.abc import AsyncIterator, Callable
 from pathlib import Path
-from typing import Any
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
@@ -18,7 +13,6 @@ from starlette.concurrency import run_in_threadpool
 
 from api.compat import AppValueProxy, app_callable
 from api.dependencies import (
-    add_document_to_rag,
     add_image_to_rag,
     create_or_update_conversation,
     get_conversation,
@@ -28,9 +22,11 @@ from api.dependencies import (
     _can_access_conversation,
 )
 from services.images.image_analysis import detect_image_format, read_image_file
-from services.documents.rag import RagCleanupError, discard_document_records, publish_document, get_image_record
-from services.documents.summary_jobs import delete_summary_jobs
+from services.documents.rag import discard_document_records, get_image_record
+from services.documents.upload_dispatcher import send_upload, wait_upload, QueueUnavailable
+from services.documents.mutations import serialized_mutation
 from services.documents import upload_jobs
+from services.documents.upload_progress import stream_upload
 from storage.projects import (
     can_edit_project, delete_project_file_record, get_membership, get_project, register_project_file,
 )
@@ -41,13 +37,7 @@ get_current_user = app_callable('get_current_user', get_current_user)
 get_conversation = app_callable('get_conversation', get_conversation)
 create_or_update_conversation = app_callable('create_or_update_conversation', create_or_update_conversation)
 add_image_to_rag = app_callable('add_image_to_rag', add_image_to_rag)
-add_document_to_rag = app_callable('add_document_to_rag', add_document_to_rag)
 logger = AppValueProxy("logger", logging.getLogger("app"))
-
-# Keep started uploads alive until commit/rollback, even if the browser disconnects.
-_upload_tasks: set[asyncio.Task] = set()
-_UPLOAD_HEARTBEAT_SECONDS = 15
-
 
 @router.get("/threads/{thread_id}/images/{document_id}")
 async def get_image_file(thread_id: str, document_id: str, request: Request, download: bool = False):
@@ -85,9 +75,13 @@ def _looks_like_image(contents: bytes, suffix: str) -> bool:
     return suffix.lower() in SUPPORTED_IMAGE_TYPES and detect_image_format(contents) is not None
 
 
-# =============================================================================
-# 02. Upload: kiểm tra quyền, ghi file và lập chỉ mục
-# =============================================================================
+"""
+Worker chạy RAG
+→ write_progress("extracting")
+→ ghi sự kiện vào Redis
+→ FastAPI xread() nhận sự kiện
+→ yield SSE về trình duyệt
+"""
 
 @router.post("/upload")
 async def upload_document(
@@ -97,7 +91,7 @@ async def upload_document(
     is_temporary: str = Form(default="false"),
     project_id: str = Form(default=""),
 ):
-    """Validate access, then stream upload stages and one terminal result."""
+    """Authorize a durable upload and stream worker progress when requested."""
     try:
         filename = Path(file.filename or "uploaded_file").name
         suffix = Path(filename).suffix.lower()
@@ -156,246 +150,86 @@ async def upload_document(
             is_temp_bool = True
 
         if suffix in cfg.DOCUMENT_EXTENSIONS:
-            await run_in_threadpool(
-                create_or_update_conversation, thread_id, "Uploaded document", user_id=user_id,
-                is_temporary=is_temp_bool, project_id=project_id or None,
-            )
-            conv = await run_in_threadpool(get_conversation, thread_id)
             context = {"user_id": user_id, "thread_id": thread_id, "project_id": project_id,
-                       "is_temporary": is_temp_bool}
-            if isinstance(conv, dict) and conv.get("expires_at"):
-                context["expires_at"] = conv["expires_at"]
-            digest = await run_in_threadpool(upload_jobs.content_digest, contents)
+                       "is_temporary": is_temp_bool, "ui_locale": get_ui_locale()}
+            job = await run_in_threadpool(_prepare_document, context, filename, contents, request, bool(conv))
+            del contents # API không cần giữ biến chứa byte của file nữa, vì file nguồn đã được lưu xuống ổ đĩa.
+            if job.get("result"):
+                return JSONResponse(job["result"])
+            try:
+                # B1: API gửi tác vụ cho worker
+                await run_in_threadpool(send_upload, job)
 
-            # tìm xem có tồn tại job cũ ko
-            job = await run_in_threadpool(upload_jobs.open_upload, context, filename, digest)
-            if job["status"] == "completed":
-                stream = rag_generator(cached_result=job["result"])
-            else:
-                # claim_upload => tạo leash (queued or interrupted) => thay đổi status db
-                owned = await run_in_threadpool(upload_jobs.claim_upload, job["document_id"], retry=True)
-                if owned is None:
-                    return JSONResponse({"success": False, "message": gettext(
-                        "This file is already being processed. Please wait before uploading it again.")}, status_code=409)
-                stream = rag_generator(
-                    file_path=job["file_path"], contents=contents, filename=filename,
-                    suffix=suffix, file_id=job["document_id"], thread_id=thread_id,
-                    user_id=user_id, is_temporary=is_temp_bool, project_id=project_id, job=owned,
-                )
-            return StreamingResponse(
-                stream, media_type="text/event-stream",
-                headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
-            )
+                # B2: API kiểm tra trình duyệt có yêu cầu SSE không
+                if "text/event-stream" in str(request.headers.get("accept", "")):
 
-        return StreamingResponse(
-            rag_generator(
-                file_path=file_path, contents=contents, filename=filename,
-                suffix=suffix, file_id=file_id, thread_id=thread_id,
-                user_id=user_id, is_temporary=is_temp_bool, project_id=project_id,
-            ),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
-        )
+                    # B3: API trả một response dạng luồng
+                    return StreamingResponse(stream_upload(job), media_type="text/event-stream",
+                                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+                result = await wait_upload(job)
+            except QueueUnavailable:
+                return JSONResponse({"success": True, "status": "accepted", "document_id": job["document_id"],
+                                     "message": gettext("Upload accepted. Send the same file again to retrieve the result.")},
+                                    status_code=202)
+            return JSONResponse(result)
+
+        result = await run_in_threadpool(_store_image, file_path, contents, filename, file_id,
+                                         thread_id, user_id, is_temp_bool, project_id)
+        return JSONResponse(result)
+    except QueueUnavailable as exc:
+        return JSONResponse({"success": False, "message": str(exc)}, status_code=503)
+    except PermissionError as exc:
+        return JSONResponse({"success": False, "message": str(exc)}, status_code=403)
+    except LookupError as exc:
+        return JSONResponse({"success": False, "message": str(exc)}, status_code=404)
     except Exception as exc:
+        logger.exception("Could not receive upload")
         return JSONResponse({"success": False, "message": str(exc)}, status_code=500)
 
 
-async def rag_generator(**upload: Any) -> AsyncIterator[str]: # hàm sẽ phát ra các chuỗi bằng yield
-    """Bridge the existing blocking pipeline to this request's SSE connection."""
-    cached = upload.pop("cached_result", None)
-    if cached is not None:
-        yield f"data: {json.dumps({'result': cached}, ensure_ascii=False)}\n\n"
-        return
-    job = upload.pop("job", None)
-    events: asyncio.Queue[dict] = asyncio.Queue()
-    loop = asyncio.get_running_loop() # lấy event loop đang phục vụ request này
-    connected = True # Cho phép/ngừng thêm event khi generator còn hoạt động hoặc đã đóng
+@serialized_mutation
+def _prepare_document(context, filename, contents, request, existed):
+    user = get_current_user(request)
+    if str(user["id"] if user else "") != str(context["user_id"] or ""):
+        raise PermissionError(gettext("You cannot access this conversation."))
+    if context["project_id"] and (not get_project(context["project_id"])
+                                   or not can_edit_project(context["project_id"], context["user_id"])):
+        raise PermissionError(gettext("Project edit permission required to upload files."))
+    current = get_conversation(context["thread_id"])
+    if existed and not current:
+        raise LookupError(gettext("The conversation does not exist."))
+    if current and (not _can_access_conversation(current, user)
+                    or str(current.get("project_id") or "") != context["project_id"]):
+        raise PermissionError(gettext("You cannot access this conversation."))
 
-    def enqueue(event: dict) -> None:
-        if connected:
-            events.put_nowait(event) # thêm sự kiện vào queue mà ko cần await
+    # tạo hoặc cập nhật cuộc chat cho upload
+    create_or_update_conversation(context["thread_id"], "Uploaded document", user_id=context["user_id"],
+                                  is_temporary=context["is_temporary"], project_id=context["project_id"] or None)
+    current = get_conversation(context["thread_id"])
+    if isinstance(current, dict) and current.get("expires_at"):
+        context["expires_at"] = current["expires_at"]
 
-    def write_progress(stage: str) -> None: # đưa tên stage thành event tiến trình
-        if job:
-            upload_jobs.assert_owner(job)
-        try:
-            # công việc RAG chạy trong worker thread, còn asyncio.Queue được sử dụng trong event loop.
-            # => chuyển báo cáo stage từ worker thread sang event loop bằng call_soon_threadsafe để tránh lỗi.
-            loop.call_soon_threadsafe(enqueue, {
-                "stage": stage,
-                "percent": cfg.RAG_UPLOAD_STAGE_PERCENT[stage],
-            })
-        except RuntimeError:
-            pass  # The server loop may already be closed during shutdown.
+    # Gọi hàm chuẩn bị file và job, rồi trả kết quả
+    return upload_jobs.submit_upload(context, filename, contents)
 
-    async def process() -> None:
-        async def renew_lease() -> None:
-            while True:
-                await asyncio.sleep(_UPLOAD_HEARTBEAT_SECONDS)
-                await run_in_threadpool(upload_jobs.renew_upload, job)
 
-        pulse = asyncio.create_task(renew_lease()) if job else None
-        try: # chạy _run_rag_upload trong thread pool để tránh blocking event loop chính
-             # khi cần báo bước đang chạy => gọi write_progress để gửi sự kiện về cho client
-            result = await run_in_threadpool(
-                _run_rag_upload, **upload, on_stage=write_progress, upload_job=job,
-            )
-            if result.get("status") == "completed":
-                result["percent"] = 100
-            if job:
-                await run_in_threadpool(upload_jobs.finish_upload, job, result)
-        except upload_jobs.UploadOwnershipLost:
-            result = {"success": False, "status": "error", "message": gettext("Upload failed.")}
-        except Exception:
-            logger.exception("Could not run upload %s", upload["file_id"])
-            result = {"success": False, "status": "error", "message": gettext("Upload failed.")}
-        finally:
-            if pulse:
-                pulse.cancel()
-                await asyncio.gather(pulse, return_exceptions=True)
-        enqueue({"result": result})
-
-    task = asyncio.create_task(process()) # bắt đầu công việc upload - task
-    _upload_tasks.add(task) # cho vào tập hợp _upload_tasks để quản lý các task đang chạy
-    task.add_done_callback(_upload_tasks.discard) # khi task hoàn thành, loại bỏ nó khỏi tập hợp _upload_tasks
+@serialized_mutation
+def _store_image(file_path, contents, filename, document_id, thread_id, user_id, temporary, project_id):
+    path = Path(file_path)
+    upload_jobs.save_file(path, contents)
     try:
-        while True:
-            try:
-                # đọc queue events
-                event = await asyncio.wait_for(events.get(), timeout=_UPLOAD_HEARTBEAT_SECONDS)
-            except TimeoutError:
-                yield ": keep-alive\n\n"
-                continue
-            # dòng phát sự kiện SSE theo định dạng "data: <json>\n\n"
-            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-            if "result" in event:
-                break
-    finally:
-        connected = False
-
-
-def _run_rag_upload(
-    *, file_path: str, contents: bytes, filename: str, suffix: str, file_id: str,
-    thread_id: str, user_id: str | None, is_temporary: bool, project_id: str,
-    on_stage: Callable[[str], None],
-    upload_job: dict | None = None,
-) -> dict:
-    """Save, index and publish one upload, preserving partial results and rollback."""
-    written_to_disk = False
-    indexed = False
-    registered = False
-    try:
-        on_stage("saving")
-        if upload_job is not None:
-            temporary_path = Path(f"{file_path}.{uuid.uuid4().hex}.tmp")
-            try:
-                with temporary_path.open("wb") as f:
-                    f.write(contents)
-                    f.flush()
-                    os.fsync(f.fileno())
-                upload_jobs.assert_owner(upload_job)
-                temporary_path.replace(file_path)
-                written_to_disk = True
-            finally:
-                temporary_path.unlink(missing_ok=True)
-        else:
-            with open(file_path, "wb") as f:
-                written_to_disk = True
-                f.write(contents)
-
-        if suffix in SUPPORTED_IMAGE_TYPES:
-            # Dùng chung UUID của file lưu trên disk để liên kết metadata Chroma với file gốc.
-            on_stage("indexing")
-            result = add_image_to_rag(
-                file_path,
-                thread_id,
-                filename,
-                user_id=user_id,
-                document_id=file_id,
-                project_id=project_id or None,
-            )
-            indexed = True
-            create_or_update_conversation(
-                thread_id, "Uploaded document", user_id=user_id,
-                is_temporary=is_temporary, project_id=project_id or None,
-            )
-            if project_id:
-                on_stage("registering")
-                register_project_file(project_id, file_id, thread_id, filename, file_path, "image", user_id)
-                registered = True
-            return {
-                "success": True, "status": "completed", "document_id": file_id,
-                "source": result["filename"],
-                "message": gettext("Uploaded image %(filename)s. You can now ask questions about it.") % {"filename": result["filename"]},
-            }
-
-        # An upload job reuses its ID; distinct uploads still have independent chunks.
-        # The existing summary job needs the conversation's scope and TTL first.
-        if upload_job is None:
-            create_or_update_conversation(
-                thread_id, "Uploaded document", user_id=user_id,
-                is_temporary=is_temporary, project_id=project_id or None,
-            )
-        result = add_document_to_rag(
-            file_path=file_path,
-            thread_id=thread_id,
-            user_id=user_id,
-            document_id=file_id,
-            project_id=project_id or None,
-            publish=False,
-            on_stage=on_stage,
-            job_context={
-                "user_id": str(user_id or ""), "thread_id": thread_id,
-                "project_id": project_id, "document_id": file_id,
-            },
-            upload_job=upload_job,
-        )
-        indexed = True
+        result = add_image_to_rag(file_path, thread_id, filename, user_id=user_id,
+                                  document_id=document_id, project_id=project_id or None)
+        create_or_update_conversation(thread_id, "Uploaded document", user_id=user_id,
+                                      is_temporary=temporary, project_id=project_id or None)
         if project_id:
-            if upload_job is not None:
-                upload_jobs.assert_owner(upload_job)
-            on_stage("registering")
-            register_project_file(project_id, file_id, thread_id, filename, file_path, suffix.lstrip("."), user_id)
-            registered = True
-        if result.get("summary_status", "completed") == "partial":
-            return {
-                "success": True, "status": "partial", "source": result["filename"],
-                "document_id": file_id,
-                "message": result["summary_text"] + "\n\n" + gettext(
-                    "Request a summary of this file again to continue; you do not need to upload it again."),
-            }
-
-        on_stage("publishing")
-        if upload_job is not None:
-            upload_jobs.assert_owner(upload_job)
-        publish_document(file_id)
-
-        return {
-            "success": True, "status": "completed",
-            "source": result["filename"],
-            "document_id": file_id,
-            "message": gettext("Uploaded %(filename)s. Chunks created: %(count)s.") % {"filename": result["filename"], "count": result["chunks"]}
-        }
-
-    except Exception as e:
-        if upload_job is not None:
-            if isinstance(e, upload_jobs.UploadOwnershipLost):
-                raise
-            return {"success": False, "status": "error", "document_id": file_id, "message": str(e)}
-        retain_file = isinstance(e, RagCleanupError)
-        if indexed:
-            try:
-                discard_document_records(file_id)
-                if suffix in cfg.DOCUMENT_EXTENSIONS:
-                    delete_summary_jobs({"document_id": file_id})
-                if registered:
-                    delete_project_file_record(project_id, file_id)
-            except Exception:
-                retain_file = True
-                logger.exception("Could not roll back uploaded document %s", file_id)
-        if written_to_disk and file_path and not retain_file:
-            try:
-                Path(file_path).unlink(missing_ok=True)
-            except OSError:
-                pass
-        return {"success": False, "status": "error", "document_id": file_id, "message": str(e)}
+            register_project_file(project_id, document_id, thread_id, filename, file_path, "image", user_id)
+    except Exception:
+        # A timed-out RPC may already have written the image. Confirm cleanup first.
+        discard_document_records(document_id)
+        if project_id:
+            delete_project_file_record(project_id, document_id)
+        path.unlink(missing_ok=True)
+        raise
+    return {"success": True, "status": "completed", "document_id": document_id, "source": result["filename"],
+            "message": gettext("Uploaded image %(filename)s. You can now ask questions about it.") % {"filename": filename}}

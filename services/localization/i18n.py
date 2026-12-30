@@ -1,6 +1,7 @@
 """Chọn ngôn ngữ giao diện và tra bộ bản dịch theo từng request."""
 
 from contextvars import ContextVar
+from contextlib import contextmanager
 from functools import lru_cache
 from gettext import NullTranslations
 from io import BytesIO
@@ -21,6 +22,16 @@ _ui_locale: ContextVar[str] = ContextVar("ui_locale", default=cfg.DEFAULT_UI_LOC
 def get_ui_locale() -> str:
     """Lấy mã ngôn ngữ giao diện hiện tại của request (hoặc mặc định nếu ngoài request)."""
     return _ui_locale.get()
+
+
+@contextmanager
+def use_ui_locale(locale: str | None):
+    """Carry the submitting request's locale into a background task."""
+    token = _ui_locale.set(resolve_ui_locale(locale))
+    try:
+        yield
+    finally:
+        _ui_locale.reset(token)
 
 
 def resolve_ui_locale(choice: str | None, accept_language: str = "") -> str:

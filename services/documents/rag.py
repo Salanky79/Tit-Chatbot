@@ -22,6 +22,7 @@ from bson import ObjectId
 from services.documents.summary_jobs import delete_summary_jobs
 from services.documents.summarization import summarize_documents, _invoke_groups_parallel
 from services.documents import upload_jobs
+from services.documents.mutations import mutation_lock, serialized_mutation
 from services.llm.rag_embeddings import get_embeddings
 from services.documents.rag_helpers import (
     _base_metadata, _content_record_count, _file_type, _group_evidence,
@@ -35,8 +36,7 @@ from utils.token_utils import estimate_tokens
 from langchain_core.documents import Document
 
 
-Path(cfg.UPLOAD_DIR).mkdir(exist_ok=True)
-Path(cfg.CHROMA_DIR).mkdir(exist_ok=True)
+Path(cfg.UPLOAD_DIR).mkdir(exist_ok=True, parents=True)
 
 
 _vectorstore = None
@@ -49,10 +49,14 @@ def get_vectorstore() -> Any:
     with _store_lock:
         if _vectorstore is None:
             from langchain_chroma import Chroma
+            options = {"persist_directory": cfg.CHROMA_DIR}
+            if cfg.CHROMA_HOST:
+                import chromadb
+                options = {"client": chromadb.HttpClient(host=cfg.CHROMA_HOST, port=cfg.CHROMA_PORT)}
             _vectorstore = Chroma(
                 collection_name=cfg.CHROMA_COLLECTION,
                 embedding_function=get_embeddings(),
-                persist_directory=cfg.CHROMA_DIR
+                **options,
             )
     return _vectorstore
 
@@ -70,11 +74,14 @@ class RagCleanupError(RuntimeError):
     """A failed write could not be rolled back; retain the file for cleanup."""
 
 
+@serialized_mutation
 def discard_document_records(document_id: str) -> None:
     """Remove only one upload's vector records, without touching its file."""
     get_vectorstore()._collection.delete(where={"document_id": document_id})
 
 
+@serialized_mutation
+# đánh dấu tài liệu trong Chroma là sẵn sàng sử dụng để hỏi đáp.
 def publish_document(document_id: str) -> None:
     """Publish one summary only after its chunks and external metadata are saved."""
     collection = get_vectorstore()._collection
@@ -136,8 +143,26 @@ def add_document_to_rag(
         write_progress("indexing")
         store = get_vectorstore()
         records = [*chunks, summary_doc]
+        record_ids = [f"{document_id}:chunk:{index}" for index in range(len(chunks))]
+        record_ids.append(f"{document_id}:summary")
+        with mutation_lock():
+            if upload_job is not None:
+                from services.documents.ingestion import assert_upload_scope
+                assert_upload_scope(upload_job)
+            previous = store._collection.get(where={"document_id": document_id}, include=[])
+            obsolete = set(previous["ids"]) - set(record_ids)
+            if obsolete:
+                store._collection.delete(ids=list(obsolete))
         for start in range(0, len(records), cfg.RAG_SCAN_BATCH_SIZE):
-            store.add_documents(records[start:start + cfg.RAG_SCAN_BATCH_SIZE])
+            batch = records[start:start + cfg.RAG_SCAN_BATCH_SIZE]
+            texts = [document.page_content for document in batch]
+            embeddings = store.embeddings.embed_documents(texts)
+            with mutation_lock():
+                if upload_job is not None:
+                    assert_upload_scope(upload_job)
+                store._collection.upsert(ids=record_ids[start:start + cfg.RAG_SCAN_BATCH_SIZE],
+                                         documents=texts, embeddings=embeddings,
+                                         metadatas=[document.metadata for document in batch])
         if publish and summary.status == "completed":
             write_progress("publishing")
             publish_document(document_id)
@@ -302,6 +327,7 @@ def get_document_chunks(
     return docs
 
 
+@serialized_mutation
 def complete_document_summary(document_id: str, text: str, thread_id: str,
                               user_id: str | None = None, project_id: str | None = None,
                                current_chat_only: bool = False, *, replace_ready: bool = False) -> None:
@@ -387,6 +413,7 @@ def prepare_rag_context(query: str, documents: list[Document], model_name: str |
         level += 1
 
 
+@serialized_mutation
 def add_image_to_rag(
     file_path: str,
     thread_id: str,
@@ -456,6 +483,7 @@ def list_admin_documents() -> list[dict[str, Any]]:
     )
 
 
+@serialized_mutation
 def delete_user_documents(user_id: str) -> dict[str, int]:
     """Xóa chunks Chroma và file tải lên thuộc về một user.
 
@@ -466,9 +494,8 @@ def delete_user_documents(user_id: str) -> dict[str, int]:
         raise ValueError("ID người dùng không hợp lệ.")
 
     user_filter = {"user_id": str(ObjectId(user_id))}
-    pending_paths = upload_jobs.delete_upload_jobs({**user_filter, "project_id": ""})
-    # Shared project files survive account deletion; the deleted user's operation records do not.
-    upload_jobs.delete_upload_jobs(user_filter)
+    revoked = upload_jobs.revoke_uploads(user_filter)
+    pending_paths = {row["file_path"] for row in revoked if not row.get("project_id")}
     collection = get_vectorstore()._collection
     result = collection.get(where=user_filter, include=["metadatas"])
     metadatas = result.get("metadatas") or []
@@ -495,16 +522,19 @@ def delete_user_documents(user_id: str) -> dict[str, int]:
     if personal_ids:
         collection.delete(ids=personal_ids)
     delete_summary_jobs({"context.user_id": user_filter["user_id"], "context.project_id": None})
+    upload_jobs.finish_revoked_uploads(revoked)
     return {"chunks_deleted": chunk_count, "files_deleted": deleted_files}
 
 
+@serialized_mutation
 def delete_thread_documents(thread_id: str) -> dict[str, int]:
     """Xóa chunks Chroma và file tải lên gắn với một thread_id cụ thể."""
     if not thread_id:
         return {"chunks_deleted": 0, "files_deleted": 0}
 
     thread_filter = {"thread_id": str(thread_id)}
-    pending_paths = upload_jobs.delete_upload_jobs(thread_filter)
+    revoked = upload_jobs.revoke_uploads(thread_filter)
+    pending_paths = {row["file_path"] for row in revoked}
     delete_summary_jobs({"context.thread_id": str(thread_id)})
     collection = get_vectorstore()._collection
     result = collection.get(where=thread_filter, include=["metadatas"])
@@ -516,7 +546,9 @@ def delete_thread_documents(thread_id: str) -> dict[str, int]:
         if file_path:
             file_paths.add(str(file_path))
 
-    deleted_files, _ = _unlink_upload_paths(file_paths)
+    deleted_files, failed_paths = _unlink_upload_paths(file_paths)
+    if failed_paths:
+        raise RuntimeError("Could not delete uploaded files; retained records for cleanup.")
 
     chunk_count = _content_record_count(metadatas)
     if result.get("ids"):
@@ -524,15 +556,18 @@ def delete_thread_documents(thread_id: str) -> dict[str, int]:
         delete_summary_jobs({"document_id": {"$in": list(document_ids)}})
         collection.delete(where=thread_filter)
 
+    upload_jobs.finish_revoked_uploads(revoked)
     return {"chunks_deleted": chunk_count, "files_deleted": deleted_files}
 
 
+@serialized_mutation
 def delete_project_document(project_id: str, document_id: str) -> dict[str, int]:
     """Xóa một file Project cùng các vector chunks của file đó."""
     if not project_id or not document_id:
         return {"chunks_deleted": 0, "files_deleted": 0}
     where_filter = {"$and": [{"project_id": str(project_id)}, {"document_id": str(document_id)}]}
-    pending_paths = upload_jobs.delete_upload_jobs({"project_id": str(project_id), "document_id": str(document_id)})
+    revoked = upload_jobs.revoke_uploads({"project_id": str(project_id), "document_id": str(document_id)})
+    pending_paths = {row["file_path"] for row in revoked}
     collection = get_vectorstore()._collection
     result = collection.get(where=where_filter, include=["metadatas"])
     metadatas = result.get("metadatas") or []
@@ -548,15 +583,18 @@ def delete_project_document(project_id: str, document_id: str) -> dict[str, int]
     delete_summary_jobs({"document_id": document_id, "context.project_id": str(project_id)})
     if result.get("ids"):
         collection.delete(where=where_filter)
+    upload_jobs.finish_revoked_uploads(revoked)
     return {"chunks_deleted": chunk_count, "files_deleted": deleted_files}
 
 
+@serialized_mutation
 def delete_project_documents(project_id: str) -> dict[str, int]:
     """Xóa toàn bộ file và vector chunks thuộc một Project."""
     if not project_id:
         return {"chunks_deleted": 0, "files_deleted": 0}
     where_filter = {"project_id": str(project_id)}
-    pending_paths = upload_jobs.delete_upload_jobs(where_filter)
+    revoked = upload_jobs.revoke_uploads(where_filter)
+    pending_paths = {row["file_path"] for row in revoked}
     collection = get_vectorstore()._collection
     result = collection.get(where=where_filter, include=["metadatas"])
     metadatas = result.get("metadatas") or []
@@ -565,90 +603,41 @@ def delete_project_documents(project_id: str) -> dict[str, int]:
         for metadata in metadatas if metadata and metadata.get("file_path")
     }
     paths.update(pending_paths)
-    deleted_files, _ = _unlink_upload_paths(paths)
+    deleted_files, failed_paths = _unlink_upload_paths(paths)
+    if failed_paths:
+        raise RuntimeError("Could not delete project files; retained records for cleanup.")
     chunk_count = _content_record_count(metadatas)
     delete_summary_jobs({"context.project_id": str(project_id)})
     if result.get("ids"):
         collection.delete(where=where_filter)
+    upload_jobs.finish_revoked_uploads(revoked)
     return {"chunks_deleted": chunk_count, "files_deleted": deleted_files}
 
 
+@serialized_mutation
 def delete_admin_document(document_key: str) -> bool:
-    """Xóa tài liệu bằng metadata filter mà không tải toàn collection vào Python.
-
-    ``document_key`` là ``document_id`` được gắn lên mọi chunk của lần upload.
-    Hàm chỉ đọc metadata của tối đa một chunk để lấy đường dẫn file, sau đó yêu
-    cầu Chroma xóa tất cả chunks khớp ID. Vì vậy lượng dữ liệu trả về Python
-    không tăng theo kích thước của toàn collection.
-
-    File vật lý chỉ bị xóa nếu metadata có đường dẫn và đường dẫn sau khi
-    resolve vẫn nằm dưới thư mục ``uploads``.
-
-    Returns:
-        ``True`` nếu tìm thấy tài liệu và gửi yêu cầu xóa chunks; ``False`` nếu
-        không có chunk nào mang ``document_key``.
-
-    Lưu ý: file system và Chroma không hỗ trợ một transaction chung. Vì file
-    được xóa trước, lỗi xảy ra trong bước xóa Chroma có thể để lại chunks mồ côi.
-    """
+    """Revoke an upload first, retaining its identity if cleanup needs retrying."""
     collection = get_vectorstore()._collection
     where_filter = {"document_id": document_key}
-
-    # Lấy duy nhất một metadata record: mọi chunk cùng upload chia sẻ file_path.
-    # get() luôn trả IDs; nếu không có ID thì document_key không tồn tại trong Chroma.
-    result = collection.get(
-        where=where_filter,
-        limit=1,
-        include=["metadatas"],
-    )
-    if not result.get("ids"):
-        pending = upload_jobs.get_upload(document_key)
-        if pending:
-            paths = upload_jobs.delete_upload_jobs({"document_id": document_key})
-            delete_summary_jobs({"document_id": document_key})
-            _unlink_upload_paths(paths)
-            return True
+    result = collection.get(where=where_filter, limit=1, include=["metadatas"])
+    revoked = upload_jobs.revoke_uploads(where_filter)
+    if not result.get("ids") and not revoked:
         return False
-
-    metadata_list = result.get("metadatas") or []
-    metadata = metadata_list[0] if metadata_list else None
-    file_path = (metadata or {}).get("file_path")
-    if file_path:
-        # Resolve cả hai phía để chặn đường dẫn kiểu ../uploads hoặc symlink
-        # thoát khỏi thư mục upload; chỉ file nằm trong uploads mới được unlink.
-        upload_root = Path(cfg.UPLOAD_DIR).resolve()
-        candidate = Path(file_path).resolve()
-        if candidate.is_relative_to(upload_root) and candidate.is_file():
-            try:
-                candidate.unlink()
-            except OSError as exc:
-                # Trên Windows, nếu file đang bị tiến trình khác giữ handle (file lock / WinError 32),
-                # thử kích hoạt thu gom rác (garbage collection) và thử lại 1 lần nữa.
-                import gc
-                gc.collect()
-                try:
-                    candidate.unlink()
-                except OSError as retry_exc:
-                    logger.warning(
-                        "Không thể xóa file vật lý trên đĩa (%s) do Windows file lock: %s. "
-                        "Vẫn tiếp tục xóa vector chunks trong ChromaDB.",
-                        candidate,
-                        retry_exc,
-                    )
-
-    # Xóa tất cả chunks theo metadata ngay trong Chroma, không tải danh sách IDs về app.
-    upload_jobs.delete_upload_jobs({"document_id": document_key})
+    paths = {row["file_path"] for row in revoked}
+    paths.update(str(meta["file_path"]) for meta in result.get("metadatas") or []
+                 if meta and meta.get("file_path"))
+    _, failed = _unlink_upload_paths(paths)
+    if failed:
+        raise RuntimeError("Could not delete uploaded file; retained records for cleanup.")
     delete_summary_jobs({"document_id": document_key})
     collection.delete(where=where_filter)
-    # Đồng bộ xóa metadata trong project_files nếu tài liệu này thuộc một Project.
-    try:
-        from storage.mongo_client import get_collection
-        get_collection("project_files").delete_many({"document_id": document_key})
-    except Exception as exc:
-        logger.warning("Could not remove project_files record for %s: %s", document_key, exc)
+    from storage.mongo_client import get_collection
+    get_collection("project_files").delete_many({"document_id": document_key})
+    upload_jobs.finish_revoked_uploads(revoked)
     return True
 
 
+@serialized_mutation
 def migrate_thread_documents_to_project(
     thread_id: str,
     project_id: str,
@@ -664,10 +653,12 @@ def migrate_thread_documents_to_project(
         return []
 
     jobs = upload_jobs.get_collection(upload_jobs.COLLECTION)
-    jobs.update_many({"thread_id": str(thread_id), "status": "running"}, {
-        "$set": {"status": "interrupted", "project_id": str(project_id)},
-        "$unset": {"worker_token": "", "lease_until": ""},
-    })
+    for job in jobs.find({"thread_id": str(thread_id), "status": {"$in": ["running", "queued"]}}):
+        jobs.update_one({"_id": job["_id"]}, {
+            "$set": {"status": "queued", "project_id": str(project_id), "result": None,
+                     "celery_task_id": str(uuid4()), "dispatched_at": None, "updated_at": upload_jobs.now()},
+            "$unset": {"worker_token": "", "lease_until": ""},
+        })
     jobs.update_many({"thread_id": str(thread_id)}, {"$set": {"project_id": str(project_id)}})
     collection = get_vectorstore()._collection
     result = collection.get(where={"thread_id": str(thread_id)}, include=["metadatas"])

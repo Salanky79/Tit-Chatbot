@@ -1,3 +1,5 @@
+> Ghi chép phiên bản trước khi chuyển sang Celery. Tiến trình SSE hiện nhận mốc từ Redis Streams của worker riêng và xác nhận kết quả trong job_reloading. Luồng, schema, retry, migration và kiểm thử hiện tại nằm trong [tài liệu Celery upload](celery-upload.md).
+
 # Chống upload tài liệu trùng
 
 ## Chính sách và luồng

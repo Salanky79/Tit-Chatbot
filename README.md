@@ -13,6 +13,10 @@ Hệ thống được thiết kế hướng tới khả năng tự chủ của A
 
 ---
 
+Upload tài liệu chạy bằng Celery worker riêng với Redis và Chroma server local. Chạy
+`docker compose up -d --build` sau migration dữ liệu cũ. API tiếp tục xử lý chat và
+truy vấn tài liệu. Xem [luồng upload, cấu hình, DB, migration và kiểm thử](research/celery-upload.md).
+
 ## Bản đồ code để đọc và bảo trì
 
 | Phần | Vị trí | Trách nhiệm |
@@ -217,15 +221,18 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Upload([Người dùng Upload File / Ảnh]) --> Endpoint["POST /upload (app.py)"]
+    Upload([Người dùng Upload File / Ảnh]) --> Endpoint["POST /api/upload (FastAPI)"]
     Endpoint --> CheckType{Kiểm tra đuôi file}
 
     CheckType -->|Ảnh: JPG, PNG, WEBP| ImageFlow["_looks_like_image & Kiểm tra <= 14MB"]
     ImageFlow --> SaveImg["Lưu vào uploads/ và gọi add_image_to_rag"]
-    SaveImg --> ChromaImg["Lưu Document vào ChromaDB (file_type: image)"]
+    SaveImg --> ChromaImg["Lưu Document vào ChromaDB server (file_type: image)"]
 
     CheckType -->|Tài liệu: PDF, DOCX, TXT, MD, PY, CSV| DocFlow["Lưu vào uploads/"]
-    DocFlow --> Dispatcher["_load_documents (rag_helpers.py)"]
+    DocFlow --> Job[MongoDB job_reloading]
+    Job --> Queue[Redis uploads]
+    Queue --> Worker[Celery worker]
+    Worker --> Dispatcher["_load_documents (rag_helpers.py)"]
     
     Dispatcher -->|PDF| PDFReader["_read_pdf (pypdf + PyMuPDF OCR fallback)"]
     Dispatcher -->|DOCX| DOCXReader["_read_docx (giữ nhãn cột bảng)"]
@@ -240,10 +247,13 @@ flowchart TD
     DOCXReader --> Splitter
     TextReader --> Splitter
 
-    Splitter --> Embeddings["HuggingFaceEmbeddings (BGE-M3, 1024 chiều, local CPU)"]
+    Splitter --> Summary[Summary and Mongo checkpoints]
+    Summary --> Embeddings["HuggingFaceEmbeddings (BGE-M3, 1024 chiều, local CPU)"]
     Embeddings --> ChromaDocs["Lưu vào ChromaDB kèm metadata (thread_id, page, source, index)"]
-    ChromaDocs --> Response["Trả SSE: stage và kết quả upload"]
+    ChromaDocs --> Response[SSE progress and final result / JSON fallback]
 ```
+
+
 
 ---
 
@@ -844,7 +854,7 @@ Tit-Chatbot/
   - **Nhiều tệp trong một lượt:** Chọn đồng thời nhiều ảnh/tài liệu, bỏ riêng từng tệp trước khi gửi. Frontend upload lần lượt bằng các request riêng và gửi một câu hỏi chung sau khi tất cả completed; lỗi/partial dừng lượt, giữ câu hỏi và các tệp đã hoàn tất. Xem [luồng và giới hạn nhiều tệp đính kèm](research/multi-file-attachments.md).
   - **Form Data:** `file` (File), `thread_id` (str).
   - **Xử lý:** Kiểm tra định dạng (PDF, DOCX, TXT, MD, PY, CSV, JPG, PNG, WEBP). Lưu file vào `uploads/`. Tự động gắn nhãn `user_id` vào metadata của vectorstore và bộ nhớ ảnh.
-  - **Phản hồi SSE:** báo bắt đầu từng stage bằng `{"stage": "summarizing", "percent": 30}`; mốc % lấy từ `config.RAG_UPLOAD_STAGE_PERCENT`. Frontend tăng % ước lượng giữa các mốc, hiển thị `≈`, theo `UPLOAD_PROGRESS_INTERVAL_MS`/`UPLOAD_PROGRESS_TIME_SECONDS`. Kết thúc bằng `{"result": {"success": true, "status": "completed", "percent": 100, ...}}`. Chỉ completed đạt 100%; partial/lỗi dừng timer và giữ % đang hiện, lỗi kiểm tra trước stream vẫn trả HTTP lỗi và JSON. Xem [cấu hình, contract và giới hạn upload](research/rag-upload-progress.md).
+  - Frontend nhận tiến trình SSE qua `Accept: text/event-stream`. Worker gửi mốc qua Redis Streams, API phát SSE và kết quả cuối. File đã completed trả JSON kết quả cũ. Client dùng JSON có thể nhận `202` khi còn chờ. Xem [luồng Celery, tiến trình, cấu hình, schema Mongo và migration](research/celery-upload.md).
 
 ### 9.4. Trò chuyện thời gian thực (SSE Stream)
 - **`POST /chat/stream`**:
@@ -994,7 +1004,7 @@ PDF_OCR_TRIGGER_CHARS=40
 
 ## 12. Automated tests
 
-Upload tài liệu dùng [chống trùng theo tên/nội dung file](research/upload-idempotency.md) để dùng lại ID và summary job khi người dùng gửi lại file.
+Upload tài liệu dùng [job và checkpoint trong luồng Celery](research/celery-upload.md) để dùng lại ID và kết quả khi người dùng gửi lại file.
 
 Run the focused regression suite with:
 

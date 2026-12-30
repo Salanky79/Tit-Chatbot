@@ -235,7 +235,7 @@ async def remove_project(project_id: str, request: Request):
     if not project or str(project.get("owner_id")) != str(user["id"]):
         return _error(gettext("Only the owner can delete this project."), 403)
     audience = await snapshot_project_audience(project_id)
-    result = delete_project(project_id, str(user["id"]))
+    result = await run_in_threadpool(delete_project, project_id, str(user["id"]))
     if result is None:
         return _error(gettext("Project not found."), 404)
     await publish_project_change(project_id, "deleted", audience=audience, include_invitees=True)
@@ -390,7 +390,7 @@ async def delete_project_file(project_id: str, document_id: str, request: Reques
         return _error(gettext("File not found."), 404)
     from services.documents.rag import delete_project_document
     try:
-        delete_project_document(project_id, document_id)
+        await run_in_threadpool(delete_project_document, project_id, document_id)
     except (OSError, RuntimeError) as exc:
         return _error(f"Could not delete the file from disk: {exc}", 500)
     upload_root = Path(cfg.UPLOAD_DIR).resolve()

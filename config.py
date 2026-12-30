@@ -46,7 +46,7 @@ SERVER_HOST = "0.0.0.0"
 SERVER_PORT = 8080
 TEMPLATES_DIR = "templates"
 STATIC_DIR = "static"
-UPLOAD_DIR = "uploads"
+UPLOAD_DIR = os.getenv("UPLOAD_DIR", "uploads")
 AVATAR_DIR = "uploads/avatars"
 MONGO_DATABASE = "tit_chatbot"
 CHECKPOINT_DATABASE = "tit_chatbot_checkpoints"
@@ -135,8 +135,23 @@ EMBEDDING_DEVICE = "cpu"
 EMBEDDING_CACHE_DIR = os.getenv("EMBEDDING_CACHE_DIR", str(PROJECT_DIR / ".cache" / "huggingface" / "hub"))
 EMBEDDING_BATCH_SIZE = _env_int("EMBEDDING_BATCH_SIZE", 2, 1)
 EMBEDDING_MAX_INPUT_TOKENS = 8192
-CHROMA_DIR = "chroma_db_hf"
-CHROMA_COLLECTION = "agentic_chatbot_docs_hf"
+CHROMA_DIR = os.getenv("CHROMA_DIR", "chroma_db_hf")
+CHROMA_HOST = os.getenv("CHROMA_HOST", "localhost")
+CHROMA_PORT = _env_int("CHROMA_PORT", 8000, 1)
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
+CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/1")
+UPLOAD_WAIT_SECONDS = _env_int("UPLOAD_WAIT_SECONDS", 120, 1)
+RAG_UPLOAD_CONCURRENCY = _env_int("RAG_UPLOAD_CONCURRENCY", 1, 1)
+UPLOAD_WAIT_THREADS = _env_int("UPLOAD_WAIT_THREADS", 8, 1)
+UPLOAD_RECOVERY_SECONDS = _env_int("UPLOAD_RECOVERY_SECONDS", 30, 5)
+RAG_UPLOAD_STAGE_PERCENT = {
+    "queued": 0, "saving": 0, "extracting": 10, "chunking": 25,
+    "summarizing": 30, "indexing": 75, "registering": 95, "publishing": 98,
+}
+UPLOAD_PROGRESS_INTERVAL_MS = 500
+UPLOAD_PROGRESS_TIME_SECONDS = 45
+RAG_MUTATION_LOCK = os.getenv("RAG_MUTATION_LOCK", str(PROJECT_DIR / "data" / "rag-mutation.lock"))
+CHROMA_COLLECTION = os.getenv("CHROMA_COLLECTION", "agentic_chatbot_docs_hf")
 DOCUMENT_EXTENSIONS = (".pdf", ".docx", ".txt", ".md", ".py", ".csv")
 TEXT_EXTENSIONS = (".txt", ".md", ".py", ".csv")
 RAG_CHUNK_CHARS = 900
@@ -144,18 +159,6 @@ RAG_OVERLAP_CHARS = 150
 RAG_DOCUMENT_THRESHOLD = _env_float("RAG_DOCUMENT_THRESHOLD", 0.45, -1.0, finite=True)
 RAG_CHUNK_THRESHOLD = _env_float("RAG_CHUNK_THRESHOLD", 0.50, -1.0, finite=True)
 RAG_SCAN_BATCH_SIZE = _env_int("RAG_SCAN_BATCH_SIZE", 256, 1)
-# Mốc % backend khi bắt đầu stage upload; frontend ước lượng giữa các mốc.
-RAG_UPLOAD_STAGE_PERCENT = {
-    "saving": 0, # lưu file vào thư mục uploads
-    "extracting": 10, # đọc file, lấy text, OCR nếu cần
-    "chunking": 25, # chia nội dung thành các chunk
-    "summarizing": 30, # tạo bản tóm tắt tài liệu
-    "indexing": 75, # dùng model embedding để tạo vector và lưu vào ChromaDB
-    "registering": 95, # nếu có project, đăng ký document_id vào project
-    "publishing": 98, # đánh dấu tài liệu sẵn sàng tìm kiếm
-}
-UPLOAD_PROGRESS_INTERVAL_MS = 500
-UPLOAD_PROGRESS_TIME_SECONDS = 45
 OCR_MIN_TEXT_CHARS = 40
 OCR_DPI = 300
 OCR_LANGUAGES = "vie+eng"

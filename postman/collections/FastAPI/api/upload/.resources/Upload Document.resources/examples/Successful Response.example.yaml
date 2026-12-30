@@ -27,5 +27,5 @@ response:
     Content-Type: application/json
   body:
     type: json
-    content: ""
+    content: '{"success":true,"status":"completed","document_id":"doc-123","source":"doc-123_report.txt","message":"Upload completed."}'
 order: 1000

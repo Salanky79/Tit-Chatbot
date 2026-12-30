@@ -106,15 +106,16 @@ class SummaryMongoTests(unittest.TestCase):
             first, second = pool.map(start, range(2))
         self.assertEqual(first[0], second[0])
         self.assertEqual(sum(row is not None for _, row in (first, second)), 1)
-        self.assertEqual(self.db.upload_jobs.count_documents({}), 1)
+        self.assertEqual(self.db.job_reloading.count_documents({}), 1)
 
     def test_expired_upload_lease_rejects_old_worker_commit(self):
         job = upload_jobs.open_upload(self.context, "report.txt", "same-bytes")
         old = upload_jobs.claim_upload(job["document_id"])
-        self.db.upload_jobs.update_one({"_id": job["_id"]}, {"$set": {
+        self.db.job_reloading.update_one({"_id": job["_id"]}, {"$set": {
             "lease_until": upload_jobs.now() - timedelta(seconds=1)}})
         new = upload_jobs.claim_upload(job["document_id"])
-        upload_jobs.finish_upload(old, {"status": "completed", "success": True})
+        with self.assertRaises(upload_jobs.UploadOwnershipLost):
+            upload_jobs.finish_upload(old, {"status": "completed", "success": True})
         self.assertEqual(upload_jobs.get_upload(job["document_id"])["worker_token"], new["worker_token"])
 
     def test_resume_four_groups_then_final_then_cached(self):
@@ -164,6 +165,8 @@ class SummaryMongoTests(unittest.TestCase):
 
 
     def test_upload_to_chat_stream(self):
+        from tests.rag_support import mock_upload_dispatch
+        mock_upload_dispatch(self)
         from chromadb import EphemeralClient
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
@@ -200,14 +203,15 @@ class SummaryMongoTests(unittest.TestCase):
             patch.object(chat, "get_current_user", return_value=None),
             patch.object(chat, "get_agent", return_value=graph.compile()),
             patch.object(summary, "_build_groq_llm", return_value=object()),
+            patch.object(summary.SummarySettings, "from_env", return_value=summary.SummarySettings(
+                input_tokens=1100, workers=1, stagger_seconds=0, framing_tokens=32)),
             patch.object(summary, "_invoke", side_effect=lambda llm, p, stage, n, **kw: f"{stage}-{n}") as invoke,
         ):
             Path("uploads").mkdir()
             upload = client.post("/upload", data={"thread_id": "web", "is_temporary": "true"},
                                  files={"file": ("report.txt", "Some facts in a report. " * 650)})
             self.assertEqual(upload.status_code, 200, upload.text)
-            events = [json.loads(line[5:]) for line in upload.text.splitlines() if line.startswith("data:")]
-            file = events[-1]["result"]
+            file = upload.json()
             payload = {"thread_id": "web", "message": "Summarize the report", "is_temporary": True,
                        "attachment_document_id": file["document_id"], "attachment_source": file["source"]}
             for attempt in range(2):

@@ -2,6 +2,7 @@
  * Các khối giữ nguyên thứ tự để bảo toàn cascade và thứ tự khởi tạo.
  */
 
+
     const uploadProgressSettings = JSON.parse(document.currentScript.dataset.uploadProgress);
 
     // === KHỐI 01: Tiện ích hiển thị và điều hướng sidebar ===
@@ -851,19 +852,22 @@
         }, uploadProgressSettings.intervalMs);
     }
 
-    function finishUploadProgress(progress, status, percent = progress.percent) {
+    function finishUploadProgress(progress, status) {
         clearInterval(progress.timer);
         progress.timer = null;
         progress.finished = true;
-        progress.percent = percent;
-        progress.wrapper.classList.add("upload-finished", `upload-${status}`);
-        progress.icon.className = status === "completed" ? "tool-check" : "upload-status-icon";
-        progress.icon.textContent = status === "completed" ? "✓" : status === "partial" ? "⏸" : "!";
-        const label = status === "completed" ? gettext("Upload completed.")
-            : status === "partial" ? gettext("Upload paused.") : gettext("Upload failed.");
-        const estimate = status === "completed" ? "" : "≈ ";
-        progress.text.title = status === "completed" ? "" : gettext("Estimated progress");
-        progress.text.textContent = Number.isFinite(percent) ? `${label} — ${estimate}${Math.floor(percent)}%` : label;
+        progress.wrapper.classList.add("upload-finished", 'upload-' + status);
+        const completed = status === "completed";
+        progress.icon.className = completed ? "tool-check" : "upload-status-icon";
+        progress.icon.textContent = completed ? "✓" : status === "error" ? "!" : "…";
+        const labels = {
+            completed: gettext("Upload completed."), partial: gettext("Upload paused."),
+            accepted: gettext("Upload accepted."), error: gettext("Upload failed.")
+        };
+        const percent = completed ? 100 : progress.percent;
+        progress.text.title = completed ? "" : gettext("Estimated progress");
+        progress.text.textContent = Number.isFinite(percent)
+            ? `${labels[status]} \u2014 ${completed ? "" : "\u2248 "}${Math.floor(percent)}%` : labels[status];
     }
 
     // === KHỐI 09: Danh sách Project, quyền và lời mời ===
@@ -2148,7 +2152,7 @@
         }
     }
 
-    async function readUploadStream(response, onStage) {
+    async function readUploadEvents(response, onStage) {
         if (!response.ok) {
             const error = await response.json();
             throw new Error(error.message || error.detail || gettext("Upload failed."));
@@ -2186,6 +2190,16 @@
         return result;
     }
 
+    async function readUploadResult(response, onStage = () => {}) {
+        if (response.ok && (response.headers.get("content-type") || "").includes("text/event-stream")) {
+            return readUploadEvents(response, onStage);
+        }
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || gettext("Upload failed."));
+        if (!["accepted", "completed", "partial"].includes(result.status)) throw new Error(gettext("Upload failed."));
+        return result;
+    }
+
     async function sendMessage(continuationActionId = null) {
         if (sendBtn.disabled) return;
 
@@ -2208,30 +2222,16 @@
 
         if (attachments.length) {
             sendBtn.disabled = true;
-            const stages = {
-                saving: gettext("Saving file..."),
-                extracting: gettext("Reading document / OCR..."),
-                chunking: gettext("Splitting document into chunks..."),
-                summarizing: gettext("Summarizing document..."),
-                indexing: gettext("Indexing document..."),
-                registering: gettext("Registering project file..."),
-                publishing: gettext("Making document ready to search...")
-            };
-
             for (const entry of attachments) {
                 if (!isCurrentUpload()) { sendBtn.disabled = false; return; }
-                if (entry.error || entry.result?.status === "partial") {
-                    addMessage("assistant", entry.error || entry.result.message);
-                    statusText.textContent = gettext("Ready");
-                    sendBtn.disabled = false;
-                    return;
-                }
                 if (entry.result?.status === "completed") {
                     uploadResults.push(entry.result);
                     continue;
                 }
+                entry.result = null;
+                delete entry.error;
                 const attachment = entry.file;
-                statusText.textContent = gettext("Uploading attachment...");
+                statusText.textContent = gettext("Processing attachment...");
                 const uploadProgress = addToolProgress(`File Upload — ${attachment.name}`);
                 uploadProgress.text.textContent = statusText.textContent;
                 uploadProgress.text.setAttribute("aria-live", "polite");
@@ -2241,17 +2241,26 @@
                     formData.append("thread_id", targetThreadId);
                     formData.append("is_temporary", isTemporaryChat ? "true" : "false");
                     if (targetProjectId) formData.append("project_id", targetProjectId);
-                    const uploadResponse = await fetch("/api/upload", {method: "POST", body: formData});
-                    const result = await readUploadStream(uploadResponse, (stage, percent) => {
-                        if (!isCurrentUpload() || !stages[stage]) return;
-                        updateUploadProgress(uploadProgress, stages[stage], percent, isCurrentUpload);
+                    const uploadResponse = await fetch("/api/upload", {method: "POST", headers: {Accept: "text/event-stream"}, body: formData});
+                    const result = await readUploadResult(uploadResponse, (stage, percent) => {
+                        const labels = {
+                            queued: gettext("Processing attachment..."), saving: gettext("Saving file..."),
+                            extracting: gettext("Reading document / OCR..."),
+                            chunking: gettext("Splitting document into chunks..."),
+                            summarizing: gettext("Summarizing document..."), indexing: gettext("Indexing document..."),
+                            registering: gettext("Registering project file..."),
+                            publishing: gettext("Making document ready to search...")
+                        };
+                        if (isCurrentUpload() && labels[stage]) {
+                            updateUploadProgress(uploadProgress, labels[stage], percent, isCurrentUpload);
+                        }
                     });
-                    if (!isCurrentUpload()) { sendBtn.disabled = false; return; }
+                    if (!isCurrentUpload()) { clearInterval(uploadProgress.timer); sendBtn.disabled = false; return; }
                     entry.result = result;
-                    finishUploadProgress(uploadProgress, result.status, result.percent);
+                    finishUploadProgress(uploadProgress, result.status);
                     showPendingAttachments();
                     if (!isCurrentUpload()) { sendBtn.disabled = false; return; }
-                    if (result.status === "partial") {
+                    if (result.status === "accepted" || result.status === "partial") {
                         addMessage("user", `📎 ${attachment.name}`, activeProjectId ? (currentUser?.full_name || currentUser?.username || "") : "");
                         addMessage("assistant", result.message);
                         statusText.textContent = gettext("Ready");

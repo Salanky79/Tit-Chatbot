@@ -104,8 +104,8 @@ class ProductionStoreIsolationTests(unittest.TestCase):
             self.assertIs(rag_module.get_vectorstore(), recording)
             rag_module.get_vectorstore().add_documents([Document(page_content="fixture")])
         self.assertIs(rag_module.get_vectorstore, original_getter)
-        self.assertEqual(len(eval_store.add_calls), 1)
-        self.assertEqual(production_store.add_calls, [])
+        self.assertEqual(eval_store._collection.count(), 1)
+        self.assertEqual(production_store._collection.count(), 0)
 
         with self.assertRaisesRegex(RuntimeError, "fixture failure"):
             with use_eval_vectorstore(rag_module, eval_store):
@@ -125,7 +125,7 @@ class ProductionStoreIsolationTests(unittest.TestCase):
 
         self.assertGreaterEqual(len(eval_store.read_calls), 2)
         self.assertEqual(production_store.read_calls, [])
-        self.assertEqual(production_store.add_calls, [])
+        self.assertEqual(production_store._collection.count(), 0)
         self.assertIs(rag.get_vectorstore, original_getter)
         self.assertEqual([doc.page_content for doc in documents], ["indexed evidence"])
 
@@ -142,8 +142,8 @@ class ProductionStoreIsolationTests(unittest.TestCase):
                     patch.object(rag, "summarize_documents", return_value=SummaryResult("fixture summary")):
                 with use_eval_vectorstore(rag, eval_store):
                     rag.add_document_to_rag(str(text_file), "eval-thread", document_id="fixture")
-        self.assertEqual(len(eval_store.add_calls), 1)
-        self.assertEqual(production_store.add_calls, [])
+        self.assertEqual(eval_store._collection.count(), 2)
+        self.assertEqual(production_store._collection.count(), 0)
         self.assertIs(rag.get_vectorstore, original_getter)
 
     def test_target_restores_vectorstore_after_generation_error(self):
@@ -162,7 +162,7 @@ class ProductionStoreIsolationTests(unittest.TestCase):
                 target({"question": "q"})
         self.assertIs(rag.get_vectorstore, original_getter)
         self.assertEqual(production_store.read_calls, [])
-        self.assertEqual(production_store.add_calls, [])
+        self.assertEqual(production_store._collection.count(), 0)
 
     def test_mocked_end_to_end_uses_real_ingestion_and_retrieval_and_returns_case_output(self):
         from services.documents import rag
@@ -194,9 +194,9 @@ class ProductionStoreIsolationTests(unittest.TestCase):
         self.assertEqual(outputs["answer"], "Yêu cầu ưu tiên được phản hồi trong tám giờ làm việc.")
         self.assertEqual(len(outputs["contexts"]), 1)
         self.assertIn("tám giờ làm việc", outputs["contexts"][0]["text"])
-        self.assertEqual(len(eval_store.add_calls), 1)
+        self.assertEqual(eval_store._collection.count(), 2)
         self.assertGreaterEqual(len(eval_store.read_calls), 2)
-        self.assertEqual(production_store.add_calls, [])
+        self.assertEqual(production_store._collection.count(), 0)
         self.assertEqual(production_store.read_calls, [])
         self.assertIs(rag.get_vectorstore, original_getter)
 

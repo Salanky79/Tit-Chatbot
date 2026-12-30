@@ -247,8 +247,11 @@ data/
 # ChromaDB
 chroma_db/
 chroma_db_hf/
+chroma_server_data/
 
 # Hugging Face cache
 .cache/
 
 /Desktop
+
+GEMINI.md

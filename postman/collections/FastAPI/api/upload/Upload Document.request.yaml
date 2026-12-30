@@ -1,10 +1,10 @@
 $kind: http-request
-description: Validate access, then stream upload stages and one terminal result.
+description: Stream Celery progress with Accept text/event-stream, with JSON results for cached uploads and accepted work.
 url: "{{baseUrl}}/api/upload"
 method: POST
 headers:
   Content-Type: multipart/form-data
-  Accept: application/json
+  Accept: text/event-stream
 body:
   type: formdata
   content:

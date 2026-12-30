@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
@@ -19,6 +20,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, Too
 from api.compat import AppValueProxy, app_callable, app_value
 from services.notifications.realtime import hub as realtime_hub
 from services.notifications.project_events import publish_project_change, snapshot_user_audiences
+from services.documents.mutations import serialized_mutation
 from api.dependencies import (
     _admin_api_error,
     _delete_user_avatars,
@@ -130,11 +132,7 @@ async def admin_delete_user(user_id: str, request: Request):
     # Lưu lại danh sách các project và audience trước khi xóa để gửi event thông báo.
     audiences = await snapshot_user_audiences(user_id)
     try:
-        thread_ids = list_user_thread_ids(user_id)
-        checkpoints_deleted = delete_user_checkpoints(thread_ids)
-        cleanup = delete_user_documents(user_id)
-        _delete_user_avatars(user_id)
-        deleted_user = delete_user(user_id)
+        deleted_user, cleanup = await run_in_threadpool(_delete_user_data, user_id)
     except Exception:
         # A cascade can fail after some Projects have already been removed.
         for project_id, audience in audiences.items():
@@ -152,12 +150,22 @@ async def admin_delete_user(user_id: str, request: Request):
 
     for project_id, audience in audiences.items():
         await publish_project_change(project_id, "user_deleted", audience=audience, include_invitees=True)
-    cleanup["checkpoints_deleted"] = checkpoints_deleted
     return {
         "success": True,
         "message": gettext("Deleted @%(username)s and their data.") % {"username": deleted_user["username"]},
         "cleanup": cleanup,
     }
+
+
+@serialized_mutation
+def _delete_user_data(user_id):
+    thread_ids = list_user_thread_ids(user_id)
+    checkpoints_deleted = delete_user_checkpoints(thread_ids)
+    cleanup = delete_user_documents(user_id)
+    _delete_user_avatars(user_id)
+    deleted_user = delete_user(user_id)
+    cleanup["checkpoints_deleted"] = checkpoints_deleted
+    return deleted_user, cleanup
 
 
 
@@ -249,7 +257,7 @@ async def admin_list_documents(
     if error:
         return error
 
-    documents = list_admin_documents()
+    documents = await run_in_threadpool(list_admin_documents)
     clean_search = search.strip().casefold()[:cfg.ADMIN_SEARCH_CHARS]
     if clean_search:
         documents = [doc for doc in documents if clean_search in doc["source"].casefold()]
@@ -291,6 +299,6 @@ async def admin_delete_document(document_key: str, request: Request):
     error = _admin_api_error(request)
     if error:
         return error
-    if not delete_admin_document(document_key):
+    if not await run_in_threadpool(delete_admin_document, document_key):
         return JSONResponse({"success": False, "error": gettext("Document not found.")}, status_code=404)
     return {"success": True}
