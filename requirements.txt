@@ -41,3 +41,4 @@ Pillow>=11,<13
 cryptography>=44
 jsonschema>=4.20,<5
 tzdata
+matplotlib
