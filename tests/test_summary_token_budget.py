@@ -59,31 +59,35 @@ class SummaryTokenBudgetTests(unittest.TestCase):
                 self.assertGreater(space, 0)
                 self.assertEqual(space + overhead + settings.framing_tokens, total)
 
-    def test_gpt_oss_summary_models_use_low_reasoning_without_changing_other_families(self):
-        with patch.object(summary_model, "ChatGroq") as build:
-            summary_model._build_groq_llm("openai/gpt-oss-20b")
+    def test_summary_models_use_low_reasoning_and_published_capacity(self):
+        with patch.object(summary_model, "build_chat_model") as build:
+            summary_model._build_summary_llm("gpt-5.4-mini")
             self.assertEqual(build.call_args.kwargs["reasoning_effort"], "low")
-            self.assertNotIn("max_tokens", build.call_args.kwargs)
-            self.assertEqual(build.call_args.kwargs["model_kwargs"], {"max_completion_tokens": 65536})
-            summary_model._build_groq_llm("another-model")
-            self.assertNotIn("reasoning_effort", build.call_args.kwargs)
-            self.assertNotIn("max_tokens", build.call_args.kwargs)
-            self.assertNotIn("model_kwargs", build.call_args.kwargs)
+            self.assertEqual(build.call_args.kwargs["max_tokens"], 128000)
+            summary_model._build_summary_llm("gpt-5.4", max_tokens=1024)
+            self.assertEqual(build.call_args.kwargs["max_tokens"], 1024)
 
-    def test_summary_and_fallback_transport_use_each_models_capacity(self):
-        response = {
-            "id": "synthetic-completion", "model": "openai/gpt-oss-20b",
-            "choices": [{"index": 0, "message": {"role": "assistant", "content": "complete"},
-                         "finish_reason": "length"}],
+    @staticmethod
+    def completion(text="complete"):
+        return {
+            "id": "synthetic-completion", "model": "gpt-5.4-mini",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 30, "completion_tokens": 10, "total_tokens": 40},
         }
-        primary_client = Mock()
-        fallback_client = Mock()
-        primary_client.create.side_effect = RuntimeError("daily token quota reached")
-        fallback_client.create.return_value = response
-        real_build = summary_model._build_groq_llm
-        with patch.dict(os.environ, {"GROQ_API_KEY": "synthetic-test-key", "SUMMARIZATION_FALLBACK_MODELS": "qwen/qwen3.8-27b"}):
-            primary = real_build("openai/gpt-oss-20b")
+
+    def fallback_transport(self, cap=None):
+        from types import SimpleNamespace
+        import httpx
+        from openai import NotFoundError
+        primary_client, fallback_client = Mock(), Mock()
+        primary_client.with_raw_response.create.side_effect = NotFoundError(
+            "model unavailable", response=httpx.Response(404, request=httpx.Request("POST", "https://api.openai.com/v1/chat/completions")),
+            body={"code": "model_not_found"},
+        )
+        fallback_client.with_raw_response.create.return_value = SimpleNamespace(parse=lambda: self.completion(), headers={})
+        real_build = summary_model._build_summary_llm
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test-key", "SUMMARIZATION_FALLBACK_MODELS": "gpt-5.4-mini"}):
+            primary = real_build("gpt-5.5", max_tokens=cap)
             primary.client = primary_client
 
             def fallback_model(name, **kwargs):
@@ -91,87 +95,62 @@ class SummaryTokenBudgetTests(unittest.TestCase):
                 model.client = fallback_client
                 return model
 
-            with patch.object(summary_model, "_build_groq_llm", side_effect=fallback_model), \
-                    self.assertLogs(summary_model.logger, level="WARNING"):
+            with patch.object(summary_model, "_build_summary_llm", side_effect=fallback_model), self.assertLogs(summary_model.logger, level="WARNING"):
                 self.assertEqual(summary_model._invoke(primary, "source", "single", 1), "complete")
-        for client, capacity in ((primary_client, 65536), (fallback_client, 16384)):
-            client.create.assert_called_once()
-            request = client.create.call_args.kwargs
+        return primary_client, fallback_client
+
+    def test_summary_and_fallback_transport_use_each_models_capacity(self):
+        for client in self.fallback_transport():
+            client.with_raw_response.create.assert_called_once()
+            request = client.with_raw_response.create.call_args.kwargs
             self.assertNotIn("max_tokens", request)
-            self.assertEqual(request["max_completion_tokens"], capacity)
+            self.assertEqual(request["max_completion_tokens"], 128000)
 
     def test_supported_summary_models_request_their_published_maximum(self):
-        with patch.dict(os.environ, {"GROQ_API_KEY": "synthetic-test-key"}):
-            for name, capacity in (("openai/gpt-oss-20b", 65536), ("openai/gpt-oss-120b", 65536),
-                                   ("qwen/qwen3.8-27b", 16384)):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test-key"}):
+            for name in cfg.MODEL_OPTIONS:
                 with self.subTest(model=name):
-                    model = summary_model._build_groq_llm(name)
-                    self.assertEqual(model._default_params["max_completion_tokens"], capacity)
+                    model = summary_model._build_summary_llm(name)
+                    self.assertEqual(model._default_params["max_completion_tokens"], 128000)
                     self.assertNotIn("max_tokens", model._default_params)
 
     def test_rag_evidence_keeps_its_explicit_output_reservation_and_limit(self):
-        self.assertEqual(cfg.RAG_EVIDENCE_OUTPUT_TOKENS, 1024)
         cap = cfg.RAG_EVIDENCE_OUTPUT_TOKENS
-        with patch.dict(os.environ, {"GROQ_API_KEY": "synthetic-test-key"}):
-            model = summary_model._build_groq_llm("openai/gpt-oss-20b", max_tokens=cap)
-        self.assertEqual(model._default_params["max_tokens"], cap)
-        self.assertNotIn("max_completion_tokens", model._default_params)
-        self.assertEqual(
-            summary.text_budget(7500, summary.MAP_GROUP_PROMPT, "auto", cap),
-            summary.text_budget(7500, summary.MAP_GROUP_PROMPT, "auto") - cap,
-        )
+        self.assertEqual(cap, 1024)
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test-key"}):
+            model = summary_model._build_summary_llm("gpt-5.4-mini", max_tokens=cap)
+        self.assertEqual(model._default_params["max_completion_tokens"], cap)
+        self.assertEqual(summary.text_budget(7500, summary.MAP_GROUP_PROMPT, "auto", cap),
+                         summary.text_budget(7500, summary.MAP_GROUP_PROMPT, "auto") - cap)
 
     def test_rag_fallback_keeps_its_explicit_cap_instead_of_model_capacity(self):
-        primary_client, fallback_client = Mock(), Mock()
-        primary_client.create.side_effect = RuntimeError("daily token quota reached")
-        fallback_client.create.return_value = {
-            "id": "evidence", "model": "qwen/qwen3.8-27b",
-            "choices": [{"index": 0, "message": {"role": "assistant", "content": "evidence"}, "finish_reason": "stop"}],
-            "usage": {"prompt_tokens": 30, "completion_tokens": 10, "total_tokens": 40},
-        }
-        real_build = summary_model._build_groq_llm
-        with patch.dict(os.environ, {"GROQ_API_KEY": "synthetic-test-key", "SUMMARIZATION_FALLBACK_MODELS": "qwen/qwen3.8-27b"}):
-            primary = real_build("openai/gpt-oss-20b", max_tokens=1024)
-            primary.client = primary_client
-
-            def build_fallback(name, **kwargs):
-                model = real_build(name, **kwargs)
-                model.client = fallback_client
-                return model
-
-            with patch.object(summary_model, "_build_groq_llm", side_effect=build_fallback), self.assertLogs(summary_model.logger, level="WARNING"):
-                self.assertEqual(summary_model._invoke(primary, "source", "rag-evidence:1", 1), "evidence")
-        for client in (primary_client, fallback_client):
-            self.assertEqual(client.create.call_args.kwargs["max_tokens"], 1024)
-            self.assertNotIn("max_completion_tokens", client.create.call_args.kwargs)
+        for client in self.fallback_transport(cap=1024):
+            request = client.with_raw_response.create.call_args.kwargs
+            self.assertEqual(request["max_completion_tokens"], 1024)
+            self.assertNotIn("max_tokens", request)
 
     def test_pipeline_transport_uses_model_capacity_for_every_stage(self):
+        from types import SimpleNamespace
         client = Mock()
         stages = []
 
         def complete(**request):
             self.assertNotIn("max_tokens", request)
-            self.assertEqual(request["max_completion_tokens"], 65536)
+            self.assertEqual(request["max_completion_tokens"], 128000)
             prompt = request["messages"][1]["content"]
             stage = ("final" if prompt.startswith("Synthesize") else "map" if prompt.startswith("Extract")
                      else "reduce" if prompt.startswith("Combine") else "single")
             stages.append(stage)
-            return {
-                "id": "synthetic-completion", "model": "openai/gpt-oss-20b",
-                "choices": [{"index": 0, "message": {"role": "assistant", "content": "fact " * 80},
-                             "finish_reason": "stop"}],
-                "usage": {"prompt_tokens": 100, "completion_tokens": 80, "total_tokens": 180},
-            }
+            return SimpleNamespace(parse=lambda: self.completion("fact " * 80), headers={})
 
-        client.create.side_effect = complete
-        with patch.dict(os.environ, {"GROQ_API_KEY": "synthetic-test-key", "SUMMARIZATION_FALLBACK_MODELS": ""}):
-            llm = summary_model._build_groq_llm("openai/gpt-oss-20b")
+        client.with_raw_response.create.side_effect = complete
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test-key", "SUMMARIZATION_FALLBACK_MODELS": ""}):
+            llm = summary_model._build_summary_llm("gpt-5.4-mini")
             llm.client = client
             settings = summary.SummarySettings(input_tokens=1100, reduce_tokens=1350,
                                                workers=1, stagger_seconds=0, framing_tokens=32)
             for source in ("short source", "x" * 30000):
-                result = summary._execute_map_reduce([Document(page_content=source)], llm,
-                                                     settings, "English", None)
+                result = summary._execute_map_reduce([Document(page_content=source)], llm, settings, "English", None)
                 self.assertEqual(result.status, "completed")
         self.assertEqual(set(stages), {"single", "map", "reduce", "final"})
 
@@ -294,7 +273,7 @@ class SummaryTokenBudgetTests(unittest.TestCase):
             self.assertEqual(first, ["new evidence", "new evidence"])
             self.assertEqual(invoke.call_count, 2)
             invoke.reset_mock()
-            with patch.dict(cfg.SUMMARY_MODEL_MAX_COMPLETION_TOKENS, {"openai/gpt-oss-20b": 32768}):
+            with patch.dict(cfg.SUMMARY_MODEL_MAX_COMPLETION_TOKENS, {"gpt-5.4-mini": 32768}):
                 summary._invoke_groups_parallel(prompts, "map", object(), "English", settings=settings, job_store=store)
             self.assertEqual(invoke.call_count, 2)
         self.assertEqual(store.results[old_stage], {0: "old provider-default text"})

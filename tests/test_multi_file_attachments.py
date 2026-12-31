@@ -17,7 +17,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 import agent
 from agent_tools import context, documents, images
 from api import chat
-from evaluation.prompt_injection.harness import ScriptedModel
+from tests.llm_fakes import RecordingChatModel
 from services.documents import rag
 from tests.rag_support import MemoryRagStore, mock_upload_jobs
 
@@ -172,11 +172,11 @@ class MultiFileAttachmentTests(unittest.TestCase):
 
     def test_verified_attachment_catalog_is_reference_data_in_actual_graph(self):
         attachments = self.attach("first", "second")
-        model = ScriptedModel(final_answer="answer")
-        with patch.object(agent, "ChatGroq", return_value=model), \
+        model = RecordingChatModel(final_answer="answer")
+        with patch.object(agent, "build_chat_model", return_value=model), \
                 patch.object(agent, "get_client", return_value=None), \
                 patch.object(agent, "MongoDBSaver", side_effect=lambda **kw: InMemorySaver()):
-            graph = agent.build_agent("openai/gpt-oss-20b")
+            graph = agent.build_agent("gpt-5.4-mini")
             graph.invoke({"messages": [HumanMessage("compare files")]}, {"configurable": {"thread_id": "catalog"}})
         packets = [json.loads(message.content) for message in model.seen[0][1:-1]]
         packet = next(item for item in packets if item["source"] == "current_attachments")

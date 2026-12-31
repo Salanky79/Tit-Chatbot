@@ -2423,19 +2423,21 @@ msgstr "email của bạn"
 
 #: api/chat.py:405
 #, python-format
-msgid ""
-"⚠️ Model '%(model)s' has temporarily reached its per-minute rate limit "
-"(TPM). Please try again in 15–30 seconds."
-msgstr ""
-"⚠️ Mô hình '%(model)s' đang tạm thời chạm giới hạn tốc độ theo phút "
-"(TPM). Vui lòng thử lại sau 15–30 giây."
+msgid "⚠️ Model '%(model)s' has temporarily reached an OpenAI rate limit. Please try again later."
+msgstr "⚠️ Mô hình '%(model)s' đang tạm thời chạm giới hạn tốc độ OpenAI. Vui lòng thử lại sau."
 
 #: api/chat.py:411
 #, python-format
-msgid "⚠️ Model '%(model)s' requires accepting terms of use at console.groq.com."
-msgstr ""
-"⚠️ Mô hình '%(model)s' yêu cầu chấp thuận điều khoản sử dụng tại "
-"console.groq.com."
+msgid "⚠️ OpenAI model '%(model)s' is unavailable or inaccessible to the server API key."
+msgstr "⚠️ Mô hình OpenAI '%(model)s' không khả dụng hoặc API key của máy chủ chưa có quyền truy cập."
+
+#: api/chat.py
+msgid "OpenAI authentication failed. Ask the administrator to check the server API key."
+msgstr "Xác thực OpenAI thất bại. Vui lòng nhờ quản trị viên kiểm tra API key trên máy chủ."
+
+#: api/chat.py
+msgid "OpenAI access was denied. Ask the administrator to check the account permissions."
+msgstr "Truy cập OpenAI bị từ chối. Vui lòng nhờ quản trị viên kiểm tra quyền của tài khoản."
 
 #: templates/_plugins.html:4 templates/index.html:58
 msgid "Plugins"

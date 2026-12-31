@@ -55,15 +55,20 @@ MONGO_DNS_SERVERS = ("8.8.8.8", "8.8.4.4")
 
 
 # Model và hội thoại. Thứ tự MODEL_OPTIONS cũng là thứ tự hiển thị trên giao diện.
-CHAT_MODEL = "openai/gpt-oss-20b"
-VISION_MODEL = "qwen/qwen3.8-27b"
+CHAT_MODEL = "gpt-5.4-mini"
+VISION_MODEL = os.getenv("OPENAI_VISION_MODEL", CHAT_MODEL).strip() or CHAT_MODEL
 MODEL_OPTIONS = {
-    CHAT_MODEL: "GPT-OSS 20B (Default)",
-    VISION_MODEL: "Qwen 3.8 27B",
-    "openai/gpt-oss-120b": "GPT-OSS 120B",
+    CHAT_MODEL: "GPT-5.4 mini",
+    "gpt-5.4": "GPT-5.4",
+    "gpt-5.5": "GPT-5.5",
 }
 ALLOWED_MODELS = frozenset(MODEL_OPTIONS)
-DEFAULT_MODEL = os.getenv("GROQ_MODEL", CHAT_MODEL)
+DEFAULT_MODEL = os.getenv("OPENAI_MODEL", CHAT_MODEL).strip()
+if DEFAULT_MODEL not in ALLOWED_MODELS:
+    DEFAULT_MODEL = CHAT_MODEL
+LLM_PROVIDER = "openai"
+LLM_MAX_RETRIES = 2
+LLM_REASONING_EFFORTS = frozenset({"none", "low", "medium", "high", "xhigh"})
 CHAT_TEMPERATURE = 0.3
 DEFAULT_HISTORY_TURNS = 10
 DEFAULT_THREAD_ID = "default"
@@ -76,14 +81,12 @@ UI_LOCALES = {"vi": "Tiếng Việt", "en": "English"}
 UI_LOCALE_COOKIE = "tit_locale"
 UI_LOCALE_COOKIE_SECONDS = 365 * 24 * 60 * 60
 LOCALES_DIR = PROJECT_DIR / "locales"
-DEFAULT_REASONING_FORMAT = "parsed"
-CHAT_RATE_LIMIT_MAX_RETRIES = _env_int("CHAT_RATE_LIMIT_MAX_RETRIES", 3, 0, clamp=True)
 CONTEXT_TOKENS = 128_000
 TOOL_RESULT_TOKENS = 8_000
 EXPECTED_REPLY_TOKENS = 2_048
 
 
-# Ước lượng token, cắt ngữ cảnh và xử lý rate limit
+# Ước lượng token và cắt ngữ cảnh
 CHARS_PER_TOKEN = _env_float("TOKEN_ESTIMATE_CHARS_PER_TOKEN", 2.5, 0.5)
 PROMPT_CHARS_PER_TOKEN = _env_float("TOKEN_ESTIMATE_PROMPT_CHARS_PER_TOKEN", 4.0, 0.5)
 MESSAGE_OVERHEAD_TOKENS = 4
@@ -91,11 +94,6 @@ TOOL_MESSAGE_OVERHEAD_TOKENS = 2
 TOOL_SCHEMA_OVERHEAD_TOKENS = 12
 TRUNCATION_HEAD_RATIO = 0.7
 TRUNCATION_MARKER = "\n[…đã rút gọn…]\n"
-MAX_RATE_LIMIT_WAIT_SECONDS = _env_float("MAX_RATE_LIMIT_WAIT_SECONDS", 60.0, 1.0, finite=True)
-RATE_LIMIT_BACKOFF_BASE_SECONDS = _env_float("RATE_LIMIT_BACKOFF_BASE_SECONDS", 1.0, 0.1, finite=True)
-RATE_LIMIT_BACKOFF_JITTER_SECONDS = _env_float("RATE_LIMIT_BACKOFF_JITTER_SECONDS", 0.5, 0.0, finite=True)
-MIN_RETRY_WAIT_SECONDS = 0.25
-MAX_BACKOFF_EXPONENT = 20
 
 
 # Map–reduce. Ngân sách đầu vào riêng; output dùng mức tối đa provider công bố cho model.
@@ -106,17 +104,15 @@ RAG_EVIDENCE_OUTPUT_TOKENS = 1024
 MIN_SUMMARY_BUDGET = 256
 SUMMARY_FRAMING_TOKENS = 512
 SUMMARY_REASONING_EFFORT = "low"
-# Groq model limits, verified 18/12/2026; no separate output budget by stage.
+# OpenAI published output maxima; explicit RAG caps remain separate.
 SUMMARY_MODEL_MAX_COMPLETION_TOKENS = {
-    "openai/gpt-oss-20b": 65_536,
-    "openai/gpt-oss-120b": 65_536,
-    "qwen/qwen3.8-27b": 16_384,
+    name: 128_000 for name in MODEL_OPTIONS
 }
 SUMMARY_WORKERS = 1
 SUMMARY_STAGGER_SECONDS = 0.3
 SUMMARY_TEMPERATURE = 0.1
 SUMMARY_LANGUAGE = "auto"
-SUMMARY_FALLBACK_MODELS = ",".join(MODEL_OPTIONS)
+SUMMARY_FALLBACK_MODELS = "gpt-5.4,gpt-5.4-mini"
 SUMMARY_DIRECT_RETURN = True
 SUMMARY_TOOL_NAME = "summarize_uploaded_document"
 SUMMARY_RESULT_PREFIX = "Summary of "
@@ -175,7 +171,6 @@ MAX_IMAGE_BYTES = 14 * 1024 * 1024
 MAX_IMAGE_QUESTION_TOKENS = 350
 VISION_OUTPUT_TOKENS = 800
 VISION_TEMPERATURE = 0.2
-VISION_RATE_LIMIT_MAX_RETRIES = _env_int("VISION_RATE_LIMIT_MAX_RETRIES", 3, 0, clamp=True)
 
 # Tạo/sửa ảnh: chỉ thông tin xác thực nằm trong .env.
 IMAGE_MODEL = "@cf/black-forest-labs/flux-2-klein-4b"
@@ -204,7 +199,6 @@ FOLLOWUP_TIMEOUT_SECONDS = _env_float("FOLLOWUP_TIMEOUT_SECONDS", 5.0, 0.1)
 FOLLOWUP_MAX_USER_TOKENS = _env_int("FOLLOWUP_MAX_USER_TOKENS", 150, 1)
 FOLLOWUP_MAX_ANSWER_TOKENS = _env_int("FOLLOWUP_MAX_ANSWER_TOKENS", 300, 1)
 FOLLOWUP_OUTPUT_TOKENS = _env_int("FOLLOWUP_OUTPUT_TOKENS", 500, 1)
-FOLLOWUP_RATE_LIMIT_MAX_RETRIES = _env_int("FOLLOWUP_RATE_LIMIT_MAX_RETRIES", 2, 0)
 FOLLOWUP_MAX_PROMPT_CHARS = _env_int("FOLLOWUP_MAX_PROMPT_CHARS", 180, 1)
 FOLLOWUP_TEMPERATURE = 0.2
 FOLLOWUP_COUNT = 2

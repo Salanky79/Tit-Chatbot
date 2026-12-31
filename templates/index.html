@@ -186,10 +186,10 @@
                 ></textarea>
 
                 <div class="input-actions">
-                    <select id="modelSelect" class="model-select" title="{{ gettext('Select model') }}">
-                        <option value="openai/gpt-oss-20b">GPT-OSS 20B (Default)</option>
-                        <option value="qwen/qwen3.8-27b">Qwen 3.8 27B</option>
-                        <option value="openai/gpt-oss-120b">GPT-OSS 120B</option>
+                    <select id="modelSelect" class="model-select" data-default-model="{{ default_model }}" title="{{ gettext('Select model') }}">
+                        {% for model_id, model_label in model_options.items() %}
+                        <option value="{{ model_id }}"{% if model_id == default_model %} selected{% endif %}>{{ model_label }}</option>
+                        {% endfor %}
                     </select>
 
                     <button class="mic-btn" id="micBtn" onclick="toggleDictation()" title="{{ gettext('Dictate voice') }}">

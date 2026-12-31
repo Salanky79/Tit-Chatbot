@@ -5,7 +5,6 @@ from __future__ import annotations
 import config as cfg
 
 import json
-import os
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -15,7 +14,6 @@ from prompts.personalization import (
     MEMORY_SUMMARY_SYSTEM_PROMPT,
     MEMORY_UPDATE_SYSTEM_PROMPT,
 )
-from services.llm.token_limit_handler import invoke_with_rate_limit_retry
 from storage.memories import (
     delete_memory_by_id,
     get_user_memories,
@@ -58,14 +56,11 @@ class MemoryActionPlan(BaseModel):
 # =============================================================================
 
 def _make_memory_llm(max_tokens: int = cfg.MEMORY_SUMMARY_TOKENS) -> Any:
-    """Khởi tạo ChatGroq client gọn nhẹ cho tác vụ tóm tắt và cập nhật bộ nhớ."""
-    from langchain_groq import ChatGroq
-
-    # Đọc tên model từ biến môi trường; nếu không cấu hình thì fallback sang gpt-oss-20b
-    model_name = os.getenv("GROQ_MODEL", cfg.CHAT_MODEL).strip() or cfg.CHAT_MODEL
+    """Use the small OpenAI model independently of the main chat selection."""
+    from services.llm.client import build_chat_model
     # Dùng temperature thấp (0.2) để AI bám sát dữ liệu thật, không bịa thông tin; tắt streaming vì chỉ cần kết quả trọn gói
-    return ChatGroq(
-        model=model_name,
+    return build_chat_model(
+        cfg.CHAT_MODEL,
         temperature=cfg.MEMORY_TEMPERATURE,
         streaming=False,
         max_tokens=max_tokens,
@@ -136,14 +131,10 @@ def summarize_user_memories(
         {"role": "user", "content": "Saved personal memories:\n" + "\n".join(fact_lines)},
     ]
 
-    # Bước 4: Gọi LLM tóm tắt kèm cơ chế tự động retry khi gặp rate limit (429) của Groq
-    response = invoke_with_rate_limit_retry(
-        lambda: client.invoke(messages),
-        max_retries=2,
-        operation="Memory Summary",
-    )
+    # Bước 4: SDK xử lý retry cho request; thao tác DB nằm ngoài lời gọi model.
+    response = client.invoke(messages)
     # Ghi log số lượng token đã tiêu thụ cho tác vụ Memory Summary
-    model_name = getattr(client, "model_name", None) or getattr(client, "model", "Groq")
+    model_name = getattr(client, "model_name", None) or getattr(client, "model", "OpenAI")
     log_token_usage(str(model_name), "Memory Summary", response)
 
     # Bước 5: Rút trích văn bản Markdown tóm tắt; nếu LLM trả rỗng thì fallback về danh sách gạch đầu dòng gốc
@@ -238,11 +229,7 @@ def apply_llm_memory_instruction(
                 raise
         return _parse_action_plan(client.invoke(messages))
 
-    plan = invoke_with_rate_limit_retry(
-        _invoke_plan,
-        max_retries=2,
-        operation="Memory AI Update",
-    )
+    plan = _invoke_plan()
 
     # Bước 5: Duyệt từng hành động trong plan và thực thi xuống MongoDB
     applied: list[dict[str, str]] = []

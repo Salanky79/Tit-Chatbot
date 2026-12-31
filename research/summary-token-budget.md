@@ -1,5 +1,13 @@
 # Ngân sách token cho pipeline tóm tắt
 
+> Cập nhật retry 31/12/2026: summary gọi model trực tiếp; SDK retry tối đa hai lần
+> cho mỗi lời gọi, không còn vòng `max_retries=None`. 429 quota có thể được SDK
+> thử lại; khi SDK trả lỗi tài khoản thì không fallback. Xem
+> [retry hiện tại](openai-migration.md#retry-sdk-và-xử-lý-lỗi).
+
+> Cập nhật 30/12/2026: Tóm tắt hiện dùng OpenAI với trần output 128.000 cho ba model; RAG giữ cap 1.024. `_build_summary_llm` dùng client chung; fallback chỉ hạ model và dừng lỗi tài khoản/credit. Chữ ký checkpoint thêm provider/model. Các cấu hình và phép đo Groq phía dưới là lịch sử, không dùng để suy ra quota hoặc chất lượng OpenAI.
+> Xem [cấu hình và luồng hiện hành](openai-migration.md).
+
 ## Mục đích
 
 Tóm tắt tài liệu theo ngân sách đầu vào, không chia ngân sách output riêng theo single/map/reduce/final hoặc ép số từ/bullet. Theo bổ sung được duyệt ngày 18/12/2026, summary gửi `max_completion_tokens` bằng mức tối đa model được hỗ trợ, để tránh mặc định API đã thực tế cắt ở 2.048 token. Đây vẫn là trần hữu hạn của API, không phải output vô hạn. Ứng dụng nhận text không rỗng API trả về, không kiểm tra `length`, không tự viết tiếp và không từ chối text theo `finish_reason`. Trạng thái `completed` nghĩa là pipeline đã nhận và lưu kết quả, không xác nhận model đã viết đủ nội dung.

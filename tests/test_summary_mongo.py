@@ -202,7 +202,7 @@ class SummaryMongoTests(unittest.TestCase):
             patch.object(documents, "get_current_user", return_value=None),
             patch.object(chat, "get_current_user", return_value=None),
             patch.object(chat, "get_agent", return_value=graph.compile()),
-            patch.object(summary, "_build_groq_llm", return_value=object()),
+            patch.object(summary, "_build_summary_llm", return_value=object()),
             patch.object(summary.SummarySettings, "from_env", return_value=summary.SummarySettings(
                 input_tokens=1100, workers=1, stagger_seconds=0, framing_tokens=32)),
             patch.object(summary, "_invoke", side_effect=lambda llm, p, stage, n, **kw: f"{stage}-{n}") as invoke,

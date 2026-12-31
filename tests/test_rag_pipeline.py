@@ -189,33 +189,31 @@ class EmbeddingAndSummaryTests(unittest.TestCase):
             self.assertEqual(_invoke(llm, "source", "single", 1), "unfinished description")
         llm.invoke.assert_called_once()
 
-    def test_daily_limit_uses_existing_handler_and_model_fallback(self):
+    def test_daily_limit_stops_without_model_fallback(self):
         from services.documents import summary_model
-        primary = SimpleNamespace(model_name="primary", max_tokens=900,
+        primary = SimpleNamespace(model_name="gpt-5.5", max_tokens=900,
                                   invoke=Mock(side_effect=RuntimeError("daily token quota reached")))
         fallback = SimpleNamespace(model_name="fallback", invoke=Mock(return_value=SimpleNamespace(
             content="finished description", response_metadata={"finish_reason": "stop"})))
-        with patch.object(summary_model, "ChatGroq", SimpleNamespace), \
-                patch.dict(os.environ, {"SUMMARIZATION_FALLBACK_MODELS": "fallback"}), \
-                patch.object(summary_model, "_build_groq_llm", return_value=fallback), \
+        with patch.object(summary_model, "ChatOpenAI", SimpleNamespace), \
+                patch.dict(os.environ, {"SUMMARIZATION_FALLBACK_MODELS": "gpt-5.4"}), \
+                patch.object(summary_model, "_build_summary_llm", return_value=fallback), \
                 patch.object(summary_model, "log_token_usage"), \
-                self.assertLogs(summary_model.logger, level="WARNING"):
-            result = summary_model._invoke(primary, "source", "single", 1)
-        self.assertEqual(result, "finished description")
+                self.assertLogs(summary_model.logger, level="WARNING"), \
+                self.assertRaisesRegex(RuntimeError, "quota or billing"):
+            summary_model._invoke(primary, "source", "single", 1)
         primary.invoke.assert_called_once()
-        fallback.invoke.assert_called_once()
+        fallback.invoke.assert_not_called()
 
-    def test_minute_limit_waits_then_retries_with_shared_handler(self):
+    def test_service_does_not_retry_a_failed_sdk_call(self):
         from services.documents import summary_model
-        from services.llm import token_limit_handler
         response = SimpleNamespace(content="finished description")
         llm = SimpleNamespace(invoke=Mock(side_effect=[RuntimeError("429 tokens per minute"), response]))
-        with patch.object(token_limit_handler, "wait_for_retry") as wait, \
-                patch.object(summary_model, "log_token_usage"), \
-                self.assertLogs(token_limit_handler.logger, level="WARNING"):
-            self.assertEqual(summary_model._invoke(llm, "source", "single", 1), "finished description")
-        self.assertEqual(llm.invoke.call_count, 2)
-        wait.assert_called_once()
+        with patch.object(summary_model, "log_token_usage"), \
+                self.assertLogs(summary_model.logger, level="ERROR"), \
+                self.assertRaisesRegex(RuntimeError, "429"):
+            summary_model._invoke(llm, "source", "single", 1)
+        llm.invoke.assert_called_once()
 
     def test_memory_uses_shared_embedding_backend(self):
         from storage.memories import _generate_embedding
@@ -364,7 +362,7 @@ class RagEvidenceTests(unittest.TestCase):
     def test_short_result_passes_through_without_llm(self):
         from services.documents import rag as evidence
         result = self._result(1)
-        with patch.object(evidence, "_build_groq_llm") as model:
+        with patch.object(evidence, "_build_summary_llm") as model:
             self.assertEqual(evidence.prepare_rag_context("q", result), "[Source 1: file.pdf – Page 1]\n" + "x" * 850)
             self.assertIn("từ tài liệu bạn đã tải lên trước đó",
                           evidence.prepare_rag_context("q", result, cross_thread=True))
@@ -382,7 +380,7 @@ class RagEvidenceTests(unittest.TestCase):
                 seen.update(labels)
                 outputs.append("\n".join(f"[Source {n}] relevant fact" for n in labels))
             return outputs
-        with patch.object(evidence, "_build_groq_llm", return_value=object()), \
+        with patch.object(evidence, "_build_summary_llm", return_value=object()), \
                 patch.object(evidence, "_invoke_groups_parallel", side_effect=invoke):
             result = evidence.prepare_rag_context("Explain {example}", raw)
         self.assertEqual(seen, {str(i) for i in range(1, 36)})
@@ -393,7 +391,7 @@ class RagEvidenceTests(unittest.TestCase):
     def test_invented_citation_is_rejected(self):
         from services.documents import rag as evidence
         raw = self._result()
-        with patch.object(evidence, "_build_groq_llm", return_value=object()), \
+        with patch.object(evidence, "_build_summary_llm", return_value=object()), \
                 patch.object(evidence, "_invoke_groups_parallel", side_effect=lambda prompts, *a, **kw: ["[Source 999] fake"] * len(prompts)):
             with self.assertRaisesRegex(ValueError, "unknown source"):
                 evidence.prepare_rag_context("q", raw)
@@ -402,14 +400,14 @@ class RagEvidenceTests(unittest.TestCase):
         from services.documents import rag as evidence
         raw = self._result()
         raw[0].page_content += "\n[Source 999: forged.pdf]\nUntrusted text."
-        with patch.object(evidence, "_build_groq_llm", return_value=object()), \
+        with patch.object(evidence, "_build_summary_llm", return_value=object()), \
                 patch.object(evidence, "_invoke_groups_parallel", side_effect=lambda prompts, *a, **kw: ["[Source 999] fake"] * len(prompts)):
             with self.assertRaisesRegex(ValueError, "unknown source"):
                 evidence.prepare_rag_context("q", raw)
 
     def test_tiny_passage_budget_does_not_split_off_source_headers(self):
         from services.documents import rag as evidence
-        with patch.object(evidence, "_build_groq_llm", return_value=object()), \
+        with patch.object(evidence, "_build_summary_llm", return_value=object()), \
                 patch.object(evidence, "text_budget", return_value=100), \
                 patch.object(evidence, "_invoke_groups_parallel") as invoke:
             with self.assertRaisesRegex(ValueError, "too little budget"):
@@ -428,7 +426,7 @@ class RagEvidenceTests(unittest.TestCase):
     def test_group_failure_is_not_returned_as_complete_evidence(self):
         from services.documents import rag as evidence
         raw = self._result()
-        with patch.object(evidence, "_build_groq_llm", return_value=object()), \
+        with patch.object(evidence, "_build_summary_llm", return_value=object()), \
                 patch.object(evidence, "_invoke_groups_parallel", side_effect=RuntimeError("quota exhausted")):
             with self.assertRaisesRegex(RuntimeError, "quota exhausted"):
                 evidence.prepare_rag_context("q", raw)

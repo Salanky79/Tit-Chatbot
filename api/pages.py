@@ -61,6 +61,8 @@ async def home(request: Request):
             "socket_io_path": cfg.SOCKET_IO_PATH,
             "project_name_chars": cfg.PROJECT_NAME_CHARS,
             "conversation_title_chars": cfg.MAX_TITLE_CHARS,
+            "model_options": cfg.MODEL_OPTIONS,
+            "default_model": cfg.DEFAULT_MODEL,
             "project_description_chars": cfg.PROJECT_DESCRIPTION_CHARS,
             "project_instruction_chars": cfg.PROJECT_INSTRUCTION_CHARS,
             "upload_progress_settings": {

@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from agent_tools.context import set_current_attachment_source, set_current_attachments
 from services.documents.rag import resolve_chat_attachments
+from services.llm.token_limit_handler import is_authentication_error, is_account_access_error, provider_error_code
 from starlette.concurrency import run_in_threadpool
 from services.integrations import plugin_actions
 from storage import plugins as plugin_store
@@ -432,26 +433,39 @@ def _chat_event_generator(
 
         else:
             is_model_unavailable = (
-                "model_terms_required" in err_str
+                provider_error_code(e) == "model_not_found"
                 or "model_not_found" in err_str
                 or "does not exist or you do not have access to it" in err_str
             )
 
-            if is_rate_limit(e):
-                logger.error(f"[RateLimit-TPM] Model '{selected_model}' hit Groq rate limit: {e}")
+            if is_authentication_error(e):
+                logger.error("[OpenAIAuthentication] The configured API key was rejected.")
+                err_msg = gettext("OpenAI authentication failed. Ask the administrator to check the server API key.")
+            elif is_account_access_error(e):
+                logger.error("[OpenAIAccess] The account cannot access the requested API resource.")
+                err_msg = gettext("OpenAI access was denied. Ask the administrator to check the account permissions.")
+            elif is_rate_limit(e):
+                logger.error(f"[RateLimit] Model '{selected_model}' hit an OpenAI rate limit: {e}")
                 err_msg = gettext(
-                    "⚠️ Model '%(model)s' has temporarily reached its per-minute rate limit (TPM). Please try again in 15–30 seconds."
+                    "⚠️ Model '%(model)s' has temporarily reached an OpenAI rate limit. Please try again later."
                 ) % {"model": selected_model}
-                yield sse_data({"error": err_msg})
             elif is_model_unavailable:
-                logger.error(f"[ModelUnavailable] Model '{selected_model}' requires terms or is inaccessible: {e}")
+                logger.error(f"[ModelUnavailable] OpenAI model '{selected_model}' is inaccessible: {e}")
                 err_msg = gettext(
-                    "⚠️ Model '%(model)s' requires accepting terms of use at console.groq.com."
+                    "⚠️ OpenAI model '%(model)s' is unavailable or inaccessible to the server API key."
                 ) % {"model": selected_model}
-                yield sse_data({"error": err_msg})
             else:
                 logger.error(f"[ChatError] Error during chat streaming: {e}")
-                yield sse_data({"error": gettext("The chat response could not be completed.")})
+                err_msg = gettext("The chat response could not be completed.")
+            if final_answer.strip():
+                suffix = "\n\n---\n" + err_msg
+                yield sse_data({"token": suffix})
+                try:
+                    save_chat_message(thread_id, "assistant", final_answer + suffix, user_id=user_id)
+                except Exception:
+                    logger.exception("Failed to save interrupted response.")
+            else:
+                yield sse_data({"error": err_msg})
 
     # Kết thúc stream ngay lập tức khi chatbot trả lời xong (0ms delay cho người dùng)
     yield sse_data({"done": True})
@@ -625,8 +639,9 @@ async def resume_plugin_action(action_id: str, request: Request):
     ctx = plugin_actions.Runtime(user_id, row["thread_id"], project_id, row["connection_version"], row["plugin_id"])
     plugin_actions.checked_connection(ctx)
     continuation = row["continuation"]
+    selected_model = normalize_model_name(continuation["model"])
     runtimes = await run_in_threadpool(plugin_actions.load_runtimes, user_id, ctx.thread_id, project_id)
-    agent = get_agent(continuation["model"], tuple(runtimes))
+    agent = get_agent(selected_model, tuple(runtimes))
     config = {"configurable": {"thread_id": ctx.thread_id}}
     state = await run_in_threadpool(agent.get_state, config)
     messages = state.values.get("messages", [])
@@ -641,7 +656,7 @@ async def resume_plugin_action(action_id: str, request: Request):
         raise PluginError(N_("This approved result was already continued."))
     replacement = pending.model_copy(update={"content": row["tool_result"], "artifact": {}})
     return StreamingResponse(_chat_event_generator(
-        agent, ctx.thread_id, user_id, "", continuation["model"], config,
+        agent, ctx.thread_id, user_id, "", selected_model, config,
         project_id=project_id or None, plugin_runtimes=runtimes, input_messages=[replacement],
         project_instructions=(get_project(project_id) or {}).get("instructions", "") if project_id else "",
         personalization=user.get("personalization"), user_lang=resolve_request_language(request.headers),
@@ -668,7 +683,7 @@ async def chat_followups(payload: FollowupRequest):
     # payload là một đối tượng FollowupRequest được FastAPI tự động parse từ JSON body của request.
     user_message = (payload.user_message or "").strip()
     assistant_answer = (payload.assistant_answer or "").strip()
-    selected_model = payload.model or cfg.CHAT_MODEL
+    selected_model = cfg.FOLLOWUP_MODEL
 
     # Kiểm tra ngữ cảnh: nếu thiếu câu hỏi hoặc câu trả lời thì không sinh gợi ý
     if not user_message or not assistant_answer:

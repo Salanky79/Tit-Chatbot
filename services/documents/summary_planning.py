@@ -41,10 +41,12 @@ class SummarySettings:
         if self.framing_tokens < 0:
             raise ValueError("The summary safety margin must be non-negative.")
 
-    def checkpoint_stage(self, stage: str, prompts: list[str], language: str) -> str:
+    def checkpoint_stage(self, stage: str, prompts: list[str], language: str, *, model_name: str | None = None) -> str:
         """Namespace the existing stage field by the exact work being cached."""
         signature = {
-            "output_policy": "model-maximum-v1",
+            "output_policy": "openai-model-maximum-v1",
+            "provider": cfg.LLM_PROVIDER,
+            "model": model_name,
             "model_output_tokens": cfg.SUMMARY_MODEL_MAX_COMPLETION_TOKENS,
             "stage": stage,
             "prompts": prompts, "system": summary_system_prompt(language),

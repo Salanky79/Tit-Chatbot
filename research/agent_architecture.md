@@ -1,5 +1,13 @@
 # KIẾN TRÚC & TOÀN BỘ CƠ CHẾ HOẠT ĐỘNG TRONG AGENT.PY
 
+> Cập nhật retry 31/12/2026: agent gọi model trực tiếp, SDK retry tối đa hai lần
+> theo `LLM_MAX_RETRIES`. `_OutputStartedTracker` và wrapper retry đã được bỏ;
+> SDK không phát lại stream đã bắt đầu. Phần minh họa tracker/retry cũ dưới đây
+> là lịch sử. Xem [chính sách hiện tại](openai-migration.md#retry-sdk-và-xử-lý-lỗi).
+
+> Cập nhật 30/12/2026: Client LLM hiện được tạo trong `services/llm/client.py` bằng OpenAI; ba model lấy từ config. Các ví dụ Groq/client cũ dưới đây là lịch sử kiến trúc trước khi chuyển provider.
+> Xem [cấu hình và luồng hiện hành](openai-migration.md).
+
 Tài liệu này phân tích chi tiết, toàn diện về mặt kiến trúc, luồng xử lý, các giải pháp kỹ thuật tối ưu và từng khối mã nguồn bên trong [agent.py](../agent.py) - trung tâm điều phối (Core Orchestration Engine) của hệ thống **Tit-Chatbot**.
 
 ---
@@ -176,7 +184,7 @@ def emit_summary_node(state: AgentState) -> dict[str, list[AIMessage]]:
 
 * **Vị trí code:** [agent.py](../agent.py)
 
-Trước khi thực hiện `llm_with_tools.invoke()`, `chatbot_node` gọi [`prepare_context_for_llm()`](../services/chat/context_manager.py). Project context/custom instructions/summary lịch sử được tách khỏi system; tool results chỉ được đóng gói trong bản sao input model. Xem [luồng nguồn tham khảo](prompt-injection.md). Ví dụ rút gọn:
+Trước khi thực hiện `llm_with_tools.invoke()`, `chatbot_node` gọi [`prepare_context_for_llm()`](../services/chat/context_manager.py). Project context/custom instructions/summary lịch sử được tách khỏi system; tool results chỉ được đóng gói trong bản sao input model. Xem [luồng nguồn tham khảo](prompt-injection-plan.md). Ví dụ rút gọn:
 
 ```python
 final_messages, updated_summary = prepare_context_for_llm(
@@ -382,4 +390,4 @@ os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
 | chatbot_node | [`chatbot_node`](../agent.py#L250) | Tách references khỏi system, gọi model, log usage |
 | get_agent | [`get_agent`](../agent.py#L369) | Cache agent theo model và plugin |
 
-Các ví dụ code bên trên rút gọn luồng; bảng này dẫn tới code hiện hành. Chi tiết thay đổi nguồn tham khảo và giới hạn: [prompt injection](prompt-injection.md).
+Các ví dụ code bên trên rút gọn luồng; bảng này dẫn tới code hiện hành. Chi tiết thay đổi nguồn tham khảo và giới hạn: [prompt injection](prompt-injection-plan.md).

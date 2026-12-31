@@ -16,7 +16,7 @@ from langchain_core.documents import Document
 from prompts.summarization import FINAL_REDUCE_PROMPT, MAP_GROUP_PROMPT, REDUCE_PROMPT, SINGLE_SUMMARY_PROMPT
 from services.localization.language import normalize_summary_language
 from services.documents.summary_jobs import SummaryJobStore
-from services.documents.summary_model import _build_groq_llm, _invoke
+from services.documents.summary_model import _build_summary_llm, _invoke
 from services.documents.summary_planning import (
     SummarySettings, groups_by_budget, language_phrase, page_texts, source_groups_by_budget, text_budget,
 )
@@ -37,7 +37,8 @@ def _invoke_groups_parallel(
     prompts: list[str], stage: str, llm: Any, target_language: str,
     *, settings: SummarySettings, job_store: SummaryJobStore | None = None,
 ) -> list[str]:
-    cache_stage = settings.checkpoint_stage(stage, prompts, target_language)
+    model_name = getattr(llm, "model_name", None) or getattr(llm, "model", None)
+    cache_stage = settings.checkpoint_stage(stage, prompts, target_language, model_name=model_name)
     results = job_store.get_results(cache_stage) if job_store else {}
     missing = (i for i in range(len(prompts)) if i not in results)
     index = next(missing, None)
@@ -155,7 +156,7 @@ def summarize_documents(
     settings = SummarySettings.from_env(input_token_budget)
     chunks = documents() if callable(documents) else documents
     if llm is None:
-        llm = _build_groq_llm((job_context or {}).get("model"))
+        llm = _build_summary_llm((job_context or {}).get("model"))
     result = _execute_map_reduce(chunks, llm, settings, language, store)
     if not store:
         return result

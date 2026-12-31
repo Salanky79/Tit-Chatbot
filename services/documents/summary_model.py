@@ -9,13 +9,14 @@ import os
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_groq import ChatGroq
+from langchain_openai import ChatOpenAI
+from services.llm.client import build_chat_model, normalize_model_name
 from prompts.summarization import (
     CUSTOM_LANGUAGE_RULE, ORIGINAL_LANGUAGE_RULE, SUMMARY_SYSTEM_PROMPT,
     VIETNAMESE_LANGUAGE_RULE,
 )
 from services.localization.language import normalize_summary_language
-from services.llm.token_limit_handler import is_daily_token_limit, invoke_with_rate_limit_retry
+from services.llm.token_limit_handler import can_fallback_model, is_daily_token_limit
 from utils.usage_logging import log_token_usage
 from utils.token_utils import estimate_prompt_tokens, estimate_tokens
 
@@ -56,13 +57,12 @@ def _invoke(
     prompt: str,
     stage: str,
     group_number: int,
-    max_retries: int | None = None,
     target_language: str = cfg.SUMMARY_LANGUAGE,
 ) -> str:
     """Invoke the summarization LLM for a prompt unit.
 
-    Retry rate limit theo chính sách hiện có; nếu model lỗi hoặc hết quota ngày,
-    lần lượt thử các model dự phòng đã cấu hình. Nhận text không rỗng từ API,
+    SDK xử lý retry hữu hạn trước khi trả lỗi cho service. Lỗi tạm thời có thể
+    hạ model; lỗi tài khoản/hết credit không fallback. Nhận text không rỗng từ API,
     không phân loại hoặc sinh thêm theo finish_reason.
     """
     messages = [
@@ -72,29 +72,20 @@ def _invoke(
     operation = f"Summarization ({stage}, group {group_number})"
     candidates = [llm]
     primary_name = getattr(llm, "model_name", None) or getattr(llm, "model", None)
-    if isinstance(llm, ChatGroq):
-        configured = os.getenv(
-            "SUMMARIZATION_FALLBACK_MODELS",
-            cfg.SUMMARY_FALLBACK_MODELS,
-        )
-        fallback_names = [name.strip() for name in configured.split(",") if name.strip()]
-        fallback_names = [name for name in dict.fromkeys(fallback_names) if name != primary_name]
-        candidates.extend(
-            _build_groq_llm(name, max_tokens=getattr(llm, "max_tokens", None))
-            for name in fallback_names
-        )
+    if isinstance(llm, ChatOpenAI):
+        candidates.extend(summary_fallback_models(str(primary_name)))
 
     last_error: Exception | None = None
     for index, candidate in enumerate(candidates):
-        model_name = getattr(candidate, "model_name", None) or getattr(candidate, "model", "Groq-LLM")
+        if isinstance(candidate, str):
+            candidate = _build_summary_llm(candidate, max_tokens=getattr(llm, "max_tokens", None))
+        model_name = getattr(candidate, "model_name", None) or getattr(candidate, "model", "OpenAI")
         try:
-            response = invoke_with_rate_limit_retry(
-                lambda candidate=candidate: candidate.invoke(messages),
-                max_retries=max_retries,
-                operation=operation,
-            )
+            response = candidate.invoke(messages)
         except Exception as exc:
             last_error = exc
+            if not can_fallback_model(exc):
+                break
             if index + 1 < len(candidates):
                 logger.warning(
                     "[ModelFailover] %s failed on %s; trying the next configured model: %s",
@@ -133,7 +124,7 @@ def _invoke(
     if is_daily_token_limit(last_error):
         logger.error("[RateLimit-TPD] All configured models stopped during %s: %s", operation, last_error)
         raise RuntimeError(
-            f"Document summarization rate limit exceeded (Đã hết hạn mức token trong ngày): {last_error}"
+            f"Document summarization stopped by an OpenAI quota or billing limit: {last_error}"
         ) from last_error
     logger.error("[SummarizationError] All configured models failed during %s: %s", operation, last_error)
     raise RuntimeError(f"Document summarization failed during {operation}: {last_error}") from last_error
@@ -144,18 +135,23 @@ def _invoke(
 # 02. Khởi tạo model dùng cho map và reduce
 # =============================================================================
 
-def _build_groq_llm(model_name: str | None = None, max_tokens: int | None = None) -> ChatGroq:
+def summary_fallback_models(model_name: str) -> list[str]:
+    """Configured fallbacks may only move down the approved model cost order."""
+    ranked = list(cfg.MODEL_OPTIONS)
+    configured = os.getenv("SUMMARIZATION_FALLBACK_MODELS", cfg.SUMMARY_FALLBACK_MODELS)
+    allowed = set(name.strip() for name in configured.split(","))
+    rank = ranked.index(normalize_model_name(model_name))
+    return [name for name in reversed(ranked[:rank]) if name in allowed]
+
+
+def _build_summary_llm(model_name: str | None = None, max_tokens: int | None = None) -> ChatOpenAI:
     """Request the model's published output maximum; preserve explicit RAG caps."""
-    model = model_name or os.getenv("SUMMARIZATION_MODEL") or cfg.CHAT_MODEL
-    kwargs = {"reasoning_effort": cfg.SUMMARY_REASONING_EFFORT} if model.startswith("openai/gpt-oss") else {}
-    if max_tokens is not None:
-        kwargs["max_tokens"] = max_tokens
-    elif capacity := cfg.SUMMARY_MODEL_MAX_COMPLETION_TOKENS.get(model):
-        kwargs["model_kwargs"] = {"max_completion_tokens": capacity}
-    return ChatGroq(
-        model=model,
+    model = normalize_model_name(model_name or os.getenv("SUMMARIZATION_MODEL") or cfg.CHAT_MODEL)
+    return build_chat_model(
+        model,
         temperature=cfg.SUMMARY_TEMPERATURE,
-        **kwargs,
+        reasoning_effort=cfg.SUMMARY_REASONING_EFFORT,
+        max_tokens=max_tokens if max_tokens is not None else cfg.SUMMARY_MODEL_MAX_COMPLETION_TOKENS[model],
     )
 
 

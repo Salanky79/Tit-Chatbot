@@ -1,5 +1,12 @@
 # TÍNH NĂNG STREAMING LLM REASONING (LIVE THINKING BOX)
 
+> Cập nhật 31/12/2026: đã bỏ tracker/wrapper retry riêng, SDK quản lý retry hữu hạn
+> và không tự phát lại stream đã bắt đầu. Các ví dụ `_OutputStartedTracker` phía
+> dưới là lịch sử. Xem [retry hiện tại](openai-migration.md#retry-sdk-và-xử-lý-lỗi).
+
+> Cập nhật 30/12/2026: Luồng Groq raw reasoning mô tả dưới đây là lịch sử. OpenAI Chat Completions hiện stream câu trả lời, không bật Responses reasoning summary; các biến GROQ_REASONING_* không còn được đọc.
+> Xem [cấu hình và luồng hiện hành](openai-migration.md).
+
 Tài liệu này mô tả thiết kế, luồng xử lý và chi tiết mã nguồn của tính năng **Stream quá trình suy luận của LLM (Live Reasoning Streaming)** trong dự án **Tit-Chatbot**.
 
 ---

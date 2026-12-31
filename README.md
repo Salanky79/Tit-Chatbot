@@ -1,11 +1,19 @@
 # Tit Chatbot 3.0 — Agentic AI Chatbot with RAG & Context Optimization
 
+
+Ứng dụng hiện dùng **OpenAI Chat Completions** với `gpt-5.4-mini` (mặc định),
+`gpt-5.4` và `gpt-5.5`. Xem [hướng dẫn chuyển provider, cấu hình, dữ liệu cũ và test
+không tính phí token](research/openai-migration.md). File `.env` hiện có, bao gồm
+key Groq, được giữ nguyên; ứng dụng chỉ dùng `OPENAI_API_KEY` cho các luồng LLM.
+Các số liệu hiệu năng Groq trong phần 4.1–4.3 là lịch sử trước khi chuyển provider,
+không phải kết quả đo OpenAI. `evaluation/` chưa được chuyển trong đợt này.
+
 Tạo và chỉnh sửa ảnh qua chat dùng **Cloudflare Workers AI / FLUX.2 klein 4B**.
 Thêm `CLOUDFLARE_ACCOUNT_ID` và `CLOUDFLARE_API_TOKEN` phía server; các giá trị số/model
 đặt trong `config.py`. Hai tool `generate_image` và `edit_uploaded_image` dùng chung service,
 hiển thị tiến độ ước lượng và lưu phiên bản ảnh mới. Xem [luồng, cấu hình, quyền, DB và kiểm tra](research/image-generation-editing.md).
 
-Tit Chatbot là một hệ thống chatbot AI toàn diện, đa phương thức (Multimodal Agentic AI) được phát triển bằng **Python 3.11+**, **FastAPI**, **LangGraph**, **Groq LLM**, **ChromaDB**, và **MongoDB**. 
+Tit Chatbot là một hệ thống chatbot AI toàn diện, đa phương thức (Multimodal Agentic AI) được phát triển bằng **Python 3.11+**, **FastAPI**, **LangGraph**, **OpenAI API**, **ChromaDB**, và **MongoDB**.
 
 Hệ thống được thiết kế hướng tới khả năng tự chủ của Agent: tự động lập luận và gọi công cụ (Function Calling), hỏi đáp thông minh trên tài liệu cá nhân (RAG), tóm tắt văn bản dài đệ quy (Recursive Map-Reduce Summarization), phân tích hình ảnh (Vision AI), ghi nhớ ngữ cảnh dài hạn (Long-term Memory), và stream phản hồi theo thời gian thực (Server-Sent Events — SSE).
 
@@ -71,18 +79,13 @@ node --check static/js/admin.js
   - [2.2. Luồng tải lên và xử lý tài liệu đa định dạng (RAG & OCR)](#22-luồng-tải-lên-và-xử-lý-tài-liệu-đa-định-dạng-rag--ocr)
   - [2.3. Luồng tóm tắt văn bản dài thích ứng & đa luồng (Adaptive & Parallel Map-Reduce)](#23-luồng-tóm-tắt-văn-bản-dài-thích-ứng--đa-luồng-adaptive--parallel-map-reduce)
   - [2.4. Luồng phân tích hình ảnh (Vision AI)](#24-luồng-phân-tích-hình-ảnh-vision-ai)
-  - [2.5. Luồng sinh câu hỏi gợi ý thông minh (Follow-up Suggestions)](#25-luồng-sinh-câu-hỏi-gợi-ý-thông-minh-follow-up-suggestions)
-- [3. Bộ Tối Ưu Hóa Ngữ Cảnh & Ngân Sách Token (Core Feature)](#3-bộ-tối-ưu-hóa-ngữ-cảnh--ngân-sách-token-core-feature)
-  - [Bước 1: Trimming conversation history (Cắt tỉa & Tóm tắt lượt cũ)](#bước-1-trimming-conversation-history-cắt-tỉa--tóm-tắt-lượt-cũ)
-  - [Bước 2: Loại bỏ tool results cũ (Pruning Old Tool Results)](#bước-2-loại-bỏ-tool-results-cũ-pruning-old-tool-results)
-  - [Bước 3: Tách context theo tác vụ (Task Context Isolation)](#bước-3-tách-context-theo-tác-vụ-task-context-isolation)
-  - [Bước 4: Kiểm soát token trước khi gọi LLM (Token Budget Enforcement)](#bước-4-kiểm-soát-token-trước-khi-gọi-llm-token-budget-enforcement)
-  - [3.5. Hệ thống Theo dõi & Ghi log Token Groq Thời gian thực (Real-time Token Usage Monitoring)](#35-hệ-thống-theo-dõi--ghi-log-token-groq-thời-gian-thực-real-time-token-usage-monitoring)
+  - [2.5. Luồng sinh câu hỏi gợi ý](#25-luồng-sinh-câu-hỏi-gợi-ý)
+- [3. Ngữ cảnh, ngân sách và usage](#3-ngữ-cảnh-ngân-sách-và-usage)
 - [4. Kiến trúc Tóm tắt Tài liệu Thích ứng & Tối ưu Hiệu năng (Adaptive & Parallel Summarization)](#4-kiến-trúc-tóm-tắt-tài-liệu-thích-ứng--tối-ưu-hiệu-năng-adaptive--parallel-summarization)
   - [4.1. Bài toán thực tế & Điểm nghẽn độ trễ 110 giây](#41-bài-toán-thực-tế--điểm-nghẽn-độ-trễ-110-giây)
   - [4.2. Kiến trúc giải pháp tối ưu 3 tầng (3-Tier Performance Architecture)](#42-kiến-trúc-giải-pháp-tối-ưu-3-tầng-3-tier-performance-architecture)
   - [4.3. Bảng so sánh hiệu năng trước và sau tối ưu](#43-bảng-so-sánh-hiệu-năng-trước-và-sau-tối-ưu)
-  - [4.4. Xử lý Rate Limit Thông minh (8.000 TPM vs 200.000 TPD Resilience)](#44-xử-lý-rate-limit-thông-minh-8000-tpm-vs-200000-tpd-resilience)
+  - [4.4. Rate limit và fallback OpenAI](#44-rate-limit-và-fallback-openai)
   - [4.5. Tóm tắt Đa ngôn ngữ & Dịch tức thì không gọi lại Tool (Zero-Reprocessing Translation)](#45-tóm-tắt-đa-ngôn-ngữ--dịch-tức-thì-không-gọi-lại-tool-zero-reprocessing-translation)
   - [4.6. Trả thẳng Bản tóm tắt tại Đồ thị LangGraph (Bypass LLM Re-run via emit_summary_node)](#46-trả-thẳng-bản-tóm-tắt-tại-đồ-thị-langgraph-bypass-llm-re-run-via-emit_summary_node)
 - [5. Kiến trúc Quản lý Người dùng & Cô lập Dữ liệu (User Management & Data Isolation)](#5-kiến-trúc-quản-lý-người-dùng--cô-lập-dữ-liệu-user-management--data-isolation)
@@ -130,7 +133,7 @@ flowchart TD
 
     subgraph AgentLayer ["Agentic Orchestration (LangGraph agent.py)"]
         GraphState["AgentState: messages + conversation_summary"]
-        ChatbotNode["Chatbot Node (ChatGroq)"]
+        ChatbotNode["Chatbot Node (ChatOpenAI)"]
         Condition{"tools_condition"}
         ToolNode["ToolNode (LangGraph Prebuilt)"]
         RouteTools{"route_after_tools"}
@@ -202,7 +205,7 @@ flowchart TD
    - **Tách context theo tác vụ:** Nhận diện tác vụ tài liệu độc lập; nhận diện ngoại lệ dịch tiếp nối (nếu lượt trước vừa tóm tắt và lượt này yêu cầu dịch/tóm tắt bằng tiếng Việt thì giữ nguyên lịch sử).
    - **Enforce Budget:** Tính toán tổng token (System + Tools + History + Output) và cắt ngắn nếu vượt ngưỡng an toàn theo model (ví dụ: $\le 2.800$ tokens đối với model 120B).
 5. **LLM xử lý, gọi Tool và Định tuyến thông minh (`route_after_tools`):**
-   - `llm_with_tools.invoke(final_messages)`: ChatGroq suy luận.
+   - `llm_with_tools.invoke(final_messages)`: ChatOpenAI suy luận.
    - Ghi nhận token sử dụng ngay lập tức qua `log_token_usage(model, task, response)`.
    - Nếu LLM sinh `tool_calls` $\rightarrow$ `tools_condition` chuyển sang `tool_node` $\rightarrow$ công cụ thực thi.
    - **Định tuyến sau công cụ (`route_after_tools`):**
@@ -212,7 +215,7 @@ flowchart TD
 6. **Streaming, Ghi log Token & Gợi ý tiếp nối:**
    - `should_stream_chunk` lọc bỏ các gói tin kỹ thuật, chỉ stream văn bản thuần qua SSE: `data: {"token": "..."}`.
    - Lưu câu trả lời của Assistant vào MongoDB `chat_messages`.
-   - Kích hoạt `generate_followup_questions` (sử dụng model nhẹ `openai/gpt-oss-20b` để bảo tồn quota) sinh 2 gợi ý câu hỏi tiếp theo và stream về client: `data: {"suggestions": [...]}`.
+   - Kích hoạt `generate_followup_questions` (sử dụng model nhẹ `gpt-5.4-mini` để bảo tồn quota) sinh 2 gợi ý câu hỏi tiếp theo và stream về client: `data: {"suggestions": [...]}`.
    - Hệ thống log tổng lượng token tiêu thụ của toàn phiên vào Git Bash / Terminal.
 
 ---
@@ -263,16 +266,16 @@ Khi người dùng yêu cầu tóm tắt toàn bộ file (ví dụ sách, tiểu
 1. Tool `summarize_uploaded_document` kiểm tra tên file cần tóm tắt trong thread hiện tại và tiếp nhận tham số `target_language: str = "auto"`.
 2. Hàm `get_document_chunks` đọc **toàn bộ các chunk** của file trong ChromaDB (sắp xếp tuần tự theo `page`, `start_index`, `chunk_index`), không dùng similarity search để tránh bỏ sót thông tin.
 3. Chuyển giao các chunk cho pipeline [`summarize_documents`](services/documents/summarization.py):
-   - **Tách biệt ngữ cảnh tuyệt đối (Step 3):** Hàm `validate_and_isolate_summarization_context` lọc sạch các chunk, chỉ truyền nội dung tài liệu và metadata trang vào pipeline, **tuyệt đối không đưa lịch sử chat vào**.
+   - **Tách context:** Chỉ truyền nội dung tài liệu và metadata nguồn vào pipeline, không đưa lịch sử chat vào.
    - **Tự động bảo toàn ngôn ngữ gốc (`target_language="auto"`):** Nếu tài liệu gốc là tiếng Anh, bản tóm tắt được viết bằng tiếng Anh chuẩn xác; nếu tài liệu là tiếng Việt, viết bằng tiếng Việt. Nếu người dùng chỉ định rõ ngôn ngữ (ví dụ: *"tóm tắt bằng tiếng Việt"*), tool truyền `target_language="Vietnamese"`.
-   - **Cơ chế Thích ứng (Single-Pass Stuffing):** Nếu tài liệu vừa và nhỏ ($\le 4.500$ tokens input budget, như bài tiểu luận ngắn), hệ thống thực hiện tóm tắt trong **1 lượt gọi LLM duy nhất**, hoàn thành chỉ trong ~4-6 giây.
+   - **Single-pass:** Nếu nguồn vừa ngân sách đầu vào 7.500 token ước lượng sau khi trừ prompt/margin, hệ thống gọi LLM một lần. Chưa đo độ trễ OpenAI.
    - **Pha Map-Reduce Đệ quy & Rate Limit Resilience:** Với tài liệu dài vượt ngân sách, hệ thống chia thành các nhóm map và tóm tắt đệ quy:
-     * **Chạm ngưỡng 8.000 TPM:** Tự động trích xuất thời gian chờ qua regex (`_parse_wait_time`), ngủ `time.sleep(wait_seconds)` và retry tự động cho đến khi hoàn thành ("chạy khi nào xong thì thôi").
-     * **Hết quota của model:** Thử các model dự phòng theo `SUMMARIZATION_FALLBACK_MODELS`; nếu tất cả đều không khả dụng, lưu job ở trạng thái tạm dừng để tiếp tục sau.
-   - **Checkpoint & Resume:** Lưu kết quả từng nhóm Map/Reduce trong MongoDB. Khi người dùng tiếp tục cùng tài liệu, hệ thống chỉ chạy các nhóm chưa có kết quả. Job được nhận diện qua phạm vi hội thoại, ID của lần upload và ngôn ngữ đầu ra. Đổi model vẫn tiếp tục được job. [Thiết kế, schema và ví dụ resume](research/map_reduce.md)
-   - **Model failover:** Ưu tiên model đang chọn trong chat, sau đó lần lượt thử model dự phòng đã cấu hình. Các kết quả đã lưu vẫn được dùng khi đổi model.
+     * **Rate limit tạm thời:** Retry theo header hoặc backoff; không suy ra quota OpenAI từ hạn mức Groq cũ.
+     * **Hết credit/quota:** Dừng ngay và giữ tiến độ; không thử model khác để xử lý lỗi tài khoản.
+   - **Checkpoint & Resume:** Lưu kết quả nhóm trong MongoDB. Chữ ký nhóm gồm provider/model, prompt và cấu hình; chỉ dùng lại checkpoint có chữ ký khớp. Final cache hoàn tất vẫn được tái sử dụng. Xem [dữ liệu cũ](research/openai-migration.md#db-và-dữ-liệu-cũ).
+   - **Model failover:** Lỗi tạm thời hoặc model không khả dụng chỉ được hạ model theo cấu hình, không nâng lên model đắt hơn.
    - **Ghi nhận Token Sử dụng:** Mọi lượt gọi Map và Reduce đều ghi log token qua `log_token_usage`.
-4. **Trả thẳng kết quả tại Đồ thị (`emit_summary_node`):** Sau khi `summarize_uploaded_document` trả về kết quả có tiền tố `Summary of `, `route_after_tools` chuyển thẳng sang `emit_summary_node` và kết thúc graph (`END`), hoàn toàn bỏ qua lượt gọi LLM thứ 2. Tiết kiệm ~20 giây và ~5.000 tokens TPM của mô hình 120B!
+4. **Trả thẳng kết quả (`emit_summary_node`):** Với batch chỉ có summary, graph trả kết quả tool và kết thúc mà không gọi LLM diễn đạt lại.
 5. **Dịch tức thì ở lượt tiếp theo (Turn-2 Zero-Reprocessing Translation):**
    Nếu người dùng yêu cầu: *"Hãy tóm tắt bằng tiếng Việt"* ngay sau bản tóm tắt tiếng Anh, hệ thống nhận diện đây là yêu cầu dịch tiếp nối. **Không gọi lại tool Map-Reduce**, LLM đọc trực tiếp bản tóm tắt từ lịch sử chat và dịch sang tiếng Việt chỉ trong ~1.5 giây và ~400 tokens!
 
@@ -286,111 +289,35 @@ Khi người dùng yêu cầu tóm tắt toàn bộ file (ví dụ sách, tiểu
    - Đọc bytes, kiểm tra kích thước ($\le 14\text{ MB}$), chuyển đổi thành chuỗi Base64 Data URL.
    - **Kiểm soát token:** Giới hạn câu hỏi $\le 400$ token để không làm tràn cửa sổ ngữ cảnh của model thị giác.
    - **Tách context tác vụ:** Prompt thị giác hoàn toàn độc lập, chỉ gồm ảnh và câu hỏi trực quan.
-   - Gọi mô hình Vision (`qwen/qwen3.8-27b` hoặc cấu hình qua `GROQ_VISION_MODEL`) để sinh lời giải thích chi tiết.
+   - Gọi mô hình Vision (`gpt-5.4-mini` hoặc cấu hình qua `OPENAI_VISION_MODEL`) để sinh lời giải thích chi tiết.
 
 ---
 
-### 2.5. Luồng sinh câu hỏi gợi ý thông minh (Follow-up Suggestions)
-1. Ngay sau khi câu trả lời chính hoàn thành stream, `app.py` gọi hàm [`generate_followup_questions`](file:///d:/Tit-Chatbot/followups.py#L149).
-2. **Tối ưu hóa token:**
-   - Loại bỏ các khối code dài ````...```` bằng `[Code snippet omitted]` và gỡ bỏ các attachment thô.
-   - Cắt tỉa `user_message` xuống tối đa 250 token và `assistant_answer` xuống tối đa 500 token.
-   - Giúp tiết kiệm hơn **70% token** so với việc gửi nguyên văn văn bản dài.
-3. LLM sinh đúng 2 câu hỏi tiếp nối mang tính gợi mở, phân tích theo tiếng Việt hoặc tiếng Anh tương ứng với ngôn ngữ người dùng.
-4. Nếu gặp sự cố mạng hoặc lỗi API, hệ thống tự động kích hoạt `fallback_followup_questions` tạo 2 gợi ý cục bộ bằng biểu thức chính quy (Regex) mà không cần gọi API.
+### 2.5. Luồng sinh câu hỏi gợi ý
+
+Sau khi stream câu trả lời xong, JavaScript gọi `/api/chat/followups`. Service dùng
+model riêng `FOLLOWUP_MODEL` (mặc định `gpt-5.4-mini`), không lấy model từ dropdown.
+Input được giới hạn theo config, output dùng JSON schema `FollowupSuggestions`.
+Chỉ trả đúng hai câu hợp lệ; lỗi hoặc timeout trả danh sách rỗng, không chặn chat.
 
 ---
 
-## 3. Bộ Tối Ưu Hóa Ngữ Cảnh & Ngân Sách Token (Core Feature)
+## 3. Ngữ cảnh, ngân sách và usage
 
-Module [`context_manager.py`](file:///d:/Tit-Chatbot/context_manager.py) triển khai 4 bước chuẩn mực theo đúng thứ tự logic:
+`services/chat/context_manager.py` chọn tối đa 10 lượt gần nhất, bỏ tool results
+chi tiết của lượt cũ và giữ protocol công cụ của lượt đang chạy. System rules,
+user preferences, Project context và kết quả tool được trình bày ở các ranh giới
+input hiện có. Hàm không gọi LLM để tóm tắt lịch sử hoặc ép một trần TPM toàn hệ thống.
 
-```mermaid
-flowchart LR
-    M[Messages từ MongoDB State] --> Step1["(1) Trimming turns<br/>Tóm tắt các lượt cũ"]
-    Step1 --> Step2["(2) Loại bỏ tool results cũ<br/>Xóa dumps khỏi completed turns"]
-    Step2 --> Step3["(3) Tách context tác vụ<br/>Cách ly Map-Reduce & Vision"]
-    Step3 --> Step4["(4) Kiểm soát Token Budget<br/>Tính toán tổng & Trim an toàn"]
-    Step4 --> LLM[ChatGroq Invoke]
-```
+Summary/reduce giữ input budget 7.500 token ước lượng; output tối đa 128.000 cho ba
+model OpenAI. Evidence RAG dùng cap riêng 1.024; các tác vụ ảnh/followup/memory giữ
+cap riêng. Xem [ngân sách tóm tắt](research/summary-token-budget.md).
 
-### Bước 1: Trimming conversation history (Cắt tỉa & Tóm tắt lượt cũ)
-- **Hàm:** `group_messages_into_turns`, `summarize_old_messages`, `trim_conversation_history`, `_deduplicate_summary_lines`.
-- **Cơ chế:**
-  - Nhóm tin nhắn thành các lượt hội thoại (`turns`).
-  - Giữ lại tối đa `config.DEFAULT_HISTORY_TURNS = 10` lượt gần nhất trong ngữ cảnh gửi model.
-  - Các lượt cũ hơn được chuyển cho hàm `summarize_old_messages` để tóm tắt thành các gạch đầu dòng ngắn gọn (bảo toàn sở thích, thông tin cá nhân, tên riêng, chủ đề cốt lõi).
-  - **Chống phình to & trùng lặp (Deduplication):** Sử dụng thuật toán `_deduplicate_summary_lines` chuẩn hóa gạch đầu dòng và loại bỏ trùng lặp ngữ nghĩa, ngăn chặn hiện tượng tóm tắt bị nhân bản lặp đi lặp lại qua nhiều lượt chat.
-  - **Lọc sạch dữ liệu tạm (Ephemeral Media Filter):** Tuyệt đối không đưa mô tả hình ảnh tạm thời, OCR dumps hoặc văn bản tài liệu đã upload vào tóm tắt hội thoại dài hạn.
-  - **Bảo vệ TPM:** Tiến trình tóm tắt nền luôn sử dụng mô hình nhẹ `openai/gpt-oss-20b` với timeout ngắn (4.0s), tuyệt đối không tiêu tốn hạn ngạch TPM quý giá của mô hình chính (như 120b).
-  - Có cơ chế **Local Extractive Fallback** an toàn khi LLM tóm tắt gặp sự cố mạng hoặc timeout.
-
-### Bước 2: Loại bỏ tool results cũ (Pruning Old Tool Results)
-- **Hàm:** `prune_old_tool_results`.
-- **Cơ chế:**
-  - **Active Turn (Lượt đang diễn ra):** Từ `HumanMessage` cuối cùng trở đi, nếu có `AIMessage(tool_calls)` và `ToolMessage` vừa được trả về, chúng **bắt buộc được giữ nguyên 100%** để LLM đọc và tổng hợp câu trả lời.
-  - **Completed Turns (Các lượt trong quá khứ đã kết thúc):** Kết quả web search, RAG chunks hay memory dumps của các lượt cũ đã được Assistant tổng hợp xong ở lượt trước. Hàm sẽ loại bỏ toàn bộ `ToolMessage` và `AIMessage(tool_calls)` trung gian cũ, chỉ giữ lại cặp `HumanMessage` và `AIMessage(final answer)`.
-  - Giảm thiểu ngay lập tức từ **2.000 đến 6.000+ token thừa** trong mỗi request tiếp theo!
-
-### Bước 3: Tách context theo tác vụ (Task Context Isolation)
-- **Hàm:** `is_isolated_document_task`, `validate_and_isolate_summarization_context`.
-- **Cơ chế:**
-  - **Tự động nhận diện tác vụ tài liệu độc lập (`is_isolated_document_task`):**
-    Khi tin nhắn người dùng chứa tệp đính kèm (`[Attached file:`, `[Attached image:`, `.pdf`, `.docx`) hoặc các yêu cầu phân tích tài liệu rõ ràng (*"tóm tắt file này đi"*, *"tóm tắt tài liệu"*, *"trong bài tiểu luận"*):
-    - **Không tiêm tóm tắt hội thoại cũ (`[CONTEXT FROM EARLIER CONVERSATION]`):** Loại bỏ hoàn toàn bản tóm tắt các cuộc trò chuyện trước đó (ví dụ: mô tả ảnh hoa trắng, chủ đề không liên quan) để tránh hiện tượng *Context Bleed / Prompt Pollution* khiến mô hình lặp lại nội dung cũ.
-    - **Cô lập ngữ cảnh tin nhắn:** Chỉ đưa đúng lượt yêu cầu hiện tại (active turn) cùng chỉ thị nghiêm ngặt: *`CRITICAL TASK ISOLATION INSTRUCTIONS: Focus exclusively on the document requested`*.
-  - **Xử lý Ngoại lệ Thông minh cho Yêu cầu Dịch / Viết lại Tiếp nối (Follow-up Translation Exception):**
-    Nếu tin nhắn trước đó của AI đã là một bản tóm tắt tài liệu (`Summary of ...` hoặc `Tóm tắt`) và lượt này người dùng yêu cầu: *"hãy tóm tắt bằng tiếng việt"*, *"dịch sang tiếng việt"*, *"bản tiếng việt"*, *"translate to english"*:
-    - Hệ thống tự động phát hiện `has_recent_summary = True` và **trả về `False` trong `is_isolated_document_task`** (không cô lập như một tác vụ file mới).
-    - Toàn bộ bản tóm tắt ở lượt trước được giữ nguyên trong bộ nhớ hoạt động, cho phép LLM dịch trực tiếp từ lịch sử hội thoại chỉ mất ~1.5 giây mà không cần gọi lại Map-Reduce.
-  - **Cách ly tài liệu trong Pipeline Map-Reduce (`page_texts`):**
-    Khi chạy tóm tắt tài liệu dài, chỉ đưa các chunk văn bản sạch và metadata trang vào các vòng Map-Reduce; tuyệt đối không đưa lịch sử chat.
-  - **Phân định ranh giới Tool chặt chẽ (`tools.py`):**
-    Chỉ dẫn rõ ràng giữa `summarize_uploaded_document` (ưu tiên tuyệt đối khi người dùng yêu cầu tóm tắt toàn bộ file) và `search_uploaded_documents` (chỉ dùng cho tra cứu đoạn trích cụ thể), tránh việc agent gọi nhầm tìm kiếm RAG rời rạc khi cần tóm tắt file.
-
-### Bước 4: Kiểm soát token trước khi gọi LLM (Token Budget Enforcement)
-- **Hàm:** `get_model_token_budget`, `estimate_tokens`, `estimate_message_tokens`, `estimate_tool_schemas_tokens`, `calculate_token_breakdown`, `enforce_token_budget`.
-- **Hạn mức Thực tế từ Groq Free Tier (Áp dụng cho TẤT CẢ các mô hình):**
-  Dựa trên cấu hình hạn mức trực tiếp từ Groq API:
-  | Hạn mức Groq | GPT-OSS 20B | GPT-OSS 120B | Qwen 3.8 27B |
-  |---|---|---|---|
-  | **Token/phút (TPM)** | **8.000** | **8.000** | **8.000** |
-  | **Token/ngày (TPD)** | **200.000** | **200.000** | **200.000** |
-  | **Request/phút (RPM)** | **30** | **30** | **30** |
-  | **Request/ngày (RPD)** | **1.000** | **1.000** | **1.000** |
-- **Chính sách Ngân sách Đồng bộ Cho Tất cả Mô hình (`MODEL_TOKEN_BUDGETS`):**
-  Vì cả 3 mô hình (`openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`) đều chia sẻ chung trần **8.000 TPM**, hệ thống áp dụng ngân sách kiểm soát nghiêm ngặt đồng nhất:
-  - `max_context_tokens = 2800`: Giới hạn tổng context đầu vào (System prompt + Tool schemas + History + Tool results).
-  - `max_tool_result_tokens = 1000`: Giới hạn kết quả thô của tool (RAG chunks, web search JSON).
-  - `expected_output_tokens = 800`: Giới hạn token đầu ra, truyền trực tiếp vào `ChatGroq(max_tokens=800)` để ngăn Groq rate limiter reserve dư thừa token.
-  $\rightarrow$ Đảm bảo tổng `Prompt + max_tokens` trong mỗi request chỉ $\le 3.600$ tokens. Khi một lượt chat thực hiện 2 lần gọi (Tool Call Request + Final Answer), tổng token tích lũy chỉ $\sim 5.100$ tokens, luôn thấp hơn ngưỡng 8.000 TPM và ngăn chặn triệt để lỗi **Groq 429 Rate Limit**.
-- **Công thức tính toán tổng token:**
-  $$\text{Total Tokens} = T_{\text{system}} + T_{\text{tool\_schemas}} + T_{\text{history}} + T_{\text{tool\_results}} + \text{Reserved Output}$$
-
----
-
-### 3.5. Hệ thống Theo dõi & Ghi log Token Groq Thời gian thực (Real-time Token Usage Monitoring)
-
-Nhằm kiểm soát chi phí, chẩn đoán sớm nguy cơ chạm trần Rate Limit (TPM/TPD) và minh bạch hóa hiệu năng, hệ thống tích hợp bộ đo lường token trực tiếp trên mọi cuộc gọi ChatGroq API:
-
-1. **Trích xuất Token chuẩn xác (`extract_token_usage`):**
-   - Hỗ trợ cả `response.usage_metadata` (chuẩn mới của LangChain) và `response.response_metadata['token_usage']` (Groq API raw).
-   - Trích xuất chi tiết: `prompt_tokens` (đầu vào), `completion_tokens` (đầu ra), và `total_tokens`.
-2. **Bộ đếm Tích lũy Toàn phiên (`_SESSION_TOKEN_STATS`):**
-   - Lưu trữ tổng số token đã sử dụng và tổng số lần gọi API (`calls_count`) kể từ khi server khởi động.
-3. **Định dạng Log Chuẩn trên Console / Git Bash (`log_token_usage`):**
-   Mỗi khi một node hoặc công cụ hoàn tất gọi LLM, log được in ra terminal theo cấu trúc trực quan:
-   ```text
-   [Groq-Usage] Model: 'openai/gpt-oss-120b' | Tác vụ: Tool Call Request | Prompt: 1,440 | Output: 55 | Lần này: 1,495 tokens | Tích lũy phiên (1 cuộc gọi): 1,495 tokens
-   [Groq-Usage] Model: 'openai/gpt-oss-120b' | Tác vụ: Chatbot Answer | Prompt: 1,476 | Output: 59 | Lần này: 1,535 tokens | Tích lũy phiên (2 cuộc gọi): 3,030 tokens
-   [Groq-Usage] Model: 'openai/gpt-oss-20b'  | Tác vụ: Follow-up Suggestions | Prompt: 506 | Output: 512 | Lần này: 1,018 tokens | Tích lũy phiên (3 cuộc gọi): 4,048 tokens
-   [Groq-Usage] Model: 'openai/gpt-oss-120b' | Tác vụ: Summarization (map, group 1) | Prompt: 894 | Output: 665 | Lần này: 1,559 tokens | Tích lũy phiên (5 cuộc gọi): 7,237 tokens
-   ```
-4. **Phạm vi Đo lường Toàn diện:**
-   - **Agent Lập luận & Trả lời:** `chatbot_node` trong `agent.py` (`"Tool Call Request"` và `"Chatbot Answer"`).
-   - **Tóm tắt Map-Reduce:** `_invoke` trong `services/documents/summary_model.py` cho từng nhóm Map và từng cấp độ Reduce.
-   - **Gợi ý Tiếp nối:** `generate_followup_questions` trong `followups.py`.
-   - **Thị giác Máy tính:** `analyze_image` trong `image_analysis.py`.
+`utils/usage_logging.py` đọc `usage_metadata` hoặc metadata token từ response và
+ghi log từng call dạng `[LLMUsage] model=... task=... prompt_tokens=...`.
+Client chung bật `stream_usage=True`. Không có bộ đếm chi phí/tích lũy phiên trong
+module này. Rate limits thực tế phụ thuộc tài khoản OpenAI, không dùng số liệu Groq
+Free Tier để suy ra hạn mức OpenAI.
 
 ---
 
@@ -399,6 +326,8 @@ Nhằm kiểm soát chi phí, chẩn đoán sớm nguy cơ chạm trần Rate Li
 > Phần 4 ghi lại các thử nghiệm và số đo của phiên bản trước. Luồng xử lý, ngân sách và schema đang dùng được mô tả trong [thiết kế map–reduce](research/map_reduce.md).
 
 Một trong những bài toán hóc búa nhất của các hệ sinh thái Agentic AI khi làm việc với tài liệu người dùng (PDF, DOCX, sách, tiểu luận) là **độ trễ (latency)** và **hạn chế ngặt nghèo về TPM (Tokens Per Minute)** của các nhà cung cấp LLM.
+
+> Phần 4.1–4.3 giữ số liệu lịch sử Groq; chưa đo hiệu năng bằng OpenAI.
 
 ### 4.1. Bài toán thực tế & Điểm nghẽn độ trễ 110 giây
 Trong quá trình vận hành, khi người dùng gửi file bài tập/tiểu luận đại học 14 trang (~40.921 ký tự, ước tính ~13.640 tokens) và yêu cầu tóm tắt, tracing trên LangSmith ghi nhận tổng thời gian phản hồi lên tới **110 giây** (~2 phút). Qua rà soát chi tiết mã nguồn và profiling, hệ thống đã chỉ ra 3 nguyên nhân cốt lõi:
@@ -464,20 +393,18 @@ flowchart TD
 
 ---
 
-### 4.4. Xử lý Rate Limit Thông minh (8.000 TPM vs 200.000 TPD Resilience)
+### 4.4. Rate limit và fallback OpenAI
 
-Trong môi trường Groq Free Tier, các mô hình lớn như `openai/gpt-oss-120b` áp dụng 2 ngưỡng giới hạn độc lập:
-
-1. **Giới hạn 8.000 TPM (Tokens Per Minute) — Giới hạn tốc độ theo phút:**
-   - **Bản chất:** Là giới hạn thông lượng tức thời (Throughput). Nếu gửi một tài liệu 15.000 token vào 1 prompt duy nhất, API sẽ từ chối ngay lập tức với lỗi `429 - tokens per minute (TPM) limit exceeded`.
-   - **Giải pháp của hệ thống:**
-     * Bắt buộc sử dụng Map-Reduce chia nhỏ tài liệu thành từng nhóm $\le 4.500$ tokens.
-     * Hàm `_invoke` bắt lỗi 429, dùng biểu thức chính quy `_parse_wait_time` bóc tách thời gian cooldown chính xác do Groq trả về (ví dụ: `try again in 7.42s`).
-     * Thực hiện `time.sleep(wait_seconds)` và thử lại tự động trong vòng lặp `while True` cho đến khi tác vụ hoàn thành ("chạy khi nào xong thì thôi").
-
-2. **Giới hạn 200.000 TPD (Tokens Per Day) — Giới hạn tổng hạn ngạch theo ngày:**
-   - **Bản chất:** Được tính toán theo **cửa sổ trượt 24 giờ (24-hour rolling window)**. Hạn mức sẽ không hồi phục toàn bộ cùng một lúc sau 24h, mà các token đã tiêu thụ sẽ được hoàn lại dần dần khi từng request tương ứng trôi qua mốc 24 giờ.
-   - **Chính sách failover:** Khi model hiện tại hết quota ngày hoặc không khả dụng, `_invoke` thử lần lượt các model trong `SUMMARIZATION_FALLBACK_MODELS`. Nếu không model nào xử lý được, tác vụ được lưu ở trạng thái tạm dừng cùng checkpoint để tiếp tục sau.
+SDK OpenAI quản lý retry với `config.LLM_MAX_RETRIES = 2`: một lần gửi đầu và tối
+đa hai lần thử lại cho mỗi lời gọi API. Không có vòng retry bên ngoài. SDK xử lý
+lỗi kết nối/timeout, HTTP 408/409/429/5xx và thời gian chờ theo chính sách của nó.
+HTTP 429 do hết credit/quota cũng có thể được SDK thử lại; khi SDK trả lỗi, ứng
+dụng báo lỗi và không chuyển model. Summary chỉ hạ model khi lỗi tạm thời
+hoặc model không khả dụng: `gpt-5.5 → gpt-5.4 → gpt-5.4-mini`; mini không nâng model.
+Các nhóm đã hoàn thành được checkpoint; lỗi quota vẫn giữ partial để tiếp tục.
+Phần chat đã stream được giữ và lưu kèm thông báo khi gián đoạn.
+SDK không phát lại request khi đang đọc stream bị ngắt. Xem
+[chính sách và kiểm tra retry](research/openai-migration.md#retry-sdk-và-xử-lý-lỗi).
 
 ---
 
@@ -619,30 +546,22 @@ Hệ thống đã được tái cấu trúc theo mô hình **Lazy Singleton (PEP
   - `should_stream_chunk`: Ngăn chặn rò rỉ metadata, tên node, ToolMessage hay tool_calls lên màn hình.
   - `extract_text_from_chunk`: Trích xuất chuỗi văn bản từ cấu trúc chuỗi hoặc danh sách text chunk của LangChain.
   - Tự động bắt lỗi Rate Limit 429 và thông báo thân thiện.
-  - Tự động kích hoạt luồng sinh câu hỏi gợi ý sau khi stream câu trả lời xong (luôn dùng model nhẹ `openai/gpt-oss-20b`).
+  - Tự động kích hoạt luồng sinh câu hỏi gợi ý sau khi stream câu trả lời xong (luôn dùng model nhẹ `gpt-5.4-mini`).
 
 ### 6.2. LangGraph Agent Orchestrator (`agent.py`)
-- Quản lý danh sách đúng 3 mô hình cho phép: `openai/gpt-oss-20b` (mặc định), `openai/gpt-oss-120b`, và `qwen/qwen3.8-27b`.
-- Hàm `normalize_model_name`: Chuẩn hóa và fallback về model mặc định (`openai/gpt-oss-20b`) nếu người dùng truyền model không hợp lệ hoặc nằm ngoài danh sách 3 model trên.
-- Cấu trúc trạng thái mở rộng:
-  ```python
-  class AgentState(TypedDict, total=False):
-      messages: Annotated[list[BaseMessage], add_messages]
-      conversation_summary: str
-  ```
-- Node `chatbot_node`: Gọi `prepare_context_for_llm` trước khi gọi mô hình ChatGroq đã được gắn danh sách công cụ từ `tools.py` bằng `bind_tools`. Tích hợp `log_token_usage` cho cả câu trả lời và yêu cầu gọi công cụ.
-- Cơ chế Định tuyến Sau Công cụ (`route_after_tools` & `emit_summary_node`):
-  * Nếu vừa thực thi thành công tool tóm tắt tài liệu (`summarize_uploaded_document`), rẽ nhánh sang `emit_summary_node` để đóng gói `AIMessage` và kết thúc graph ngay (`END`), hoàn toàn bỏ qua lượt gọi LLM thứ 2.
-- Cấu hình `MongoDBSaver`: Lưu checkpoint của graph vào database MongoDB Atlas (`tit_chatbot_checkpoints`), duy trì bộ nhớ đa phiên.
-- Hệ thống Caching `_AGENT_CACHE`: Đảm bảo mỗi model chỉ biên dịch StateGraph một lần duy nhất.
 
-### 6.3. Quản lý Ngữ cảnh & Token (`context_manager.py`)
-- Cung cấp toàn bộ các hàm cốt lõi cho 4 bước tối ưu hóa ngữ cảnh và ngân sách token:
-  * `group_messages_into_turns`, `summarize_old_messages`, `trim_conversation_history`, `_deduplicate_summary_lines`.
-  * `prune_old_tool_results`: Giữ nguyên active turn, dọn sạch tool dumps của các lượt cũ.
-  * `is_isolated_document_task`: Tách biệt ngữ cảnh tài liệu, tích hợp ngoại lệ giữ nguyên bản tóm tắt cũ khi người dùng yêu cầu dịch sang tiếng Việt.
-  * `get_model_token_budget` & `enforce_token_budget`: Giới hạn ngân sách token động theo model (ngăn chặn triệt để 8.000 TPM limit của model 120B).
-- Hệ thống Giám sát Token Thời gian thực: `extract_token_usage`, `log_token_usage`, `_SESSION_TOKEN_STATS`.
+Agent lấy client từ `services/llm/client.py`, bind các tool hiện có, rồi chạy
+graph `chatbot → tools → chatbot` với nhánh trả thẳng summary/image. Model được
+chuẩn hóa theo `config.MODEL_OPTIONS`: `gpt-5.4-mini`, `gpt-5.4`, `gpt-5.5`.
+Tên Groq cũ hoặc tên không hợp lệ về mặc định. MongoDBSaver và agent cache theo
+model/tool set tiếp tục quản lý state; tài khoản và plugin credentials theo request.
+Chat Completions stream câu trả lời, không cung cấp raw reasoning tương đương Groq.
+
+### 6.3. Quản lý ngữ cảnh (`services/chat/context_manager.py`)
+
+`group_messages_into_turns`, `prune_old_tool_results` và `prepare_context_for_llm`
+giữ các lượt chat gần đây cùng protocol tool của lượt hiện hành. Lịch sử lưu trong
+MongoDB không bị cắt; không tự gọi thêm LLM để tóm tắt lịch sử.
 
 ### 6.4. Hệ thống Công cụ Agent (`tools.py`)
 - Quản lý biến ngữ cảnh `CURRENT_THREAD_ID` và `CURRENT_USER_ID` cùng các hàm setter.
@@ -686,24 +605,16 @@ Pipeline đọc các chunk đã được kiểm tra quyền. File vừa một l�
 
 Map ưu tiên ranh giới điều khoản/heading, giữ điều kiện cùng nội dung và nhãn nguồn. Output gửi mức tối đa theo model trong `config.py`, không chia budget output theo stage; vẫn nhận nguyên text, không kiểm tra `length` hay tự viết tiếp. [Ngân sách và kiểm chứng](research/summary-token-budget.md)
 
-### 6.7. Thị giác máy tính (`image_analysis.py`)
-- Giới hạn kích thước ảnh: $\le 14\text{ MB}$.
-- Hỗ trợ các định dạng: `.jpg`, `.jpeg`, `.png`, `.webp`.
-- Hàm `analyze_image`:
-  - Kiểm soát token câu hỏi trực quan: $\le 350$ token.
-  - Đóng gói ảnh thành chuỗi Base64 Data URL.
-  - Gọi ChatGroq Vision model (`qwen/qwen3.8-27b`) với `max_tokens=800` (hiệu chuẩn theo hạn mức 8.000 TPM của Qwen).
-  - Ghi nhận token sử dụng qua `log_token_usage`.
+### 6.7. Thị giác (`services/images/image_analysis.py`)
 
-### 6.8. Sinh gợi ý prompt tiếp nối (`followups.py`)
-- Hàm `generate_followup_questions`:
-  - Lọc code blocks và dữ liệu thừa bằng `_clean_content_for_followup`.
-  - Giới hạn token đầu vào nghiêm ngặt (user $\le 150$, assistant $\le 250$) và `max_tokens=128`.
-  - System prompt định hướng tạo **User Prompt** (câu lệnh / yêu cầu từ góc nhìn người dùng gửi tới AI), tuyệt đối loại bỏ các đại từ và câu hỏi từ phía trợ lý.
-  - Hàm `_clean_prompt_suggestion`: Bộ lọc hậu xử lý Regex tự động chuyển đổi mọi câu hỏi kiểu trợ lý còn sót thành câu lệnh hành động trực tiếp của người dùng.
-  - Ghi log token tiêu thụ qua `log_token_usage`.
-- Hàm `fallback_followup_questions`: Thuật toán sinh gợi ý prompt người dùng cục bộ hỗ trợ tiếng Việt và tiếng Anh khi model offline.
-- Hàm `fallback_followup_questions`: Thuật toán sinh gợi ý prompt người dùng cục bộ hỗ trợ tiếng Việt và tiếng Anh khi model offline.
+`analyze_image` kiểm tra ảnh trong upload scope, tạo image data URL, dùng client
+chung với `OPENAI_VISION_MODEL` (mặc định mini) và cap 800 output token. Kết quả được
+trả cho agent; generation/editing ảnh vẫn qua Cloudflare theo service riêng.
+
+### 6.8. Gợi ý tiếp nối (`services/chat/followups.py`)
+
+Service async tạo hai gợi ý bằng JSON schema, dùng `FOLLOWUP_MODEL` độc lập lựa
+chọn chat. Model mặc định mini, output cap 500; lỗi trả danh sách rỗng.
 
 ### 6.9. Cơ sở dữ liệu MongoDB DAL (`database.py` & `mongo_client.py`)
 - Singleton Client trong `mongo_client.py` sử dụng chứng chỉ an toàn `certifi` và Google DNS (`8.8.8.8`) cho truy vấn SRV.
@@ -729,7 +640,7 @@ HTML nằm trong `templates/`; stylesheet và logic giao diện được tách s
   - **Tìm kiếm Cuộc trò chuyện (Chat Search):** Thanh tìm kiếm thời gian thực lọc nhanh các cuộc trò chuyện theo tiêu đề.
   - **Phân nhóm Thời gian:** Tự động chia danh sách chat thành: "Đã ghim", "Hôm nay", "7 ngày qua", và "Cũ hơn".
   - **Xuất Lịch sử Trò chuyện (Export Chats):** Tải về cuộc trò chuyện dưới dạng file Markdown (`.md`) hoặc JSON (`.json`).
-  - **Bộ chọn Mô hình Tinh gọn (Model Selector):** Cung cấp danh sách đúng 3 mô hình tối ưu nhất trên Groq: GPT-OSS 20B (mặc định), Qwen 3.8 27B (Vision/Chat), và GPT-OSS 120B (Lập luận sâu).
+  - **Bộ chọn model:** Ba model OpenAI lấy từ config; JavaScript kiểm tra lựa chọn cũ trong localStorage trước khi gửi request.
   - **Voice Input:** Nhập liệu bằng giọng nói (Speech-to-Text / Voice Dictation qua Web Speech API).
   - **File Attachment:** Kéo-thả hoặc đính kèm tài liệu đa định dạng và hình ảnh.
   - **Tool Progress:** Hiển thị thanh tiến trình trực quan khi AI gọi công cụ (`addToolProgress`).
@@ -750,7 +661,7 @@ HTML nằm trong `templates/`; stylesheet và logic giao diện được tách s
 | `langchain` | 1.3.2 | Framework xây dựng ứng dụng LLM |
 | `langchain-core` | >= 1.7.0 | Định nghĩa Messages, Tools, Runnable |
 | `langgraph` | 1.2.2 | Điều phối workflow dạng đồ thị trạng thái Agentic |
-| `langchain-groq` | Mới nhất | Tích hợp các mô hình suy luận tốc độ cao của Groq |
+| `langchain-openai` | 1.7.3 | Client OpenAI dùng chung cho các luồng LLM |
 | `langgraph-checkpoint-mongodb` | >= 0.5.1 | Lưu trữ trạng thái phiên chat vào MongoDB |
 | `pymongo` | >= 4.18.2 | Trình điều khiển kết nối MongoDB chính thức |
 | `langchain-chroma` | 1.1.0 | Vectorstore lưu trữ và tìm kiếm vector tương đồng |
@@ -863,7 +774,7 @@ Tit-Chatbot/
     {
       "message": "Nội dung câu hỏi của người dùng",
       "thread_id": "session-id-123",
-      "model": "openai/gpt-oss-20b"
+      "model": "gpt-5.4-mini"
     }
     ```
   - **Kiểm soát bảo mật:** Xác thực quyền truy cập đối với `thread_id` (trả về 403 nếu cuộc trò chuyện thuộc về user khác).
@@ -923,6 +834,20 @@ python app.py
 ```
 Ứng dụng sẽ hoạt động tại địa chỉ: `http://localhost:8080`.
 
+### 10.5. Cập nhật code khi chạy bằng Docker
+
+Chạy trong thư mục repo với Docker Desktop đang mở:
+
+```powershell
+docker compose up -d --build api worker
+```
+
+Sau khi sửa code, config hoặc dependency, chạy lại lệnh trên để build image và
+cập nhật API/worker. Có thể đóng terminal sau khi lệnh hoàn tất. Lưu file trên máy
+không tự cập nhật container; `docker compose restart` không build lại code.
+Các volume dữ liệu và file `.env` được giữ nguyên. Xem
+[cập nhật Docker/Celery](research/celery-upload.md#cập-nhật-code-sau-khi-sửa).
+
 ---
 
 ## 11. Cấu hình biến môi trường (`.env`)
@@ -931,15 +856,16 @@ Tạo file `.env` tại thư mục gốc với các thông số cấu hình:
 
 ```dotenv
 # ===========================================================================
-# LLM Providers & Models (Groq API)
+# LLM Providers & Models (OpenAI API)
 # ===========================================================================
-GROQ_API_KEY=gsk_your_groq_api_key_here
-GROQ_MODEL=openai/gpt-oss-20b
-GROQ_VISION_MODEL=qwen/qwen3.8-27b
+OPENAI_API_KEY=your_openai_api_key_here
+OPENAI_MODEL=gpt-5.4-mini
+OPENAI_VISION_MODEL=gpt-5.4-mini
+# Key Groq hiện có có thể giữ nguyên; ứng dụng không đọc để gọi LLM.
 # Used when no chat model is available to the summarization tool
-SUMMARIZATION_MODEL=openai/gpt-oss-120b
+SUMMARIZATION_MODEL=gpt-5.4-mini
 # Comma-separated backup models used when the active summarization model fails
-SUMMARIZATION_FALLBACK_MODELS=qwen/qwen3.8-27b,openai/gpt-oss-20b
+SUMMARIZATION_FALLBACK_MODELS=gpt-5.4,gpt-5.4-mini
 
 # ===========================================================================
 # Web Search Tool (Tavily Search API)
@@ -968,14 +894,7 @@ SMTP_USE_SSL=false
 # ===========================================================================
 # Số lượt chat được cấu hình trong config.py: DEFAULT_HISTORY_TURNS = 10
 
-# Ngân sách token tối đa cho mỗi lượt gọi LLM (hiệu chuẩn an toàn cho ngưỡng 8.000 TPM)
-MAX_CONTEXT_TOKENS=2800
-
-# Token dự kiến dành riêng cho LLM sinh câu trả lời (mặc định: 800 tokens)
-EXPECTED_OUTPUT_TOKENS=800
-
-# Ngưỡng token tối đa cho kết quả công cụ active (mặc định: 1000 tokens)
-MAX_TOOL_RESULT_TOKENS=1000
+# CONTEXT_TOKENS / TOOL_RESULT_TOKENS / EXPECTED_REPLY_TOKENS nằm trong config.py.
 
 # ===========================================================================
 # Tóm tắt tài liệu Thích ứng & Đa luồng (summarization.py & agent.py)
@@ -987,7 +906,7 @@ SUMMARIZATION_REDUCE_INPUT_TOKENS=7500
 # Cấu hình trong config.py: SUMMARY_DIRECT_RETURN = True,
 # SUMMARY_WORKERS = 1, SUMMARY_STAGGER_SECONDS = 0.3
 # Single/map/reduce/final: max_completion_tokens theo SUMMARY_MODEL_MAX_COMPLETION_TOKENS.
-# GPT-OSS 20B/120B: 65536; Qwen 3.8 27B: 16384. Safety margin đầu vào: 512.
+# Cả ba model OpenAI: 128000. Safety margin đầu vào: 512.
 # Nhận text API trả về; không kiểm tra length, không tự viết tiếp theo finish_reason.
 # RAG_EVIDENCE_OUTPUT_TOKENS = 1024 chỉ dành cho trích bằng chứng hỏi đáp RAG.
 
@@ -1009,8 +928,11 @@ Upload tài liệu dùng [job và checkpoint trong luồng Celery](research/cele
 Run the focused regression suite with:
 
 ```bash
-python -B -m unittest discover -s tests -v
+python -B -m tests.run_offline
 ```
+
+Runner dùng key giả, tắt tracing và chặn outbound HTTP; không chạy evaluation hoặc
+`tests/test_prompt_injection.py`. Không gửi prompt có tính phí tới OpenAI.
 
 The suite covers context pruning, LangGraph summary routing, SSE, upload idempotency, file/image resolution, conversation ownership, projects, localization and token limits.
 

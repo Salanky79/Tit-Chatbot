@@ -34,7 +34,7 @@ class UploadIdempotencyTests(unittest.IsolatedAsyncioTestCase):
             patch.object(api, "get_current_user", side_effect=lambda _: self.user),
             patch.object(api.cfg, "UPLOAD_DIR", self.tmp.name),
             patch.object(rag, "get_vectorstore", return_value=self.store),
-            patch.object(summarization, "_build_groq_llm", return_value=object()),
+            patch.object(summarization, "_build_summary_llm", return_value=object()),
             patch.object(summarization, "_invoke", self.invoke),
         ):
             self.enterContext(patcher)

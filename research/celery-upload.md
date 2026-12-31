@@ -31,6 +31,26 @@ docker compose logs -f worker
 
 Truy cập ứng dụng ở `http://localhost:8080`. `.env` hiện tại được nạp lúc chạy container. API và worker dùng chung các mount `uploads`, `data` và `.cache/huggingface`. [Dockerfile](../Dockerfile) và [compose.yaml](../compose.yaml) khai báo môi trường chạy.
 
+### Cập nhật code sau khi sửa
+
+```powershell
+docker compose up -d --build api worker
+```
+
+Chạy lại lệnh trên sau khi sửa source, `config.py`, giao diện, dependency hoặc
+`Dockerfile`. Docker build image từ code hiện tại rồi cập nhật API/worker; có thể
+đóng terminal khi hoàn tất. Lưu file không tự thay đổi container đang chạy,
+và `docker compose restart` không chép lại code từ máy vào image.
+
+Giữ nguyên `.env`, key và các volume uploads/data/cache; không đổi DB, queue hoặc
+phân quyền. Khi cập nhật biến môi trường mà container chưa được tạo lại, dùng
+`docker compose up -d --force-recreate api worker`. Hai user An/Bình vẫn dùng
+chung cấu hình server và giữ kiểm tra scope dữ liệu hiện có.
+
+Ngày 30/12/2026, đã gỡ cấu hình Watch và dừng đúng tiến trình Watch nền của phiên
+thiết lập. Các container API/worker tiếp tục chạy; không gọi API AI để kiểm tra.
+Cấu hình Compose và `git diff --check` được kiểm tra lại sau khi rút gọn.
+
 ## 2. Quản lý job bằng các hàm
 
 Code chia module theo trách nhiệm. Route và Celery task gọi các hàm điều phối, dùng lại parser, splitter, summarizer và checkpoint đã có.

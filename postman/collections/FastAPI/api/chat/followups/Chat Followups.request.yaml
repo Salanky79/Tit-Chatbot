@@ -15,7 +15,7 @@ body:
     {
       "user_message": "",
       "assistant_answer": "",
-      "model": "openai/gpt-oss-20b"
+      "model": "gpt-5.4-mini"
     }
 settings: {}
 examples: ./.resources/Chat Followups.resources/examples

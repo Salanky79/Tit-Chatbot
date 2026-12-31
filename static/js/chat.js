@@ -403,8 +403,10 @@
 
     const savedModel = localStorage.getItem("selected_model");
 
-    if (savedModel && modelSelect) {
-        modelSelect.value = savedModel;
+    if (modelSelect) {
+        const available = Array.from(modelSelect.options, option => option.value);
+        modelSelect.value = available.includes(savedModel) ? savedModel : modelSelect.dataset.defaultModel;
+        localStorage.setItem("selected_model", modelSelect.value);
     }
 
     if (modelSelect) {
@@ -2215,7 +2217,7 @@
             stopDictation();
         }
 
-        const selectedModel = modelSelect ? modelSelect.value : "openai/gpt-oss-20b";
+        const selectedModel = modelSelect ? modelSelect.value : "";
         const uploadResults = [];
         const isCurrentUpload = () => threadId === targetThreadId && activeProjectId === targetProjectId
             && currentUser?.id === targetUserId;
